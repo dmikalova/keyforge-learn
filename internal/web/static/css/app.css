@@ -1163,14 +1163,30 @@ footer.site .fine {
   transform: rotate(90deg);
 }
 
+/* Tokens and counters sit on the middle of the card's art: about 30% down a
+   ready card. A sideways card has its top, and so its art, on the right. */
 .table .tokens {
   position: absolute;
-  inset: auto 0 -0.4rem 0;
+  top: calc(var(--cw) * 1.4 * 0.3);
+  left: 50%;
+  transform: translate(-50%, -50%);
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 2px;
+  width: calc(var(--cw) * 0.8);
   z-index: 2;
   pointer-events: none;
+}
+
+.table .tcard.exhausted .tokens {
+  top: 50%;
+  left: calc(var(--cw) * 1.4 * 0.7);
+  width: calc(var(--cw) * 0.6);
+}
+
+.table .tcard:hover .tokens {
+  visibility: hidden;
 }
 
 .table .tokens img {
