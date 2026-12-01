@@ -25,13 +25,15 @@ The KeyForge learn-to-play guide and rules glossary at
 5. The content writes the live parts as `<kf-*>` tags, which
    `internal/web/kf.go` expands for each dataset version:
 
-   | Tag          | Shows                                                 |
-   | ------------ | ----------------------------------------------------- |
-   | `kf-icon`    | A shared icon, such as `token/aember` or `bonus/draw` |
-   | `kf-art`     | A shared art file, such as `logo/keyforge`            |
-   | `kf-anatomy` | A card image with numbered parts and a legend         |
-   | `kf-cards`   | A row of card images that link to the card gallery    |
-   | `kf-ready`   | A card ready and exhausted                            |
+   | Tag           | Shows                                                        |
+   | ------------- | ------------------------------------------------------------ |
+   | `kf-icon`     | A shared icon, such as `token/aember` or `bonus/draw`        |
+   | `kf-art`      | A shared art file, such as `logo/keyforge`                   |
+   | `kf-anatomy`  | A card image with numbered parts and a legend                |
+   | `kf-cards`    | A row of card images that link to the card gallery           |
+   | `kf-ready`    | A card ready and exhausted                                   |
+   | `kf-playarea` | A mock table in the middle of a game                         |
+   | `kf-scene`    | One moment of a turn: forge, house, play, ready, draw, fight |
 
 6. The card images come from the keyforge-data dataset in the public bucket
    (`internal/cards`). The server reads it at start and every 5 minutes.
