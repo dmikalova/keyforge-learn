@@ -28,6 +28,11 @@ creature. Both creatures deal damage equal to their **power** to each other,
 at the same time. If your creature survives, do its **After Fight:**
 ability.
 
+A creature with a **Destroyed:** ability does it when it is destroyed, before
+it goes to the discard pile. The player who controls it gets the effect, even
+on your turn: when your Headhunter destroys Dust Imp, your opponent gains 2
+Æmber. Think twice before you fight a creature like that.
+
 You can fight only if your opponent has a creature. Your opponent's creatures
 never fight back on your turn except when you attack them.
 

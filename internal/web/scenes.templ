@@ -131,9 +131,24 @@ templ sceneFight(f FightScene) {
 				@tableCard(f.Defender.TableCard)
 				<span class="destroyed-tag">Destroyed</span>
 			</div>
+			if f.DestroyedText != "" {
+				<div class="exchange">
+					<span class="hit hit-ability"><b>Destroyed:</b> { f.DestroyedText }</span>
+					<span class="aember-row">
+						for range Backs(aemberIn(f.DestroyedText)) {
+							<img src={ IconURL("token/aember") } alt="Æmber"/>
+						}
+					</span>
+					<span class="zone-label">to your opponent</span>
+				</div>
+			}
 		</div>
 		<figcaption>
-			{ f.Attacker.Title } ({ strconv.Itoa(f.Deals) } power) fights { f.Defender.Title } ({ strconv.Itoa(f.Takes) } power). Each deals damage equal to its power. { f.Defender.Title } is destroyed; { f.Attacker.Title } survives with { strconv.Itoa(f.Takes) } damage, is exhausted, and its After Fight: ability happens: gain 1 Æmber.
+			{ f.Attacker.Title } ({ strconv.Itoa(f.Deals) } power) fights { f.Defender.Title } ({ strconv.Itoa(f.Takes) } power). Each deals damage equal to its power, at the same time. { f.Defender.Title } is destroyed.
+			if f.DestroyedText != "" {
+				First its Destroyed: ability happens, so your opponent gains the Æmber; then it goes to the discard pile.
+			}
+			{ f.Attacker.Title } survives with { strconv.Itoa(f.Takes) } damage, and its After Fight: ability happens: you gain 1 Æmber.
 		</figcaption>
 	</figure>
 }

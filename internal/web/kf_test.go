@@ -158,7 +158,12 @@ func TestExpandScenes(t *testing.T) {
 		mk("anger-brobnar", "brobnar", "action", 0),
 		mk("smite-sanctum", "sanctum", "action", 0),
 		mk("headhunter-brobnar", "brobnar", "creature", 5),
-		mk("emberimp-dis", "dis", "creature", 2),
+		func() card.Card {
+			c := mk("dustimp-dis", "dis", "creature", 2)
+			c.Text = "Destroyed: Gain 2 Æmber."
+
+			return c
+		}(),
 	}})
 
 	cases := map[string][]string{
@@ -167,7 +172,13 @@ func TestExpandScenes(t *testing.T) {
 		"play":  {"Play", "Discard", "Use: reap, fight or Action:", `class="scard off"`},
 		"ready": {"troll-brobnar.webp"},
 		"draw":  {"Hand: 4 + 2 = 6"},
-		"fight": {"5 damage", "2 damage", "Destroyed", "token/damage-5.webp"},
+		"fight": {
+			"5 damage",
+			"2 damage",
+			"Gain 2 Æmber.",
+			"to your opponent",
+			"token/damage-5.webp",
+		},
 	}
 
 	for name, wants := range cases {
@@ -181,5 +192,14 @@ func TestExpandScenes(t *testing.T) {
 
 	if Expand(`<kf-scene name="fight"></kf-scene>`, nil) != "" {
 		t.Error("a fight with no dataset is not empty")
+	}
+}
+
+func TestAemberIn(t *testing.T) {
+	cases := map[string]int{"Gain 2 Æmber.": 2, "Gain 1 Æmber.": 1, "Draw a card.": 0}
+	for in, want := range cases {
+		if got := aemberIn(in); got != want {
+			t.Errorf("aemberIn(%q) = %d, want %d", in, got, want)
+		}
 	}
 }

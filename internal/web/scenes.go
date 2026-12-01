@@ -1,6 +1,9 @@
 package web
 
 import (
+	"fmt"
+	"strings"
+
 	"github.com/a-h/templ"
 
 	"github.com/dmikalova/keyforge-learn/internal/cards"
@@ -75,7 +78,10 @@ type FightScene struct {
 	// Deals is the damage of each side: the attacker's power, the
 	// defender's power.
 	Deals, Takes int
-	Ok           bool
+	// DestroyedText is the defender's Destroyed: ability, such as "Gain 2
+	// Æmber.", or "".
+	DestroyedText string
+	Ok            bool
 }
 
 // HouseScene is the house choice: the chosen house in the middle.
@@ -150,13 +156,13 @@ func newPlayScene(snap *cards.Snapshot) PlayScene {
 
 func newFightScene(snap *cards.Snapshot) FightScene {
 	a, ok1 := sceneCard(snap, "headhunter-brobnar")
-	d, ok2 := sceneCard(snap, "emberimp-dis")
+	d, ok2 := sceneCard(snap, "dustimp-dis")
 	if !ok1 || !ok2 {
 		return FightScene{}
 	}
 
 	ac, _ := snap.Card("headhunter-brobnar")
-	dc, _ := snap.Card("emberimp-dis")
+	dc, _ := snap.Card("dustimp-dis")
 
 	f := FightScene{Attacker: a, Defender: d, Ok: ac.Power != nil && dc.Power != nil}
 	if f.Ok {
@@ -165,7 +171,22 @@ func newFightScene(snap *cards.Snapshot) FightScene {
 		f.Defender.Damage = f.Deals
 	}
 
+	if t, ok := strings.CutPrefix(dc.Text, "Destroyed:"); ok {
+		f.DestroyedText = strings.TrimSpace(t)
+	}
+
 	f.Defender.Off = false
 
 	return f
+}
+
+// aemberIn is the Æmber that an ability text gains, such as 2 in "Gain 2
+// Æmber.", or 0.
+func aemberIn(text string) int {
+	var n int
+	if _, err := fmt.Sscanf(text, "Gain %d Æmber", &n); err != nil {
+		return 0
+	}
+
+	return n
 }

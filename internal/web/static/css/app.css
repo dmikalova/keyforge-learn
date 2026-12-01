@@ -1488,20 +1488,36 @@ footer.site .fine {
   filter: grayscale(0.6) brightness(0.7);
 }
 
+/* The destroyed label sits under the card, so it hides neither the power
+   nor the damage. */
 .destroyed-tag {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -10%) rotate(-14deg);
-  z-index: 3;
-  padding: 0.1rem 0.45rem;
-  border: 2px solid #ff6b5e;
+  margin-top: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid #ff6b5e;
   border-radius: 4px;
-  background: rgb(0 0 0 / 55%);
+  background: rgb(0 0 0 / 45%);
   color: #ff6b5e;
   font-weight: 800;
-  font-size: 0.8rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+.hit-ability {
+  background: #2a1d05;
+  color: #f9d35b;
+  border: 1px solid #f9d35b;
+  white-space: normal;
+  max-width: 11rem;
+}
+
+.exchange .aember-row {
+  justify-content: center;
+  max-width: none;
+}
+
+.exchange .aember-row img {
+  width: calc(var(--cw) * 0.3);
 }
 
 @media (max-width: 640px) {
