@@ -80,8 +80,6 @@ type KeyView struct {
 // PlayAreaView is the mock table: the opponent on top, you at the bottom.
 type PlayAreaView struct {
 	Opponent, You Side
-	// Back is the card back: a set texture with the KF mark.
-	Back, BackMark string
 }
 
 // The mock game. Each card is a real card; a missing card is left out.
@@ -206,7 +204,5 @@ func newPlayArea(snap *cards.Snapshot) PlayAreaView {
 			Archives:  2,
 			Discard:   cardView(snap, yourDiscard),
 		},
-		Back:     ArtURL("texture/worldscollide"),
-		BackMark: ArtURL("logo/kf"),
 	}
 }

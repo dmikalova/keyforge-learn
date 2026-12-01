@@ -1,0 +1,139 @@
+package web
+
+import "strconv"
+
+// sceneCardView is one card of a scene, with its action tag.
+templ sceneCardView(c SceneCard) {
+	<div class={ "scard", templ.KV("off", c.Off), templ.KV("new", c.New), templ.KV("tagged", c.Tag != "") }>
+		if c.Tag != "" {
+			<span class="action-tag"><b>{ c.Arrow }</b> { c.Tag }</span>
+		}
+		@tableCard(c.TableCard)
+	</div>
+}
+
+// sceneForge: six Æmber become a forged key.
+templ sceneForge() {
+	<figure class="scene table">
+		<div class="scene-flow">
+			<div class="aember-row six">
+				for range Backs(6) {
+					<img src={ IconURL("token/aember") } alt="Æmber"/>
+				}
+			</div>
+			<span class="flow-arrow">→</span>
+			<img class="big-token" src={ IconURL("token/key-red-unforged") } alt="An unforged key"/>
+			<span class="flow-arrow">→</span>
+			<img class="big-token" src={ IconURL("token/key-red-forged") } alt="A forged key"/>
+		</div>
+		<figcaption>Spend 6 Æmber, flip one key to its forged side.</figcaption>
+	</figure>
+}
+
+// sceneHouse: three houses, the chosen one in the middle.
+templ sceneHouse(v HouseScene) {
+	<figure class="scene table">
+		<div class="house-choice">
+			for _, h := range v.Houses {
+				<div class={ "house-option", templ.KV("chosen", h.Name == v.Chosen) }>
+					<img src={ h.Icon } alt={ h.Name }/>
+					<span>{ h.Name }</span>
+				</div>
+			}
+		</div>
+		<figcaption>“{ v.Chosen }!” Only { v.Chosen } cards can be played, discarded and used this turn.</figcaption>
+	</figure>
+}
+
+// scenePlay: half a board in step 3.
+templ scenePlay(v PlayScene) {
+	<figure class="scene table">
+		<div class="scene-board">
+			<div class="zone-row battleline">
+				<span class="zone-label">Battleline</span>
+				<div class="row-cards">
+					for _, c := range v.Battleline {
+						@sceneCardView(c)
+					}
+				</div>
+			</div>
+			<div class="scene-bottom">
+				<div class="zone-row hand-row">
+					<span class="zone-label">Your hand</span>
+					<div class="row-cards">
+						for _, c := range v.Hand {
+							@sceneCardView(c)
+						}
+					</div>
+				</div>
+				if v.Discard != nil {
+					<div class="slot pile">
+						<span class="zone-label">Discard</span>
+						<a href={ templ.SafeURL(v.Discard.Gallery) } title={ v.Discard.Title }><img class="pile-face" src={ v.Discard.Image } alt={ v.Discard.Title } loading="lazy"/></a>
+					</div>
+				}
+			</div>
+		</div>
+		<figcaption>
+			<img class="kf-icon" src={ v.House.Icon } alt=""/> You chose { v.House.Name }. Play, discard and use only { v.House.Name } cards, in any order. The faded cards wait for another turn.
+		</figcaption>
+	</figure>
+}
+
+// sceneReady: an exhausted creature turns upright.
+templ sceneReady(c SceneCard) {
+	<figure class="scene table">
+		<div class="scene-flow">
+			@tableCard(TableCard{CardView: c.CardView, Exhausted: true})
+			<span class="flow-arrow">→</span>
+			@tableCard(TableCard{CardView: c.CardView})
+		</div>
+		<figcaption>Turn every exhausted card upright. It can be used again next turn.</figcaption>
+	</figure>
+}
+
+// sceneDraw: draw up to six.
+templ sceneDraw() {
+	<figure class="scene table">
+		<div class="scene-flow">
+			<div class="slot pile">
+				<span class="zone-label">Deck</span>
+				<div class="back stack"></div>
+			</div>
+			<span class="flow-arrow">→</span>
+			<div class="slot">
+				<span class="zone-label">Hand: 4 + 2 = 6</span>
+				<div class="fan draw-fan">
+					for i := range Backs(6) {
+						<div class={ "back", templ.KV("new", i >= 4) }></div>
+					}
+				</div>
+			</div>
+		</div>
+		<figcaption>You have 4 cards left, so you draw 2.</figcaption>
+	</figure>
+}
+
+// sceneFight: two creatures trade damage equal to their power.
+templ sceneFight(f FightScene) {
+	<figure class="scene table fight-scene">
+		<div class="fight">
+			<div class="fighter">
+				<span class="zone-label">Your creature</span>
+				@tableCard(f.Attacker.TableCard)
+			</div>
+			<div class="exchange">
+				<span class="hit hit-out">{ strconv.Itoa(f.Deals) } damage <b>→</b></span>
+				<span class="hit hit-back"><b>←</b> { strconv.Itoa(f.Takes) } damage</span>
+			</div>
+			<div class="fighter destroyed">
+				<span class="zone-label">Enemy creature</span>
+				@tableCard(f.Defender.TableCard)
+				<span class="destroyed-tag">Destroyed</span>
+			</div>
+		</div>
+		<figcaption>
+			{ f.Attacker.Title } ({ strconv.Itoa(f.Deals) } power) fights { f.Defender.Title } ({ strconv.Itoa(f.Takes) } power). Each deals damage equal to its power. { f.Defender.Title } is destroyed; { f.Attacker.Title } survives with { strconv.Itoa(f.Takes) } damage, is exhausted, and its After Fight: ability happens: gain 1 Æmber.
+		</figcaption>
+	</figure>
+}

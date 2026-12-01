@@ -115,3 +115,16 @@ func TestImagesExist(t *testing.T) {
 		}
 	}
 }
+
+func TestMovedChapterRedirects(t *testing.T) {
+	rec := httptest.NewRecorder()
+	newHandler(
+		t,
+		nil,
+	).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/learn/creatures", http.NoBody))
+
+	if rec.Code != http.StatusMovedPermanently ||
+		rec.Header().Get("Location") != "/learn/using-cards" {
+		t.Errorf("GET /learn/creatures = %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+}

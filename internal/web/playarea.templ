@@ -3,7 +3,7 @@ package web
 // kfPlayArea is a mock table in the middle of a game: the opponent's half on
 // top, turned toward them, and yours at the bottom.
 templ kfPlayArea(v PlayAreaView) {
-	<figure class="table" style={ "--back:url(" + v.Back + ");--mark:url(" + v.BackMark + ")" }>
+	<figure class="table">
 		<div class="side opponent">
 			@rail(v.Opponent)
 			@cardRowZone("Artifacts", "artifacts", v.Opponent.Artifacts)

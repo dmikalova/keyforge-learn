@@ -1,6 +1,6 @@
-# Creatures and fights
+# Using cards
 
-> Reap, fight, damage, and the keywords you will see first.
+> Reap, fight, use artifacts, and the keywords you will see first.
 
 ## Your battleline
 
@@ -16,12 +16,32 @@ these. Then it is exhausted until your next turn.
 <kf-ready card="pandulftheprovoker-sanctum" set="windsofexchange"></kf-ready>
 
 - **Reap:** gain 1 Æmber. Then do its **After Reap:** ability, if it has one.
-- **Fight:** pick one enemy creature. Each deals damage to the other equal to
-  its **power**. If your creature survives, do its **After Fight:** ability.
+- **Fight:** pick one enemy creature and trade damage. See below.
 - **Action:** do its **Action:** ability, if it has one.
+
+## Fighting
+
+<kf-scene name="fight"></kf-scene>
+
+To fight, exhaust a ready creature of the active house and choose an enemy
+creature. Both creatures deal damage equal to their **power** to each other,
+at the same time. If your creature survives, do its **After Fight:**
+ability.
 
 You can fight only if your opponent has a creature. Your opponent's creatures
 never fight back on your turn except when you attack them.
+
+## Using an artifact
+
+<kf-cards ids="libraryofbabble-logos,mightyjavelin-brobnar" captions="Action: on a Logos turn,Omni: on any turn"></kf-cards>
+
+An artifact stays in play behind your battleline. You use it the same way as
+a creature: exhaust it and do its ability. An artifact cannot reap or fight.
+
+- **Action:** works only when the artifact's house is the active house.
+- **Omni:** works on any turn, whatever house you chose.
+- Some artifacts destroy themselves as part of their ability, such as Mighty
+  Javelin. You still exhaust it to use it.
 
 ## Damage and destroyed
 
@@ -35,10 +55,8 @@ never fight back on your turn except when you attack them.
 - **Armor** <kf-icon name="token/armor" alt="Armor"></kf-icon> (the shield number on the right) stops that much damage each turn.
   It comes back at the start of every turn.
 
-> **Example:** your 5-power creature fights a 3-power creature with 1 armor.
-> Your creature deals 5; armor stops 1, so 4 damage — the enemy is destroyed.
-> The enemy deals 3 to yours. Yours survives with 3 damage, and its After
-> Fight: ability happens.
+> **Armor in a fight:** your 5-power creature fights a 3-power creature with 1
+> armor. Armor stops 1, so the enemy takes 4 and is destroyed.
 
 ## Captured Æmber
 

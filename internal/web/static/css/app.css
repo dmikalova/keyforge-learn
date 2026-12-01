@@ -1032,6 +1032,8 @@ footer.site .fine {
 .prose .table,
 .table {
   --cw: 72px;
+  --back: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/art/texture/worldscollide.webp");
+  --mark: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/art/logo/kf.webp");
   margin: 1rem 0 1.75rem;
   padding: 0.75rem;
   border-radius: var(--radius);
@@ -1274,5 +1276,229 @@ footer.site .fine {
 
   .table .zone-row {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Scenes (<kf-scene>, web/scenes.templ): one moment of a turn on the felt */
+
+.prose .scene.table,
+.scene.table {
+  --cw: 70px;
+  overflow: visible;
+}
+
+.prose .fight-scene.table,
+.fight-scene.table {
+  --cw: 100px;
+}
+
+.scene-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 1rem;
+  padding: 0.5rem 0;
+}
+
+.flow-arrow {
+  font-size: 2rem;
+  font-weight: 800;
+  color: #f9d35b;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 60%);
+}
+
+.scene .aember-row.six {
+  max-width: calc(var(--cw) * 1.3);
+}
+
+.scene .aember-row.six img {
+  width: calc(var(--cw) * 0.38);
+}
+
+.scene .big-token {
+  width: calc(var(--cw) * 0.85);
+  height: auto;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 50%));
+}
+
+.house-choice {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 0.5rem 0;
+}
+
+.house-option {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  font-weight: 700;
+  font-size: 0.9rem;
+  filter: grayscale(1) brightness(0.6);
+  opacity: 0.55;
+}
+
+.house-option img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+
+.house-option.chosen {
+  filter: none;
+  opacity: 1;
+  color: #f9d35b;
+}
+
+.house-option.chosen img {
+  width: 84px;
+  height: 84px;
+  filter: drop-shadow(0 0 10px rgb(249 211 91 / 70%));
+}
+
+.scene-board {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.scene-bottom {
+  display: flex;
+  gap: 0.6rem;
+  align-items: stretch;
+}
+
+.scene-bottom .hand-row {
+  flex: 1;
+}
+
+.scene .zone-row {
+  grid-template-columns: 1fr;
+}
+
+.scene .zone-row .zone-label {
+  margin-bottom: 0.35rem;
+}
+
+.scene .row-cards {
+  padding-top: 1.6rem;
+}
+
+.scard {
+  position: relative;
+}
+
+.scard.off {
+  filter: grayscale(0.85) brightness(0.55);
+}
+
+.scard.tagged .tcard img.face {
+  box-shadow:
+    0 0 0 3px #f9d35b,
+    0 2px 6px rgb(0 0 0 / 45%);
+}
+
+.action-tag {
+  position: absolute;
+  bottom: calc(100% + 0.3rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  white-space: nowrap;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: #f9d35b;
+  color: #2a1d05;
+  font-size: 0.72rem;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 50%);
+}
+
+.action-tag b {
+  font-size: 0.85rem;
+}
+
+.draw-fan {
+  padding-top: 10px;
+}
+
+.draw-fan .back.new {
+  transform: translateY(-8px);
+  box-shadow:
+    0 0 0 3px #f9d35b,
+    0 2px 6px rgb(0 0 0 / 45%);
+}
+
+.fight {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.5rem 0;
+}
+
+.fighter {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+
+.exchange {
+  display: grid;
+  gap: 0.6rem;
+  text-align: center;
+}
+
+.hit {
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.hit-out {
+  background: #c8221e;
+  color: #fff;
+}
+
+.hit-back {
+  background: #f3e3c3;
+  color: #5c0b09;
+}
+
+.fighter.destroyed .tcard img.face {
+  filter: grayscale(0.6) brightness(0.7);
+}
+
+.destroyed-tag {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -10%) rotate(-14deg);
+  z-index: 3;
+  padding: 0.1rem 0.45rem;
+  border: 2px solid #ff6b5e;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 55%);
+  color: #ff6b5e;
+  font-weight: 800;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+}
+
+@media (max-width: 640px) {
+  .prose .scene.table,
+  .scene.table {
+    --cw: 56px;
+  }
+
+  .scene-bottom {
+    flex-direction: column;
+  }
+
+  .house-choice {
+    gap: 0.75rem;
   }
 }

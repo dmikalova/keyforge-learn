@@ -12,7 +12,7 @@
 
 ## 1. Forge a key
 
-<kf-icon name="token/key-red-unforged" alt="An unforged key" size="large"></kf-icon> → <kf-icon name="token/key-red-forged" alt="A forged key" size="large"></kf-icon>
+<kf-scene name="forge"></kf-scene>
 
 At the start of your turn, if your pool has 6 or more Æmber, you spend 6 (put
 it back in the supply) and flip one key to its forged side. You cannot save up
@@ -23,7 +23,7 @@ win at once.
 
 ## 2. Choose a house
 
-<kf-icon name="house/brobnar" alt="Brobnar" size="large"></kf-icon> <kf-icon name="house/logos" alt="Logos" size="large"></kf-icon> <kf-icon name="house/untamed" alt="Untamed" size="large"></kf-icon>
+<kf-scene name="house"></kf-scene>
 
 Pick **one** of the three houses on your Archon identity card. This is the
 **active house** for the turn.
@@ -33,6 +33,8 @@ in play, and pick the house that does the most. Often that is the house with
 the most cards in hand. A house with many creatures ready to reap is good too.
 
 ## 3. Play, discard and use cards
+
+<kf-scene name="play"></kf-scene>
 
 You can do these three things with cards **of the active house only**, in any
 order, as many times as you like:
@@ -56,9 +58,13 @@ say so.
 
 ## 4. Ready cards
 
+<kf-scene name="ready"></kf-scene>
+
 Turn all your exhausted cards upright. They can be used on your next turn.
 
 ## 5. Draw cards
+
+<kf-scene name="draw"></kf-scene>
 
 Draw until you have **6 cards** in hand. If you already have 6 or more, you
 draw nothing, and you do **not** discard down.

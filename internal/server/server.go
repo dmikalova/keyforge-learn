@@ -65,6 +65,11 @@ func (s *Server) Handler() http.Handler {
 		http.Redirect(w, r, "/learn/"+s.content.Chapters[0].Slug, http.StatusFound)
 	})
 	mux.HandleFunc("GET /learn/{slug}", s.chapter)
+	for from, to := range movedChapters {
+		mux.HandleFunc("GET /learn/"+from, func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "/learn/"+to, http.StatusMovedPermanently)
+		})
+	}
 	mux.HandleFunc("GET /glossary", s.glossary)
 	mux.HandleFunc("GET /favicon.svg", favicon)
 	mux.HandleFunc("GET /robots.txt", handleRobots)
@@ -90,6 +95,11 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Frame-Options", "DENY")
 		next.ServeHTTP(w, r)
 	})
+}
+
+// movedChapters sends the old address of a renamed chapter to the new one.
+var movedChapters = map[string]string{
+	"creatures": "using-cards",
 }
 
 // pageCache lets browsers and the CDN keep a page for 5 minutes. The pages

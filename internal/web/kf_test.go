@@ -138,3 +138,48 @@ func TestDamageTokens(t *testing.T) {
 		t.Errorf("9 damage = %v", got)
 	}
 }
+
+func TestExpandScenes(t *testing.T) {
+	mk := func(id, house, typ string, power int) card.Card {
+		c := card.Card{
+			ID: id, Title: id, House: house, Type: typ,
+			Printings: []card.Printing{{Set: "s", Image: id + ".webp"}},
+		}
+		if power > 0 {
+			c.Power = &card.Power{N: power}
+		}
+
+		return c
+	}
+	snap := cards.NewSnapshot(&card.Dataset{Cards: []card.Card{
+		mk("troll-brobnar", "brobnar", "creature", 8),
+		mk("commanderremiel-sanctum", "sanctum", "creature", 3),
+		mk("punch-brobnar", "brobnar", "action", 0),
+		mk("anger-brobnar", "brobnar", "action", 0),
+		mk("smite-sanctum", "sanctum", "action", 0),
+		mk("headhunter-brobnar", "brobnar", "creature", 5),
+		mk("emberimp-dis", "dis", "creature", 2),
+	}})
+
+	cases := map[string][]string{
+		"house": {`class="house-option chosen"`, "Brobnar"},
+		"forge": {"token/key-red-forged.webp"},
+		"play":  {"Play", "Discard", "Use: reap, fight or Action:", `class="scard off"`},
+		"ready": {"troll-brobnar.webp"},
+		"draw":  {"Hand: 4 + 2 = 6"},
+		"fight": {"5 damage", "2 damage", "Destroyed", "token/damage-5.webp"},
+	}
+
+	for name, wants := range cases {
+		h := string(Expand(template.HTML(`<kf-scene name="`+name+`"></kf-scene>`), snap))
+		for _, want := range wants {
+			if !strings.Contains(h, want) {
+				t.Errorf("scene %s has no %q", name, want)
+			}
+		}
+	}
+
+	if Expand(`<kf-scene name="fight"></kf-scene>`, nil) != "" {
+		t.Error("a fight with no dataset is not empty")
+	}
+}

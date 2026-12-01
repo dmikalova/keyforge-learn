@@ -34,10 +34,11 @@ func ArtURL(name string) string { return AssetBase + "art/" + name + ".webp" }
 //	<kf-cards ids="ID,ID" captions="A,B"></kf-cards>        a row of cards
 //	<kf-ready card="ID"></kf-ready>                         ready and exhausted
 //	<kf-playarea></kf-playarea>                             a mock table mid-game
+//	<kf-scene name="play"></kf-scene>                       a moment of a turn
 var (
 	// blockTag is a block tag that Markdown wrapped in a paragraph.
 	blockTag = regexp.MustCompile(
-		`<p>\s*(<kf-(?:art|anatomy|cards|ready|playarea)\b[^>]*>\s*</kf-[a-z]+>)\s*</p>`,
+		`<p>\s*(<kf-(?:art|anatomy|cards|ready|playarea|scene)\b[^>]*>\s*</kf-[a-z]+>)\s*</p>`,
 	)
 	kfTag = regexp.MustCompile(`<kf-([a-z]+)\b([^>]*)>\s*</kf-[a-z]+>`)
 	attr  = regexp.MustCompile(`([a-z]+)="([^"]*)"`)
@@ -97,6 +98,8 @@ func kfComponent(kind string, a map[string]string, snap *cards.Snapshot) templ.C
 		return kfAnatomy(newAnatomy(c, a["set"], split(a["parts"])))
 	case "cards":
 		return kfCards(cardRow(snap, split(a["ids"]), split(a["captions"])))
+	case "scene":
+		return sceneComponent(a["name"], snap)
 	case "playarea":
 		if snap == nil {
 			return nil
