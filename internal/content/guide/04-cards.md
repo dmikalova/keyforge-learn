@@ -2,27 +2,17 @@
 
 > Four card types, and how to read a card.
 
-<figure>
-<img src="/static/img/rules/page_20_Picture_4.jpeg" alt="Pandulf the Provoker, a Sanctum creature with 4 power, 2 armor and taunt, ready on the left and exhausted on the right" loading="lazy" width="300">
-<figcaption>A creature with 4 power and 2 armor. Ready (left) and exhausted (right).</figcaption>
-</figure>
+Point at a number, or tap a line, to see that part of the card.
 
-The parts of a card that matter in play:
+<kf-anatomy card="pandulftheprovoker-sanctum" set="windsofexchange" parts="house,power,name,armor,type,traits,text"></kf-anatomy>
 
-- **House**, the icon in the top left. You can play, discard and use a card
-  only when its house is the active house. This matters most.
-- **Bonus icons**, under the house icon.
-- **Power**, the number on the left of a creature's name.
-- **Armor**, the shield on the right of a creature's name, if it has one.
-- **Name** and **type**: creature, action, artifact or upgrade.
-- **Traits**, such as Human or Robot. Other cards can refer to them.
-- **Ability text** in the text box. The text in italics is flavor and does
-  nothing.
-
-The deck name at the bottom shows which deck the card belongs to. A card plays
-only in its own deck.
+The **house** matters most: you can play, discard and use a card only when its
+house is the active house. Every card in a deck belongs to that deck alone. A
+card plays only in the deck its deck name is printed on.
 
 ## The four card types
+
+<kf-cards ids="pandulftheprovoker-sanctum,punch-brobnar,libraryofbabble-logos,bloodoftitans-brobnar" captions="Creature,Action,Artifact,Upgrade"></kf-cards>
 
 | Type         | When you play it                                       | Where it goes                        |
 | ------------ | ------------------------------------------------------ | ------------------------------------ |
@@ -39,13 +29,15 @@ reap or fight this turn. Next turn it is ready.
 Many cards have small icons under the house icon. When you **play** the card,
 do each icon first, top to bottom, then the card's **Play:** ability.
 
-| Icon        | Do this                                                        |
-| ----------- | -------------------------------------------------------------- |
-| **Æmber**   | Gain 1 Æmber. This is the most common way to gain Æmber.       |
-| **Capture** | One of your creatures takes 1 Æmber from your opponent's pool. |
-| **Damage**  | Deal 1 damage to a creature.                                   |
-| **Draw**    | Draw a card.                                                   |
-| **Discard** | Discard a card from your hand (any house).                     |
+<kf-anatomy card="punch-brobnar" parts="house,bonus,type,text"></kf-anatomy>
+
+| Icon                                                         | Do this                                                        |
+| ------------------------------------------------------------ | -------------------------------------------------------------- |
+| <kf-icon name="bonus/aember" alt=""></kf-icon> **Æmber**     | Gain 1 Æmber. This is the most common way to gain Æmber.       |
+| <kf-icon name="bonus/capture" alt=""></kf-icon> **Capture**  | One of your creatures takes 1 Æmber from your opponent's pool. |
+| <kf-icon name="bonus/damage" alt=""></kf-icon> **Damage**    | Deal 1 damage to a creature.                                   |
+| <kf-icon name="bonus/draw" alt=""></kf-icon> **Draw**        | Draw a card.                                                   |
+| <kf-icon name="bonus/discard" alt=""></kf-icon> **Discard**  | Discard a card from your hand (any house).                     |
 
 ## Reading an ability
 

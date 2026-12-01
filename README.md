@@ -21,9 +21,24 @@ The KeyForge learn-to-play guide and rules glossary at
    are in `internal/content/quick.md`.
 3. `internal/content/aliases.go` adds search words to entries, such as
    "graveyard" for the discard pile.
-4. The server renders the Markdown once at start. There is no database and
-   no dataset.
-5. `internal/web/static/js/learn.js` builds a word index from the glossary
+4. The server renders the Markdown once at start. There is no database.
+5. The content writes the live parts as `<kf-*>` tags, which
+   `internal/web/kf.go` expands for each dataset version:
+
+   | Tag          | Shows                                                 |
+   | ------------ | ----------------------------------------------------- |
+   | `kf-icon`    | A shared icon, such as `token/aember` or `bonus/draw` |
+   | `kf-art`     | A shared art file, such as `logo/keyforge`            |
+   | `kf-anatomy` | A card image with numbered parts and a legend         |
+   | `kf-cards`   | A row of card images that link to the card gallery    |
+   | `kf-ready`   | A card ready and exhausted                            |
+
+6. The card images come from the keyforge-data dataset in the public bucket
+   (`internal/cards`). The server reads it at start and every 5 minutes.
+   `DATASET_URL` sets another pointer file.
+7. The icons and the art come from keyforge-data `assets/` (its ADR 0010).
+   Add a new image there, not to this repository.
+8. `internal/web/static/js/learn.js` builds a word index from the glossary
    page and ranks the entries as the player types.
 
 ## Routes

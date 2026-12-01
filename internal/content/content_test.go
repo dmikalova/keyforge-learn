@@ -77,3 +77,21 @@ func TestCleanBody(t *testing.T) {
 		}
 	}
 }
+
+func TestRulebookImagesBecomeLive(t *testing.T) {
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	e, ok := c.Entry("ready-and-exhausted")
+	if !ok {
+		t.Fatal("no ready-and-exhausted entry")
+	}
+
+	h := string(e.HTML)
+	if !strings.Contains(h, "<kf-ready") || strings.Contains(h, "<em>A ready card") ||
+		strings.Contains(h, "rulebook-images") {
+		t.Errorf("ready-and-exhausted = %s", h)
+	}
+}

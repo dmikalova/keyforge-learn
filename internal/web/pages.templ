@@ -11,7 +11,7 @@ import (
 templ HomePage(v PageView, chapters []content.Chapter) {
 	@page(v) {
 		<section class="hero">
-			<h1>Learn KeyForge</h1>
+			<h1 class="logo-title"><img src={ ArtURL("logo/keyforge") } alt="KeyForge" width="640" height="315"/><span>Learn to play</span></h1>
 			<p class="lede">Learn enough to play your first game with a friend in about ten minutes. Then search the rules whenever a card surprises you.</p>
 			<div class="hero-actions">
 				<a class="button primary" href={ templ.SafeURL("/learn/" + chapters[0].Slug) }>Start the guide</a>

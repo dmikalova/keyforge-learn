@@ -814,3 +814,215 @@ footer.site .fine {
   border-radius: 6px;
   padding: 0.1rem 0.3rem;
 }
+
+/* Shared art and live cards (the <kf-*> tags of the content, web/kf.go) */
+
+.kf-icon,
+.prose .kf-icon {
+  display: inline-block;
+  height: 1.5em;
+  width: auto;
+  vertical-align: -0.4em;
+  margin: 0 0.1em;
+}
+
+.kf-icon.large,
+.prose .kf-icon.large {
+  height: 3.5rem;
+  vertical-align: middle;
+}
+
+.kf-art {
+  margin: 0.5rem 0 1.5rem;
+  text-align: center;
+}
+
+.kf-art img,
+.prose .kf-art img {
+  max-width: min(100%, 360px);
+  height: auto;
+  border-radius: 0;
+}
+
+.card-row,
+.ready-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: center;
+  margin: 1rem 0 1.5rem;
+}
+
+.card-row figure,
+.ready-row figure {
+  margin: 0;
+  text-align: center;
+}
+
+.card-row img {
+  width: 150px;
+  height: auto;
+  border-radius: 4.5% / 3.2%;
+  transition: transform 0.15s;
+}
+
+.card-row a:hover img {
+  transform: translateY(-4px);
+}
+
+.card-row figcaption,
+.ready-row figcaption {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-top: 0.35rem;
+  max-width: 13rem;
+}
+
+.ready-row img {
+  width: 150px;
+  height: auto;
+  border-radius: 4.5% / 3.2%;
+}
+
+.ready-row .turned {
+  width: 210px;
+  height: 210px;
+  display: grid;
+  place-items: center;
+}
+
+.ready-row .turned img {
+  transform: rotate(90deg);
+}
+
+.anatomy,
+.prose .anatomy {
+  display: grid;
+  text-align: left;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+  margin: 1rem 0 1.75rem;
+}
+
+.anatomy-card {
+  position: relative;
+  aspect-ratio: 5 / 7;
+}
+
+.anatomy-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4.5% / 3.2%;
+}
+
+.anatomy .zone {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  height: var(--h);
+  border: 2px solid transparent;
+  border-radius: 6px;
+  transition:
+    border-color 0.12s,
+    background 0.12s;
+}
+
+.anatomy-card > .pin {
+  position: absolute;
+  left: var(--px);
+  top: var(--py);
+  transform: translate(-50%, -50%);
+  transition: transform 0.12s;
+}
+
+.anatomy-card > .pin.on,
+.anatomy-card > .pin:hover {
+  transform: translate(-50%, -50%) scale(1.25);
+}
+
+.anatomy .pin {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 50%);
+}
+
+.anatomy-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.anatomy-legend li {
+  display: flex;
+  margin: 0;
+  gap: 0.6rem;
+  align-items: baseline;
+  padding: 0.4rem 0.55rem;
+  border-radius: 8px;
+  cursor: default;
+  outline: none;
+}
+
+.anatomy-legend li.more {
+  font-size: 0.9rem;
+  padding-left: 2.6rem;
+}
+
+/* A hovered or focused legend line lights up its zone, and the other way
+   round. */
+.anatomy .zone.on,
+.anatomy .zone:hover {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+.anatomy-legend li.on,
+.anatomy-legend li:hover,
+.anatomy-legend li:focus-visible {
+  background: var(--card-high);
+}
+
+@media (max-width: 640px) {
+  .anatomy,
+  .prose .anatomy {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .anatomy-card {
+    width: min(300px, 80vw);
+  }
+
+  .card-row img {
+    width: 130px;
+  }
+}
+
+.hero h1.logo-title {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.logo-title img {
+  width: min(420px, 85vw);
+  height: auto;
+}
+
+.logo-title span {
+  font-size: clamp(1.6rem, 5vw, 2.2rem);
+}

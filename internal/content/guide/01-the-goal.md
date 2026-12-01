@@ -2,6 +2,8 @@
 
 > What KeyForge is, how you win, and what you need on the table.
 
+<kf-art name="logo/keyforge" alt="KeyForge"></kf-art>
+
 KeyForge is a card game for two players. Each player has one deck. **The
 first player to forge three keys wins.**
 
@@ -25,12 +27,14 @@ draw cards).
 
 ## What you need
 
+<kf-art name="product/tokens" alt="Key tokens, Æmber tokens and damage tokens" caption="Keys, Æmber and damage tokens from a starter set."></kf-art>
+
 - A deck for each player.
-- **Æmber tokens.** About 30 is plenty. Coins or beads work.
-- **Damage tokens** for the creatures. Dice or small counters work.
-- **3 key tokens** for each player. Any marker that can flip works, such as a
+- <kf-icon name="token/aember" alt=""></kf-icon> **Æmber tokens.** About 30 is plenty. Coins or beads work.
+- <kf-icon name="token/damage-1" alt=""></kf-icon> **Damage tokens** for the creatures. Dice or small counters work.
+- <kf-icon name="token/key-red-unforged" alt=""></kf-icon> **3 key tokens** for each player. Any marker that can flip works, such as a
   coin or a card turned sideways.
-- **Counters** for a few effects: *stun*, *ward*, *enrage*, *+1 power* and a
+- <kf-icon name="token/stun" alt=""></kf-icon> **Counters** for a few effects: *stun*, *ward*, *enrage*, *+1 power* and a
   **chain tracker**. You can write these on paper. You will not need them in
   every game.
 

@@ -1,0 +1,71 @@
+package web
+
+import "strconv"
+
+// kfIcon is a small inline image from the shared icons.
+templ kfIcon(src, alt, size string) {
+	<img class={ "kf-icon", templ.KV("large", size == "large") } src={ src } alt={ alt } title={ alt } loading="lazy" decoding="async"/>
+}
+
+// kfArt is a block image from the shared art.
+templ kfArt(src, alt, caption string) {
+	<figure class="kf-art">
+		<img src={ src } alt={ alt } loading="lazy" decoding="async"/>
+		if caption != "" {
+			<figcaption>{ caption }</figcaption>
+		}
+	</figure>
+}
+
+// kfAnatomy is a card with numbered zones and a legend. Pointing at a zone
+// or a legend line lights up both (app.css).
+templ kfAnatomy(v AnatomyView) {
+	<figure class="anatomy">
+		<div class="anatomy-card">
+			<img src={ v.Card.Image } alt={ v.Card.Title } width="300" height="420" loading="lazy" decoding="async"/>
+			for _, z := range v.Zones {
+				<span class="zone" data-z={ z.Part } style={ z.Style() } aria-hidden="true"></span>
+				<span class="pin" data-z={ z.Part } style={ z.PinStyle() } aria-hidden="true">{ strconv.Itoa(z.N) }</span>
+			}
+		</div>
+		<ol class="anatomy-legend">
+			for _, z := range v.Zones {
+				<li data-z={ z.Part } tabindex="0">
+					<span class="pin">{ strconv.Itoa(z.N) }</span>
+					<span><strong>{ z.Label }</strong><br/>{ z.Text }</span>
+				</li>
+			}
+			<li class="more"><a href={ templ.SafeURL(v.Gallery) }>See { v.Card.Title } in the card gallery</a></li>
+		</ol>
+	</figure>
+}
+
+// kfCards is a row of card images with captions.
+templ kfCards(cs []CardView) {
+	<div class="card-row">
+		for _, c := range cs {
+			<figure>
+				<a href={ templ.SafeURL(c.Gallery) } title={ c.Title }>
+					<img src={ c.Image } alt={ c.Title } width="300" height="420" loading="lazy" decoding="async"/>
+				</a>
+				if c.Caption != "" {
+					<figcaption>{ c.Caption }</figcaption>
+				}
+			</figure>
+		}
+	</div>
+}
+
+// kfReady shows a card ready and exhausted, side by side.
+templ kfReady(c CardView) {
+	<div class="ready-row">
+		<figure>
+			<img src={ c.Image } alt={ c.Title + ", ready" } width="300" height="420" loading="lazy" decoding="async"/>
+			<figcaption><strong>Ready:</strong> upright. You can use it.</figcaption>
+		</figure>
+		<figure class="exhausted">
+			<div class="turned"><img src={ c.Image } alt={ c.Title + ", exhausted" } width="300" height="420" loading="lazy" decoding="async"/></div>
+			<figcaption><strong>Exhausted:</strong> turned sideways. You used it this turn.</figcaption>
+		</figure>
+	</div>
+}

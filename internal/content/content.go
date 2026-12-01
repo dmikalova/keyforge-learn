@@ -265,8 +265,10 @@ var (
 	// cardNumber is a collector number that the PDF conversion left after a
 	// card name, as in "Mimicry 328".
 	cardNumber = regexp.MustCompile(`(\p{Lu}[\p{L}!'’-]*) \d{3}\b`)
-	// image is a rulebook image path.
-	image = regexp.MustCompile(`\]\(keyforge-master-rulebook-images/_?`)
+	// image is a rulebook image with the caption line after it.
+	image = regexp.MustCompile(
+		`!\[[^\]]*\]\(keyforge-master-rulebook-images/_?([a-zA-Z0-9_]+)\.jpe?g\)\n*(?:_[^\n]*_\n)?`,
+	)
 	// anchor is a link to a rulebook heading.
 	anchor = regexp.MustCompile(`\]\(#([a-z0-9-]+)\)`)
 )
@@ -275,7 +277,9 @@ var (
 func cleanBody(b string) string {
 	b = strings.TrimSpace(b) + "\n"
 	b = cardNumber.ReplaceAllString(b, "$1")
-	b = image.ReplaceAllString(b, "](/static/img/rules/")
+	b = image.ReplaceAllStringFunc(b, func(m string) string {
+		return rulebookImages[image.FindStringSubmatch(m)[1]]
+	})
 	b = anchor.ReplaceAllStringFunc(b, func(m string) string {
 		id := anchor.FindStringSubmatch(m)[1]
 		if to, ok := guideAnchors[id]; ok {
@@ -495,4 +499,12 @@ func loadChapters() ([]Chapter, error) {
 	}
 
 	return out, nil
+}
+
+// rulebookImages replace the images of the PDF conversion with live
+// equivalents: the shared token art and real card images (web.Expand). An
+// image that is not here is dropped.
+var rulebookImages = map[string]string{
+	"page_9_Picture_51": `<kf-icon name="token/chain-tracker" alt="The chain tracker" size="large"></kf-icon>` + "\n\n",
+	"page_20_Picture_4": `<kf-ready card="pandulftheprovoker-sanctum"></kf-ready>` + "\n\n",
 }

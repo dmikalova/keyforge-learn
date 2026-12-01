@@ -13,6 +13,8 @@ leaves, the gap closes. Creatures next to each other are **neighbors**.
 On your turn, each **ready** creature of the active house can do **one** of
 these. Then it is exhausted until your next turn.
 
+<kf-ready card="pandulftheprovoker-sanctum" set="windsofexchange"></kf-ready>
+
 - **Reap:** gain 1 Æmber. Then do its **After Reap:** ability, if it has one.
 - **Fight:** pick one enemy creature. Each deals damage to the other equal to
   its **power**. If your creature survives, do its **After Fight:** ability.
@@ -25,11 +27,12 @@ never fight back on your turn except when you attack them.
 
 - **Power** is the number on the left of the creature. It is both how hard it
   hits and how much damage it can take.
-- Put damage tokens on a creature when it takes damage. Damage **stays** from
+- Put damage tokens <kf-icon name="token/damage-1" alt="1 damage"></kf-icon> <kf-icon name="token/damage-3" alt="3 damage"></kf-icon> <kf-icon name="token/damage-5" alt="5 damage"></kf-icon>
+  on a creature when it takes damage. Damage **stays** from
   turn to turn, until something heals it.
 - When a creature has damage equal to or more than its power, it is
   **destroyed**. It goes to its owner's discard pile.
-- **Armor** (the shield number on the right) stops that much damage each turn.
+- **Armor** <kf-icon name="token/armor" alt="Armor"></kf-icon> (the shield number on the right) stops that much damage each turn.
   It comes back at the start of every turn.
 
 > **Example:** your 5-power creature fights a 3-power creature with 1 armor.
@@ -40,7 +43,7 @@ never fight back on your turn except when you attack them.
 ## Captured Æmber
 
 Some creatures **capture** Æmber: they take it from your opponent's pool and
-put it on the creature. It is not in your pool, so you cannot forge with it.
+put it on the creature <kf-icon name="token/aember" alt="Æmber"></kf-icon>. It is not in your pool, so you cannot forge with it.
 But your opponent cannot either. When the creature leaves play, **the Æmber on
 it goes to your opponent**. Kill a creature with captured Æmber to get the
 Æmber back.
@@ -62,9 +65,9 @@ it goes to your opponent**. Kill a creature with captured Æmber to get the
 
 ## Counters you will see
 
-| Counter      | What it does                                                                             |
-| ------------ | ---------------------------------------------------------------------------------------- |
-| **Stun**     | The next time you would use it, it does nothing: exhaust it and remove the stun instead. |
-| **Ward**     | The next time it would be damaged, destroyed or leave play, remove the ward instead.     |
-| **Enrage**   | When you use it, it must fight if it can. The counter goes away after it fights.         |
-| **+1 power** | Adds 1 power. It stays.                                                                  |
+| Counter                                                    | What it does                                                                             |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| <kf-icon name="token/stun" alt=""></kf-icon> **Stun**      | The next time you would use it, it does nothing: exhaust it and remove the stun instead. |
+| <kf-icon name="token/ward" alt=""></kf-icon> **Ward**      | The next time it would be damaged, destroyed or leave play, remove the ward instead.     |
+| <kf-icon name="token/enrage" alt=""></kf-icon> **Enrage**  | When you use it, it must fight if it can. The counter goes away after it fights.         |
+| <kf-icon name="token/power" alt=""></kf-icon> **+1 power** | Adds 1 power. It stays.                                                                  |

@@ -5,7 +5,10 @@
 1. Put the Æmber tokens, damage tokens and counters in a pile between the
    players. This is the **common supply**.
 2. Put your Archon identity card to one side of your play area.
-3. Put your 3 key tokens next to it, **unforged** side up.
+3. Put your 3 key tokens next to it, **unforged** side up:
+   <kf-icon name="token/key-red-unforged" alt="Red key, unforged"></kf-icon>
+   <kf-icon name="token/key-blue-unforged" alt="Blue key, unforged"></kf-icon>
+   <kf-icon name="token/key-yellow-unforged" alt="Yellow key, unforged"></kf-icon>
 4. Pick a random player to go first.
 5. Shuffle your deck. Your opponent can shuffle or cut it too.
 6. The **first player draws 7 cards**. The other player draws **6**.

@@ -5,12 +5,15 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/a-h/templ"
 	"github.com/dmikalova/project-standards/web/compress"
 	"github.com/dmikalova/project-standards/web/ratelimit"
 
+	"github.com/dmikalova/keyforge-learn/internal/cards"
 	"github.com/dmikalova/keyforge-learn/internal/content"
 	"github.com/dmikalova/keyforge-learn/internal/web"
 )
@@ -18,6 +21,8 @@ import (
 // Options configure a Server.
 type Options struct {
 	Content *content.Content
+	// Cards is the card dataset for the card images. Nil shows no cards.
+	Cards Cards
 	// Feedback is the POST handler of the feedback form. Nil turns the form
 	// off.
 	Feedback http.Handler
@@ -30,6 +35,8 @@ type Server struct {
 	feedback http.Handler
 	log      *slog.Logger
 	kinds    []web.KindCount
+	cards    Cards
+	pages    atomic.Pointer[pages]
 }
 
 // New returns a Server.
@@ -39,6 +46,7 @@ func New(o Options) *Server {
 		feedback: o.Feedback,
 		log:      o.Logger,
 		kinds:    web.KindCounts(o.Content.Entries),
+		cards:    o.Cards,
 	}
 
 	if s.log == nil {
@@ -117,7 +125,7 @@ func (s *Server) chapter(w http.ResponseWriter, r *http.Request) {
 
 	ch := s.content.Chapters[i]
 	v := s.view(r, ch.Title+" · Learn KeyForge", ch.Summary, "learn")
-	s.render(w, r, http.StatusOK, web.ChapterPage(v, s.content.Chapters, i))
+	s.render(w, r, http.StatusOK, web.ChapterPage(v, s.current().chapters, i))
 }
 
 func (s *Server) glossary(w http.ResponseWriter, r *http.Request) {
@@ -126,7 +134,7 @@ func (s *Server) glossary(w http.ResponseWriter, r *http.Request) {
 		"Search every KeyForge rule, keyword and FAQ from the Master Rulebook.",
 		"glossary")
 	v.Query = strings.TrimSpace(r.URL.Query().Get("q"))
-	s.render(w, r, http.StatusOK, web.GlossaryPage(v, s.content.Entries, s.kinds))
+	s.render(w, r, http.StatusOK, web.GlossaryPage(v, s.current().entries, s.kinds))
 }
 
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
@@ -170,4 +178,54 @@ func isLocal(host string) bool {
 func favicon(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 	http.ServeFileFS(w, r, web.Static, "img/favicon.svg")
+}
+
+// Cards is the part of cards.Loader the server uses.
+type Cards interface {
+	Current() *cards.Snapshot
+}
+
+// pages is the content with its <kf-*> tags expanded for one dataset
+// version.
+type pages struct {
+	version  string
+	chapters []content.Chapter
+	entries  []content.Entry
+}
+
+// current returns the expanded content of the current dataset. It expands
+// again when the dataset changes. Two requests can expand at the same time;
+// both results are the same.
+func (s *Server) current() *pages {
+	var snap *cards.Snapshot
+	if s.cards != nil {
+		snap = s.cards.Current()
+	}
+
+	version := ""
+	if snap != nil {
+		version = snap.Version
+	}
+
+	if p := s.pages.Load(); p != nil && p.version == version {
+		return p
+	}
+
+	p := &pages{
+		version:  version,
+		chapters: slices.Clone(s.content.Chapters),
+		entries:  slices.Clone(s.content.Entries),
+	}
+
+	for i := range p.chapters {
+		p.chapters[i].HTML = web.Expand(p.chapters[i].HTML, snap)
+	}
+
+	for i := range p.entries {
+		p.entries[i].HTML = web.Expand(p.entries[i].HTML, snap)
+	}
+
+	s.pages.Store(p)
+
+	return p
 }

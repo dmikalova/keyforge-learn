@@ -12,6 +12,8 @@
 
 ## 1. Forge a key
 
+<kf-icon name="token/key-red-unforged" alt="An unforged key" size="large"></kf-icon> → <kf-icon name="token/key-red-forged" alt="A forged key" size="large"></kf-icon>
+
 At the start of your turn, if your pool has 6 or more Æmber, you spend 6 (put
 it back in the supply) and flip one key to its forged side. You cannot save up
 or skip it. You never forge more than one key in this step.
@@ -20,6 +22,8 @@ Some cards make keys cost more or less. When you forge your **third** key, you
 win at once.
 
 ## 2. Choose a house
+
+<kf-icon name="house/brobnar" alt="Brobnar" size="large"></kf-icon> <kf-icon name="house/logos" alt="Logos" size="large"></kf-icon> <kf-icon name="house/untamed" alt="Untamed" size="large"></kf-icon>
 
 Pick **one** of the three houses on your Archon identity card. This is the
 **active house** for the turn.

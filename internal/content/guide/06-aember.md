@@ -4,6 +4,8 @@
 
 ## How Æmber moves
 
+<kf-icon name="token/aember-6" alt="Æmber tokens" size="large"></kf-icon>
+
 | Word        | From                 | To                                                     |
 | ----------- | -------------------- | ------------------------------------------------------ |
 | **Gain**    | the supply           | your pool                                              |
@@ -16,6 +18,8 @@
 not count unless a card says so.
 
 ## Forging keys
+
+<kf-icon name="token/keys-line" alt="Three forged keys" size="large"></kf-icon>
 
 - At the start of your turn (step 1), if you have **6 or more** Æmber, you
   must forge. Spend 6 and flip a key.
@@ -38,6 +42,8 @@ opponent?**
   capture, or a creature that holds captured Æmber.
 
 ## Chains
+
+<kf-icon name="token/chain-tracker" alt="The chain tracker" size="large"></kf-icon>
 
 Some very strong cards give you **chains**, a penalty. While you have chains,
 you draw fewer cards in step 5:

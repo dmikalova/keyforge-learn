@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dmikalova/keyforge-learn/internal/cards"
 	"github.com/dmikalova/keyforge-learn/internal/content"
 	"github.com/dmikalova/keyforge-learn/internal/feedback"
 	"github.com/dmikalova/keyforge-learn/internal/server"
@@ -22,6 +23,7 @@ const (
 	readHeaderTimeout = 10 * time.Second
 	shutdownTimeout   = 20 * time.Second
 	defaultPort       = "8080"
+	datasetTimeout    = 60 * time.Second
 )
 
 func main() {
@@ -60,9 +62,28 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// The card images come from the keyforge-data dataset. The first load
+	// runs before the server starts, so the first page has its cards. If it
+	// fails, the pages show no cards until a later load works.
+	datasetURL := os.Getenv("DATASET_URL")
+	if datasetURL == "" {
+		datasetURL = cards.DefaultURL
+	}
+
+	loader := cards.NewLoader(datasetURL, log)
+
+	loadCtx, cancelLoad := context.WithTimeout(ctx, datasetTimeout)
+	if err := loader.Refresh(loadCtx); err != nil {
+		log.Warn("first load of the card data", "error", err)
+	}
+
+	cancelLoad()
+
+	go loader.Run(ctx)
+
 	srv := &http.Server{
 		Addr: ":" + port,
-		Handler: server.New(server.Options{Content: c, Feedback: fb, Logger: log}).
+		Handler: server.New(server.Options{Content: c, Cards: loader, Feedback: fb, Logger: log}).
 			Handler(),
 		ReadHeaderTimeout: readHeaderTimeout,
 	}

@@ -386,3 +386,23 @@
   // For the tests in uicheck and the console.
   window.learnSearch = { words, match, search, buildIndex };
 })();
+
+// Annotated cards: a legend line and its zone light up together.
+(() => {
+  "use strict";
+  const link = (fig) => {
+    const set = (part, on) => {
+      for (const el of fig.querySelectorAll(`[data-z="${part}"]`)) el.classList.toggle("on", on);
+    };
+    for (const el of fig.querySelectorAll("[data-z]")) {
+      const part = el.dataset.z;
+      el.addEventListener("mouseenter", () => set(part, true));
+      el.addEventListener("mouseleave", () => set(part, false));
+      el.addEventListener("focus", () => set(part, true));
+      el.addEventListener("blur", () => set(part, false));
+    }
+  };
+  const start = () => document.querySelectorAll(".anatomy").forEach(link);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
