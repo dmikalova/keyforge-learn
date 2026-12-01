@@ -1,0 +1,22 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dmikalova/project-standards/main/schema/mklv.config.schema.json",
+  "name": "keyforge-learn",
+  "entrypoint": "cmd/keyforge-learn/main.go",
+  "kind": "cloudrun",
+  "tools": {
+    "markdownlint": {
+      "overrides": [
+        {
+          "files": ["internal/content/rulebook.md"],
+          "config": {
+            "MD024": false,
+            "MD025": false
+          }
+        }
+      ]
+    }
+  },
+  "ignore": {
+    "git": ["/bin/", "/build/", "coverage.*", "/keyforge-learn"]
+  }
+}

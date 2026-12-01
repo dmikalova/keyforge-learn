@@ -1,0 +1,47 @@
+# The goal
+
+> What KeyForge is, how you win, and what you need on the table.
+
+KeyForge is a card game for two players. Each player has one deck. **The
+first player to forge three keys wins.**
+
+To forge a key you need **Æmber** (say "amber"), the glowing currency of the
+game. Your cards gain Æmber, steal it from your opponent, and stop your
+opponent from getting it. When you have 6 Æmber at the start of your turn, you
+forge a key.
+
+## Every deck is unique
+
+You do not build a KeyForge deck. Each deck is made by a computer and printed
+once, so no two decks are the same. You open a deck and play it.
+
+A deck has **36 cards from 3 houses**, 12 cards from each. The houses are on
+the card with the deck's name, the **Archon identity card**. A house is a
+faction, such as Brobnar (giants who like to fight) or Logos (scientists who
+draw cards).
+
+> **The most important rule:** each turn you pick **one** of your three houses.
+> That turn you can only play and use cards of that house.
+
+## What you need
+
+- A deck for each player.
+- **Æmber tokens.** About 30 is plenty. Coins or beads work.
+- **Damage tokens** for the creatures. Dice or small counters work.
+- **3 key tokens** for each player. Any marker that can flip works, such as a
+  coin or a card turned sideways.
+- **Counters** for a few effects: *stun*, *ward*, *enrage*, *+1 power* and a
+  **chain tracker**. You can write these on paper. You will not need them in
+  every game.
+
+A **starter set** has all of this, plus two decks made for learning.
+
+## How a game feels
+
+1. You draw a hand of cards.
+2. Each turn you pick a house and play its cards. Creatures go on the table
+   and stay. Actions do their thing and go away.
+3. Creatures **reap** to gain Æmber, or **fight** enemy creatures.
+4. Æmber piles up in your pool. At 6, you forge a key at the start of your
+   next turn.
+5. Three keys and you win. A game takes about 30 to 45 minutes.

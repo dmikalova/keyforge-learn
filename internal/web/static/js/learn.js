@@ -1,0 +1,388 @@
+// learn.keyforge.cards: the glossary search and the feedback form.
+//
+// The glossary page has every entry in the HTML. This script builds a word
+// index from it and ranks the entries as the player types. The match is
+// fuzzy: a word matches its prefixes, its other endings ("fights",
+// "fighting") and one or two typos.
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+
+  // Text
+
+  const fold = (s) =>
+    s
+      .toLowerCase()
+      .replace(/æ/g, "a")
+      .replace(/aember/g, "amber")
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "");
+
+  const words = (s) => fold(s).split(/[^a-z0-9]+/).filter(Boolean);
+
+  const STOP = new Set(
+    (
+      "a an and are as at be by can could do does did for from get gets got how i if in " +
+      "is it its me my of on or should so that the their them then there they this to " +
+      "what when where which who why will with would you your happen happens work works"
+    ).split(" "),
+  );
+
+  // Fuzzy word match
+
+  // lcp is the length of the common prefix of a and b.
+  const lcp = (a, b) => {
+    const n = Math.min(a.length, b.length);
+    let i = 0;
+    while (i < n && a[i] === b[i]) i++;
+    return i;
+  };
+
+  // within reports whether the edit distance of a and b is at most k.
+  const within = (a, b, k) => {
+    if (Math.abs(a.length - b.length) > k) return false;
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      let best = i;
+      for (let j = 1; j <= b.length; j++) {
+        const v = Math.min(
+          prev[j] + 1,
+          cur[j - 1] + 1,
+          prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+        );
+        cur.push(v);
+        if (v < best) best = v;
+      }
+      if (best > k) return false;
+      prev = cur;
+    }
+    return prev[b.length] <= k;
+  };
+
+  // match is how well query token t matches index word w, from 0 to 1.
+  // last marks the token being typed, which matches any word it starts.
+  const match = (t, w, last) => {
+    if (t === w) return 1;
+    if (last && t.length >= 2 && w.startsWith(t)) return 0.9;
+    if (t.length < 3) return 0;
+    const p = lcp(t, w);
+    const short = Math.min(t.length, w.length);
+    if (p === short && short >= 3) return 0.8; // one is a prefix of the other
+    if (p >= 4 && p >= short - 2) return 0.75; // another ending
+    if (t.length >= 4 && within(t, w, t.length >= 7 ? 2 : 1)) return 0.6; // a typo
+    return 0;
+  };
+
+  // Index
+
+  // Field weights: a word in the title counts most, then the aliases, then
+  // the body.
+  const W_TITLE = 10;
+  const W_ALIAS = 6;
+
+  const buildIndex = (els) => {
+    const entries = els.map((el) => {
+      const title = el.dataset.title || "";
+      const body = el.querySelector(".body")?.textContent || "";
+      const counts = new Map();
+      for (const w of words(body)) counts.set(w, (counts.get(w) || 0) + 1);
+      return {
+        el,
+        id: el.id,
+        kind: el.dataset.kind,
+        title,
+        titleFold: fold(title),
+        titleWords: new Set(words(title)),
+        aliasWords: new Set(words(el.dataset.alias || "")),
+        counts,
+      };
+    });
+    const vocab = new Set();
+    for (const e of entries) {
+      for (const w of e.titleWords) vocab.add(w);
+      for (const w of e.aliasWords) vocab.add(w);
+      for (const w of e.counts.keys()) vocab.add(w);
+    }
+    return { entries, vocab: [...vocab] };
+  };
+
+  // fieldScore is the weight of word w in entry e.
+  const fieldScore = (e, w) => {
+    if (e.titleWords.has(w)) return W_TITLE;
+    if (e.aliasWords.has(w)) return W_ALIAS;
+    const c = e.counts.get(w);
+    return c ? 1 + Math.min(Math.log2(c), 3) : 0;
+  };
+
+  // search ranks the entries for query q. It returns [entry, score] pairs,
+  // best first.
+  const search = (index, q) => {
+    const all = words(q);
+    let tokens = all.filter((t) => !STOP.has(t));
+    if (tokens.length === 0) tokens = all;
+    if (tokens.length === 0) return [];
+    const typing = !/\s$/.test(q);
+
+    // Expand each token to the index words it matches.
+    const expanded = tokens.map((t, i) => {
+      const last = typing && i === tokens.length - 1;
+      const out = [];
+      for (const w of index.vocab) {
+        const m = match(t, w, last);
+        if (m > 0) out.push([w, m]);
+      }
+      return out;
+    });
+
+    const phrase = fold(q).trim();
+    const results = [];
+    for (const e of index.entries) {
+      let total = 0;
+      let hit = 0;
+      for (const ws of expanded) {
+        let best = 0;
+        for (const [w, m] of ws) {
+          const s = m * fieldScore(e, w);
+          if (s > best) best = s;
+        }
+        if (best > 0) hit++;
+        total += best;
+      }
+      if (hit === 0) continue;
+      // Most of the words have to match.
+      if (tokens.length > 1 && hit / tokens.length < 0.5) continue;
+      const cover = hit / tokens.length;
+      let score = total * cover * cover;
+      if (phrase.length >= 2) {
+        if (e.titleFold === phrase) score += 60;
+        else if (e.titleFold.startsWith(phrase)) score += 30;
+        else if (e.titleFold.includes(phrase)) score += 15;
+      }
+      if (e.kind === "Quick answer") score *= 1.15;
+      results.push([e, score]);
+    }
+    results.sort((a, b) => b[1] - a[1]);
+    return results;
+  };
+
+  // Title highlight
+
+  const esc = (s) =>
+    s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+  // markTitle wraps the title words that match a token in <mark>.
+  const markTitle = (title, tokens) =>
+    title
+      .split(/(\s+|[^\p{L}\p{N}]+)/u)
+      .map((part) => {
+        const w = fold(part);
+        if (w && tokens.some((t, i) => match(t, w, i === tokens.length - 1) >= 0.75)) {
+          return `<mark>${esc(part)}</mark>`;
+        }
+        return esc(part);
+      })
+      .join("");
+
+  // Glossary page
+
+  const glossary = () => {
+    const input = $("q");
+    const list = $("entries");
+    if (!input || !list) return;
+
+    const els = [...list.querySelectorAll(".entry")];
+    const index = buildIndex(els);
+    const count = $("count");
+    const empty = $("empty");
+    const chips = [...document.querySelectorAll(".kinds .chip")];
+    let kind = "";
+
+    const setTitle = (e, html) => {
+      const span = e.el.querySelector(".title");
+      if (span) span.innerHTML = html;
+    };
+
+    const render = () => {
+      const q = input.value;
+      const tokens = words(q).filter((t) => !STOP.has(t));
+      const ranked = q.trim() ? search(index, q) : null;
+
+      if (!ranked) {
+        for (const e of index.entries) {
+          const show = !kind || e.kind === kind;
+          e.el.hidden = !show;
+          e.el.style.order = "";
+          setTitle(e, esc(e.title));
+        }
+        const n = index.entries.filter((e) => !e.el.hidden).length;
+        count.textContent = `${n} entries`;
+        empty.hidden = true;
+        return;
+      }
+
+      const shown = ranked.filter(([e]) => !kind || e.kind === kind);
+      const rank = new Map(shown.map(([e], i) => [e, i]));
+      const top = shown.length ? shown[0][1] : 0;
+      for (const e of index.entries) {
+        const r = rank.get(e);
+        e.el.hidden = r === undefined;
+        e.el.style.order = r === undefined ? "" : String(r);
+        setTitle(e, r === undefined ? esc(e.title) : markTitle(e.title, tokens));
+        // Open the best match, and the close runners-up.
+        e.el.open = r !== undefined && (r === 0 || (r < 3 && shown[r][1] >= top * 0.7));
+      }
+      count.textContent =
+        shown.length === 1 ? "1 match" : `${shown.length} matches`;
+      empty.hidden = shown.length > 0;
+    };
+
+    let timer = 0;
+    const update = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        render();
+        const url = new URL(location.href);
+        if (input.value.trim()) url.searchParams.set("q", input.value.trim());
+        else url.searchParams.delete("q");
+        url.hash = "";
+        history.replaceState(null, "", url);
+      }, 60);
+    };
+
+    input.addEventListener("input", update);
+    input.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && input.value) {
+        input.value = "";
+        update();
+      } else if (ev.key === "Enter") {
+        ev.preventDefault();
+        const first = index.entries
+          .filter((e) => !e.el.hidden)
+          .sort((a, b) => Number(a.el.style.order) - Number(b.el.style.order))[0];
+        if (first) {
+          first.el.open = true;
+          first.el.querySelector("summary")?.focus();
+          first.el.scrollIntoView({ block: "start" });
+        }
+      }
+    });
+
+    for (const chip of chips) {
+      chip.addEventListener("click", () => {
+        kind = chip.dataset.kind || "";
+        for (const c of chips) {
+          const on = c === chip;
+          c.classList.toggle("on", on);
+          c.setAttribute("aria-pressed", String(on));
+        }
+        render();
+      });
+    }
+
+    // A link to an entry opens it, even when the search hides it.
+    const openHash = () => {
+      const id = decodeURIComponent(location.hash.slice(1));
+      const el = id && document.getElementById(id);
+      if (!el || !el.classList.contains("entry")) return;
+      if (el.hidden) {
+        input.value = "";
+        kind = "";
+        for (const c of chips) c.classList.toggle("on", !c.dataset.kind);
+        render();
+      }
+      el.open = true;
+      el.scrollIntoView({ block: "start" });
+    };
+    addEventListener("hashchange", openHash);
+
+    render();
+    if (location.hash) openHash();
+    else if (input.value) input.setSelectionRange(input.value.length, input.value.length);
+
+    $("ask")?.addEventListener("click", () => openFeedback(`I searched for "${input.value.trim()}" and found nothing. I wanted to know: `));
+  };
+
+  // Keyboard: "/" goes to the search.
+  addEventListener("keydown", (ev) => {
+    if (ev.key !== "/" || ev.metaKey || ev.ctrlKey) return;
+    const t = ev.target;
+    if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) return;
+    const box = $("q") || document.querySelector(".top-search input, .hero-search input");
+    if (!box) return;
+    ev.preventDefault();
+    box.focus();
+  });
+
+  // Feedback
+
+  let opener = null;
+
+  const openFeedback = (text) => {
+    const m = $("feedback-modal");
+    if (!m) return;
+    opener = document.activeElement;
+    m.hidden = false;
+    $("feedback-status").textContent = "";
+    const area = $("feedback-text");
+    if (text && !area.value) area.value = text;
+    area.focus();
+  };
+
+  const closeFeedback = () => {
+    const m = $("feedback-modal");
+    if (!m || m.hidden) return;
+    m.hidden = true;
+    opener?.focus?.();
+    opener = null;
+  };
+
+  const feedback = () => {
+    const m = $("feedback-modal");
+    if (!m) return;
+    $("feedback-open")?.addEventListener("click", () => openFeedback());
+    m.addEventListener("click", (ev) => {
+      if (ev.target === m || ev.target.closest(".modal-close")) closeFeedback();
+    });
+    addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") closeFeedback();
+    });
+    $("feedback-form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const area = $("feedback-text");
+      const status = $("feedback-status");
+      const send = ev.target.querySelector("button[type=submit]");
+      const message = area.value.trim();
+      if (!message) return;
+      send.disabled = true;
+      status.textContent = "Sending…";
+      try {
+        const r = await fetch("/api/feedback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, page: location.href }),
+        });
+        if (!r.ok) throw new Error((await r.text()).trim() || r.statusText);
+        area.value = "";
+        status.textContent = "Thank you! The feedback is sent.";
+        setTimeout(closeFeedback, 1500);
+      } catch (err) {
+        status.textContent = `Not sent: ${err.message}`;
+      } finally {
+        send.disabled = false;
+      }
+    });
+  };
+
+  const start = () => {
+    glossary();
+    feedback();
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+
+  // For the tests in uicheck and the console.
+  window.learnSearch = { words, match, search, buildIndex };
+})();

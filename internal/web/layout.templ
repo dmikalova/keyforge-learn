@@ -1,0 +1,102 @@
+package web
+
+// page is the HTML shell every page shares. The theme script runs before the
+// first paint, so it is not deferred.
+templ page(v PageView) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ v.Title }</title>
+			<meta name="description" content={ v.Description }/>
+			<meta property="og:type" content="website"/>
+			<meta property="og:title" content={ v.Title }/>
+			<meta property="og:description" content={ v.Description }/>
+			<meta property="og:site_name" content="keyforge.cards"/>
+			<meta property="og:url" content={ v.Base + v.Path }/>
+			<link rel="canonical" href={ v.Base + v.Path }/>
+			<meta name="theme-color" content="#1a0f20"/>
+			<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+			<link rel="preload" href="/static/font/TeutonFett-Regular.woff" as="font" type="font/woff" crossorigin/>
+			<script src={ Asset("js/theme.js") }></script>
+			<link rel="stylesheet" href={ Asset("css/theme.css") }/>
+			<link rel="stylesheet" href={ Asset("css/app.css") }/>
+			<script src={ Asset("js/learn.js") } defer></script>
+		</head>
+		<body>
+			@header(v)
+			<main id="main">
+				{ children... }
+			</main>
+			@footer()
+			if v.Feedback {
+				@feedbackDialog()
+			}
+		</body>
+	</html>
+}
+
+// header is the top bar: the way back to keyforge.cards, the site name, the
+// navigation and the rules search.
+templ header(v PageView) {
+	<header class="top">
+		<div class="brand">
+			<a class="home" href="https://keyforge.cards" title="keyforge.cards">
+				<img src="/favicon.svg" alt="keyforge.cards" width="28" height="28"/>
+			</a>
+			<a class="name" href="/">Learn KeyForge</a>
+		</div>
+		<nav class="nav" aria-label="Site">
+			<a href="/learn/the-goal" class={ templ.KV("on", v.Section == "learn") }>Guide</a>
+			<a href="/glossary" class={ templ.KV("on", v.Section == "glossary") }>Glossary</a>
+			if v.Feedback {
+				<button type="button" id="feedback-open" class="icon-button" title="Send feedback" aria-label="Send feedback">
+					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
+						<path d="M4 5h16v11H9l-5 4z"></path>
+					</svg>
+				</button>
+			}
+		</nav>
+		if v.Section != "glossary" {
+			<form class="top-search" action="/glossary" method="get" role="search">
+				<input type="search" name="q" placeholder="Search the rules…" aria-label="Search the rules" autocomplete="off" enterkeyhint="search"/>
+			</form>
+		}
+	</header>
+}
+
+// footer is the site footer with the theme picker.
+templ footer() {
+	<footer class="site">
+		<p>
+			<a href="https://keyforge.cards">keyforge.cards</a>
+			<span>·</span>
+			<a href="https://gallery.keyforge.cards">Card gallery</a>
+			<span>·</span>
+			<a href="https://github.com/dmikalova/keyforge-learn">Source</a>
+			<label class="theme-picker">Theme <select data-theme-picker aria-label="Theme"></select></label>
+		</p>
+		<p class="fine">
+			Unofficial fan site. KeyForge, its rules text and its card images are the property of Ghost Galaxy.
+			The glossary is the <a href="https://keyforging.com">KeyForge Master Rulebook</a>; if this site and the rulebook disagree, the rulebook wins.
+		</p>
+	</footer>
+}
+
+// feedbackDialog is the feedback form. learn.js opens it and posts the
+// message to /api/feedback, with the page URL.
+templ feedbackDialog() {
+	<div id="feedback-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="feedback-title" hidden>
+		<form id="feedback-form" class="modal-card">
+			<button type="button" class="modal-close" aria-label="Close">×</button>
+			<h2 id="feedback-title">Feedback</h2>
+			<p class="muted">Something unclear, wrong or missing? The message goes to the site's maintainer with the address of this page.</p>
+			<textarea id="feedback-text" name="message" rows="6" maxlength="1500" required aria-label="Feedback"></textarea>
+			<div class="modal-actions">
+				<span id="feedback-status" role="status"></span>
+				<button type="submit" class="button primary">Send</button>
+			</div>
+		</form>
+	</div>
+}

@@ -1,0 +1,129 @@
+package web
+
+import (
+	"strconv"
+
+	"github.com/dmikalova/keyforge-learn/internal/content"
+)
+
+// HomePage is the landing page: what the site is, the chapters and the
+// search.
+templ HomePage(v PageView, chapters []content.Chapter) {
+	@page(v) {
+		<section class="hero">
+			<h1>Learn KeyForge</h1>
+			<p class="lede">Learn enough to play your first game with a friend in about ten minutes. Then search the rules whenever a card surprises you.</p>
+			<div class="hero-actions">
+				<a class="button primary" href={ templ.SafeURL("/learn/" + chapters[0].Slug) }>Start the guide</a>
+				<a class="button" href="/glossary">Search the rules</a>
+			</div>
+			<form class="hero-search" action="/glossary" method="get" role="search">
+				<input type="search" name="q" placeholder="Ask a rules question, e.g. “elusive” or “deck runs out”" aria-label="Search the rules" autocomplete="off" enterkeyhint="search"/>
+			</form>
+		</section>
+		<section class="chapters" aria-label="Chapters">
+			<ol>
+				for _, ch := range chapters {
+					<li>
+						<a href={ templ.SafeURL("/learn/" + ch.Slug) }>
+							<span class="num">{ strconv.Itoa(ch.Number) }</span>
+							<span class="text">
+								<strong>{ ch.Title }</strong>
+								<span>{ ch.Summary }</span>
+							</span>
+						</a>
+					</li>
+				}
+			</ol>
+		</section>
+	}
+}
+
+// ChapterPage is one chapter of the guide.
+templ ChapterPage(v PageView, chapters []content.Chapter, i int) {
+	@page(v) {
+		<div class="guide">
+			<nav class="toc" aria-label="Chapters">
+				<ol>
+					for j, ch := range chapters {
+						<li>
+							<a href={ templ.SafeURL("/learn/" + ch.Slug) } class={ templ.KV("on", j == i), templ.KV("done", j < i) } aria-current={ ariaCurrent(j == i) }>
+								<span class="num">{ strconv.Itoa(ch.Number) }</span>
+								{ ch.Title }
+							</a>
+						</li>
+					}
+				</ol>
+			</nav>
+			<article class="chapter prose">
+				<p class="eyebrow">Chapter { strconv.Itoa(chapters[i].Number) } of { strconv.Itoa(len(chapters)) }</p>
+				<h1>{ chapters[i].Title }</h1>
+				<p class="lede">{ chapters[i].Summary }</p>
+				@templ.Raw(string(chapters[i].HTML))
+				<nav class="pager" aria-label="Next and previous">
+					if i > 0 {
+						<a class="button" rel="prev" href={ templ.SafeURL("/learn/" + chapters[i-1].Slug) }>← { chapters[i-1].Title }</a>
+					} else {
+						<span></span>
+					}
+					if i+1 < len(chapters) {
+						<a class="button primary" rel="next" href={ templ.SafeURL("/learn/" + chapters[i+1].Slug) }>{ chapters[i+1].Title } →</a>
+					} else {
+						<a class="button primary" href="/glossary">Search the rules →</a>
+					}
+				</nav>
+			</article>
+		</div>
+	}
+}
+
+// GlossaryPage lists every glossary entry. learn.js filters and ranks them
+// as the player types.
+templ GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) {
+	@page(v) {
+		<div class="glossary">
+			<div class="search-bar">
+				<h1>Glossary</h1>
+				<div class="search-field">
+					<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+					<input id="q" type="search" value={ v.Query } placeholder="Search rules, keywords, FAQs and cards…" aria-label="Search the glossary" autocomplete="off" autofocus enterkeyhint="search" aria-controls="entries"/>
+					<kbd class="hint" aria-hidden="true">/</kbd>
+				</div>
+				<div class="kinds" role="group" aria-label="Show">
+					<button type="button" data-kind="" class="chip on" aria-pressed="true">All <span>{ strconv.Itoa(len(entries)) }</span></button>
+					for _, k := range kinds {
+						<button type="button" data-kind={ k.Kind } class="chip" aria-pressed="false">{ k.Kind } <span>{ strconv.Itoa(k.Count) }</span></button>
+					}
+				</div>
+				<p id="count" class="muted" role="status" aria-live="polite"></p>
+			</div>
+			<div id="entries" class="entries">
+				for _, e := range entries {
+					<details id={ e.ID } class="entry" data-kind={ e.Kind } data-title={ e.Title } data-alias={ e.Aliases }>
+						<summary>
+							<span class="title">{ e.Title }</span>
+							<span class={ "tag", kindClass(e.Kind) }>{ e.Kind }</span>
+						</summary>
+						<div class="body prose">
+							@templ.Raw(string(e.HTML))
+							<p class="permalink"><a href={ templ.SafeURL("#" + e.ID) }>Link to this entry</a></p>
+						</div>
+					</details>
+				}
+			</div>
+			<p id="empty" class="empty" hidden>
+				No match. Try one word, such as a keyword or a card name, or <button type="button" id="ask" class="link">tell us what you were looking for</button>.
+			</p>
+		</div>
+	}
+}
+
+// NotFoundPage is the 404 page.
+templ NotFoundPage(v PageView) {
+	@page(v) {
+		<section class="hero">
+			<h1>Not found</h1>
+			<p class="lede">There is no page here. Try the <a href="/">guide</a> or the <a href="/glossary">glossary</a>.</p>
+		</section>
+	}
+}
