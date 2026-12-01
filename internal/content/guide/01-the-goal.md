@@ -2,7 +2,7 @@
 
 > What KeyForge is, how you win, and what you need on the table.
 
-<kf-art name="logo/keyforge" alt="KeyForge"></kf-art>
+<kf-art name="logo/keyforge-flat" alt="KeyForge"></kf-art>
 
 KeyForge is a card game for two players. Each player has one deck. **The
 first player to forge three keys wins.**

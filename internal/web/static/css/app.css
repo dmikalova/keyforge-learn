@@ -1026,3 +1026,253 @@ footer.site .fine {
 .logo-title span {
   font-size: clamp(1.6rem, 5vw, 2.2rem);
 }
+
+/* The mock table (<kf-playarea>, web/playarea.templ) */
+
+.prose .table,
+.table {
+  --cw: 72px;
+  margin: 1rem 0 1.75rem;
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  background:
+    radial-gradient(ellipse at center, rgb(255 255 255 / 4%), transparent 70%),
+    #1d3a2e;
+  box-shadow: inset 0 0 0 2px rgb(0 0 0 / 35%);
+  text-align: left;
+  color: #e9f2ec;
+  overflow-x: auto;
+}
+
+.table .side {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.table .midline {
+  margin: 0.6rem 0;
+  border-top: 2px dashed rgb(255 255 255 / 25%);
+  text-align: center;
+  line-height: 0;
+}
+
+.table .midline span {
+  display: inline-block;
+  padding: 0 0.6rem;
+  background: #1d3a2e;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: rgb(233 242 236 / 70%);
+}
+
+.table .zone-label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgb(233 242 236 / 70%);
+  margin-bottom: 0.25rem;
+}
+
+.table .zone-row {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+  padding: 0.5rem;
+  border: 1px dashed rgb(255 255 255 / 18%);
+  border-radius: 8px;
+  min-height: calc(var(--cw) * 1.4 + 1rem);
+}
+
+.table .zone-row .zone-label {
+  margin: 0;
+}
+
+.table .zone-row.battleline .row-cards {
+  padding-top: calc(var(--cw) * 0.3);
+}
+
+.table .row-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.table .tcard {
+  position: relative;
+  display: block;
+  width: var(--cw);
+  height: calc(var(--cw) * 1.4);
+  flex: none;
+}
+
+.table .tcard img.face,
+.table .pile-face {
+  display: block;
+  position: relative;
+  z-index: 1;
+  width: var(--cw);
+  height: auto;
+  border-radius: 4.5% / 3.2%;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 45%);
+  transition: transform 0.15s;
+}
+
+.table .tcard.exhausted {
+  width: calc(var(--cw) * 1.4);
+  height: var(--cw);
+}
+
+.table .tcard.exhausted img.face {
+  position: absolute;
+  left: calc(var(--cw) * 0.2);
+  top: calc(var(--cw) * -0.2);
+  transform: rotate(90deg);
+}
+
+.table .tcard:hover img.face {
+  transform: scale(1.8);
+  position: relative;
+  z-index: 5;
+}
+
+.table .tcard.exhausted:hover img.face {
+  transform: rotate(90deg) scale(1.8);
+  z-index: 5;
+}
+
+.table .tcard img.upgrade {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  top: calc(var(--cw) * -0.28);
+  width: var(--cw);
+  border-radius: 4.5% / 3.2%;
+  filter: brightness(0.85);
+}
+
+.table .tcard.exhausted img.upgrade {
+  left: calc(var(--cw) * -0.08);
+  top: calc(var(--cw) * -0.2);
+  transform: rotate(90deg);
+}
+
+.table .tokens {
+  position: absolute;
+  inset: auto 0 -0.4rem 0;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.table .tokens img {
+  width: calc(var(--cw) * 0.3);
+  height: auto;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 70%));
+}
+
+.table .rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.7rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.table .slot {
+  min-width: calc(var(--cw) * 0.9);
+}
+
+.table .archon-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-around;
+  width: var(--cw);
+  height: calc(var(--cw) * 1.4);
+  padding: 0.3rem;
+  border-radius: 6px;
+  background: linear-gradient(160deg, #3a2a4a, #20162b);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 45%);
+}
+
+.table .archon-card img {
+  width: 32%;
+  height: auto;
+}
+
+.table .key-row,
+.table .aember-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-width: calc(var(--cw) * 1.6);
+}
+
+.table .key-row img {
+  width: calc(var(--cw) * 0.42);
+  height: auto;
+}
+
+.table .aember-row img {
+  width: calc(var(--cw) * 0.3);
+  height: auto;
+}
+
+.table .back {
+  width: var(--cw);
+  height: calc(var(--cw) * 1.4);
+  border-radius: 6px;
+  background:
+    var(--mark) center / 55% no-repeat,
+    var(--back) center / cover;
+  box-shadow:
+    0 0 0 2px rgb(0 0 0 / 40%) inset,
+    0 2px 6px rgb(0 0 0 / 45%);
+}
+
+.table .back.stack {
+  box-shadow:
+    0 0 0 2px rgb(0 0 0 / 40%) inset,
+    2px 2px 0 #2b2235,
+    4px 4px 0 #1b1424,
+    0 4px 8px rgb(0 0 0 / 50%);
+}
+
+.table .fan {
+  display: flex;
+}
+
+.table .fan .back {
+  width: calc(var(--cw) * 0.7);
+  height: calc(var(--cw) * 0.98);
+}
+
+.table .fan .back + .back {
+  margin-left: calc(var(--cw) * -0.55);
+}
+
+.table figcaption {
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+  color: rgb(233 242 236 / 75%);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .prose .table,
+  .table {
+    --cw: 58px;
+    padding: 0.5rem;
+  }
+
+  .table .zone-row {
+    grid-template-columns: 1fr;
+  }
+}

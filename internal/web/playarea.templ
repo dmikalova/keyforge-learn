@@ -1,0 +1,114 @@
+package web
+
+// kfPlayArea is a mock table in the middle of a game: the opponent's half on
+// top, turned toward them, and yours at the bottom.
+templ kfPlayArea(v PlayAreaView) {
+	<figure class="table" style={ "--back:url(" + v.Back + ");--mark:url(" + v.BackMark + ")" }>
+		<div class="side opponent">
+			@rail(v.Opponent)
+			@cardRowZone("Artifacts", "artifacts", v.Opponent.Artifacts)
+			@cardRowZone("Battleline", "battleline", v.Opponent.Creatures)
+		</div>
+		<div class="midline"><span>{ v.Opponent.Name } ▲ · ▼ { v.You.Name }</span></div>
+		<div class="side you">
+			@cardRowZone("Battleline", "battleline", v.You.Creatures)
+			@cardRowZone("Artifacts", "artifacts", v.You.Artifacts)
+			@rail(v.You)
+		</div>
+		<figcaption>A game in progress. Point at a card to see it larger; tap it to open it in the card gallery.</figcaption>
+	</figure>
+}
+
+// cardRowZone is a labeled row of cards in play.
+templ cardRowZone(label, class string, cs []TableCard) {
+	<div class={ "zone-row", class }>
+		<span class="zone-label">{ label }</span>
+		<div class="row-cards">
+			for _, c := range cs {
+				@tableCard(c)
+			}
+		</div>
+	</div>
+}
+
+// tableCard is one card in play with its tokens.
+templ tableCard(c TableCard) {
+	<a class={ "tcard", templ.KV("exhausted", c.Exhausted) } href={ templ.SafeURL(c.Gallery) } title={ c.Title }>
+		if c.Upgrade != nil {
+			<img class="upgrade" src={ c.Upgrade.Image } alt={ c.Upgrade.Title + " (upgrade)" } loading="lazy"/>
+		}
+		<img class="face" src={ c.Image } alt={ c.Title } loading="lazy"/>
+		<span class="tokens">
+			for _, d := range c.DamageTokens() {
+				<img src={ d } alt="damage"/>
+			}
+			for range Backs(c.Aember) {
+				<img src={ IconURL("token/aember") } alt="captured Æmber"/>
+			}
+			if c.Stunned {
+				<img src={ IconURL("token/stun") } alt="stunned"/>
+			}
+		</span>
+	</a>
+}
+
+// rail is the row at a player's edge: archon card, keys, Æmber, piles and
+// hand.
+templ rail(s Side) {
+	<div class="rail">
+		<div class="slot archon">
+			<span class="zone-label">Archon card</span>
+			<div class="archon-card">
+				for _, h := range s.Houses {
+					<img src={ h.Icon } alt={ h.Name } title={ h.Name }/>
+				}
+			</div>
+		</div>
+		<div class="slot keys">
+			<span class="zone-label">Keys</span>
+			<div class="key-row">
+				for _, k := range s.Keys {
+					<img src={ k.Icon } alt={ keyAlt(k.Forged) } title={ keyAlt(k.Forged) }/>
+				}
+			</div>
+		</div>
+		<div class="slot pool">
+			<span class="zone-label">Æmber pool: { Count(s.Aember) }</span>
+			<div class="aember-row">
+				for _, a := range s.AemberTokens() {
+					<img src={ a } alt="Æmber"/>
+				}
+			</div>
+		</div>
+		<div class="slot pile">
+			<span class="zone-label">Deck</span>
+			<div class="back stack"></div>
+		</div>
+		<div class="slot pile">
+			<span class="zone-label">Discard</span>
+			if s.Discard != nil {
+				<a href={ templ.SafeURL(s.Discard.Gallery) } title={ s.Discard.Title }><img class="pile-face" src={ s.Discard.Image } alt={ s.Discard.Title } loading="lazy"/></a>
+			}
+		</div>
+		<div class="slot pile">
+			<span class="zone-label">Archives: { Count(s.Archives) }</span>
+			<div class="back archives"></div>
+		</div>
+		<div class="slot hand">
+			<span class="zone-label">Hand: { Count(s.Hand) }</span>
+			<div class="fan">
+				for range Backs(s.Hand) {
+					<div class="back"></div>
+				}
+			</div>
+		</div>
+	</div>
+}
+
+func keyAlt(forged bool) string {
+	if forged {
+		return "A forged key"
+	}
+
+	return "An unforged key"
+}

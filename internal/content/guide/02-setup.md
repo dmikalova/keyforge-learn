@@ -18,23 +18,26 @@
 
 ## Your play area
 
-```text
-          ┌──────── your opponent ────────┐
-            artifacts
-            creatures   (their battleline)
-          ─────────────────────────────────
-            creatures   (your battleline)
-            artifacts
-  Archon card · keys · Æmber pool · archives
-  deck · discard pile · purged cards
-```
+This is a table in the middle of a game. Your opponent sits at the top. It is
+your turn, and you chose Brobnar.
+
+<kf-playarea></kf-playarea>
 
 - Your **battleline** is the row of your creatures. It is one straight row.
+  Troll is **exhausted** (turned sideways) and has 3 damage. Pandulf has an
+  **upgrade**, Blood of Titans, tucked under it. Snufflegator holds 2
+  **captured** Æmber.
 - Your **artifacts** go in a row behind it.
+- The **Archon identity card** shows your three houses.
+- Your **keys** start unforged. Your opponent has forged one.
 - Your **Æmber pool** is the Æmber you have. Keep it where your opponent can
   see it.
 - Your **archives** is a face-down pile of cards saved for later. Only card
   abilities put cards there.
+- Your **deck** is face down. Played actions and destroyed cards go face up
+  in your **discard** pile.
+- Your opponent's cards are all ready: a player readies their cards at the
+  end of their own turn.
 
 ## The first turn rule
 

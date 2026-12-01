@@ -106,3 +106,35 @@ func TestExpandWithoutData(t *testing.T) {
 		t.Errorf("Expand with no dataset = %s", h)
 	}
 }
+
+func TestExpandPlayArea(t *testing.T) {
+	snap := cards.NewSnapshot(&card.Dataset{Cards: []card.Card{{
+		ID: "pandulftheprovoker-sanctum", Title: "Pandulf the Provoker", House: "sanctum",
+		Type: "creature", Printings: []card.Printing{{Set: "windsofexchange", Image: "x.webp"}},
+	}}})
+	h := string(Expand(`<p><kf-playarea></kf-playarea></p>`, snap))
+
+	for _, want := range []string{
+		`class="table"`,
+		"Pandulf the Provoker",
+		AssetBase + "icons/token/key-red-forged.webp",
+		AssetBase + "icons/house/dis.webp",
+		"Æmber pool: 3",
+	} {
+		if !strings.Contains(h, want) {
+			t.Errorf("no %q in the play area", want)
+		}
+	}
+
+	if Expand(`<kf-playarea></kf-playarea>`, nil) != "" {
+		t.Error("a play area with no dataset is not empty")
+	}
+}
+
+func TestDamageTokens(t *testing.T) {
+	got := TableCard{Damage: 9}.DamageTokens()
+	if len(got) != 3 || !strings.HasSuffix(got[0], "damage-5.webp") ||
+		!strings.HasSuffix(got[1], "damage-3.webp") || !strings.HasSuffix(got[2], "damage-1.webp") {
+		t.Errorf("9 damage = %v", got)
+	}
+}
