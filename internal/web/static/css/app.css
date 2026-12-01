@@ -300,8 +300,13 @@ main {
   font-weight: 800;
   font-size: 0.9rem;
   text-shadow:
-    0 0 3px rgb(0 0 0 / 90%),
-    0 1px 2px rgb(0 0 0 / 80%);
+    0 0 2px #000,
+    0 0 4px #000,
+    0 0 6px rgb(0 0 0 / 90%),
+    1px 1px 0 #000,
+    -1px -1px 0 #000,
+    1px -1px 0 #000,
+    -1px 1px 0 #000;
 }
 
 .num::before {
