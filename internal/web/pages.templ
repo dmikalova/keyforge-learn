@@ -23,10 +23,10 @@ templ HomePage(v PageView, chapters []content.Chapter) {
 		</section>
 		<section class="chapters" aria-label="Chapters">
 			<ol>
-				for _, ch := range chapters {
+				for j, ch := range chapters {
 					<li>
 						<a href={ templ.SafeURL("/learn/" + ch.Slug) }>
-							<span class="num">{ strconv.Itoa(ch.Number) }</span>
+							<span class={ "num", templ.KV("key", j == len(chapters)-1) }>{ strconv.Itoa(ch.Number) }</span>
 							<span class="text">
 								<strong>{ ch.Title }</strong>
 								<span>{ ch.Summary }</span>
@@ -48,7 +48,7 @@ templ ChapterPage(v PageView, chapters []content.Chapter, i int) {
 					for j, ch := range chapters {
 						<li>
 							<a href={ templ.SafeURL("/learn/" + ch.Slug) } class={ templ.KV("on", j == i), templ.KV("done", j < i) } aria-current={ ariaCurrent(j == i) }>
-								<span class="num">{ strconv.Itoa(ch.Number) }</span>
+								<span class={ "num", templ.KV("key", j == len(chapters)-1) }>{ strconv.Itoa(ch.Number) }</span>
 								{ ch.Title }
 							</a>
 						</li>

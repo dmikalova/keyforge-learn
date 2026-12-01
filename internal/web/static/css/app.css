@@ -286,17 +286,35 @@ main {
   font-size: 0.95rem;
 }
 
+/* A chapter number sits on an Æmber gem. The last chapter is a key, which
+   is forged when you reach it. In the guide, the chapters ahead are dark. */
 .num {
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  font-weight: 700;
-  font-size: 0.95rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  position: relative;
+  isolation: isolate;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.9rem;
+  text-shadow:
+    0 0 3px rgb(0 0 0 / 90%),
+    0 1px 2px rgb(0 0 0 / 80%);
+}
+
+.num::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember.webp")
+    center / contain no-repeat;
+}
+
+.num.key::before {
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/key-yellow-unforged.webp");
 }
 
 /* Guide */
@@ -325,16 +343,17 @@ main {
 }
 
 .toc a .num {
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.9rem;
+  height: 1.9rem;
   font-size: 0.8rem;
-  background: var(--card-high);
-  color: var(--muted);
 }
 
-.toc a.done .num {
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
+.toc a .num::before {
+  filter: grayscale(1) brightness(0.45);
+}
+
+.toc a.done .num::before {
+  filter: none;
 }
 
 .toc a.on {
@@ -342,9 +361,12 @@ main {
   font-weight: 700;
 }
 
-.toc a.on .num {
-  background: var(--primary);
-  color: var(--on-primary);
+.toc a.on .num::before {
+  filter: drop-shadow(0 0 6px rgb(255 190 60 / 80%));
+}
+
+.toc a.on .num.key::before {
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/key-yellow-forged.webp");
 }
 
 @media (max-width: 860px) {
