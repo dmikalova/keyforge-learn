@@ -42,6 +42,9 @@ func TestRoutes(t *testing.T) {
 		want string
 	}{
 		{"/", http.StatusOK, "Start the guide"},
+		{"/", http.StatusOK, `/static/img/og.jpg"`},
+		{"/learn/setup", http.StatusOK, `name="twitter:card" content="summary_large_image"`},
+		{"/static/img/og.jpg", http.StatusOK, "\xff\xd8\xff"},
 		{"/learn/the-goal", http.StatusOK, "first player to forge three keys"},
 		{"/learn/your-turn", http.StatusOK, "Choose a house"},
 		{"/learn/first-game", http.StatusOK, "Search the rules →"},
