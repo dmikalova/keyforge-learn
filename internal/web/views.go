@@ -10,10 +10,13 @@ import (
 type PageView struct {
 	Title       string
 	Description string
-	// Base is the scheme and host, Path the page's path, for the canonical
-	// and Open Graph URLs.
+	// Base is the scheme and host the client used, for the Open Graph image.
+	// Path is the page's path.
 	Base string
 	Path string
+	// Canonical is the canonical URL of the page and its og:url. It is empty
+	// on an error page.
+	Canonical string
 	// Section marks the current part of the site in the header: "learn" or
 	// "glossary".
 	Section string
@@ -21,6 +24,16 @@ type PageView struct {
 	Query string
 	// Feedback shows the feedback button.
 	Feedback bool
+}
+
+// Origin is the scheme and host of the production site. A canonical URL
+// always uses it, never the request host: a Cloud Run host must not leak.
+const Origin = "https://learn.keyforge.cards"
+
+// Canonical returns the canonical URL of a routed path. No query parameter
+// picks the content of a page, so the URL has no query.
+func Canonical(path string) string {
+	return Origin + path
 }
 
 // KindCount is one filter chip of the glossary.

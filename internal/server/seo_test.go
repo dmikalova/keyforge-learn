@@ -1,0 +1,135 @@
+package server
+
+import (
+	"encoding/xml"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+var (
+	canonicalRe = regexp.MustCompile(`<link rel="canonical" href="([^"]*)"`)
+	ogURLRe     = regexp.MustCompile(`<meta property="og:url" content="([^"]*)"`)
+)
+
+// TestCanonical checks the canonical link and og:url of each page type. A
+// request from a Cloud Run host with a tracking parameter still gets the
+// production URL without the query.
+func TestCanonical(t *testing.T) {
+	h := newHandler(t, nil)
+
+	cases := []struct{ path, want string }{
+		{"/", "https://learn.keyforge.cards/"},
+		{"/?utm_source=x", "https://learn.keyforge.cards/"},
+		{"/learn/setup", "https://learn.keyforge.cards/learn/setup"},
+		{"/learn/setup?utm_source=x&fbclid=y", "https://learn.keyforge.cards/learn/setup"},
+		{"/glossary", "https://learn.keyforge.cards/glossary"},
+		{"/glossary?q=taunt&utm_source=x", "https://learn.keyforge.cards/glossary"},
+	}
+
+	for _, c := range cases {
+		req := httptest.NewRequest(http.MethodGet, c.path, http.NoBody)
+		req.Host = "keyforge-learn-abc123-uc.a.run.app"
+
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		body := rec.Body.String()
+
+		links := canonicalRe.FindAllStringSubmatch(body, -1)
+		if len(links) != 1 || links[0][1] != c.want {
+			t.Errorf("GET %s canonical = %v, want %q", c.path, links, c.want)
+		}
+
+		og := ogURLRe.FindAllStringSubmatch(body, -1)
+		if len(og) != 1 || og[0][1] != c.want {
+			t.Errorf("GET %s og:url = %v, want %q", c.path, og, c.want)
+		}
+	}
+}
+
+// TestNotFoundHasNoCanonical checks that an error page has no canonical URL.
+func TestNotFoundHasNoCanonical(t *testing.T) {
+	h := newHandler(t, nil)
+
+	for _, p := range []string{"/nope", "/learn/nope"} {
+		code, body := get(t, h, p)
+		if code != http.StatusNotFound {
+			t.Errorf("GET %s = %d, want 404", p, code)
+		}
+
+		if canonicalRe.MatchString(body) || ogURLRe.MatchString(body) {
+			t.Errorf("GET %s has a canonical or og:url", p)
+		}
+	}
+}
+
+// TestSitemap checks that the sitemap is XML with the home page, each
+// chapter and the glossary.
+func TestSitemap(t *testing.T) {
+	rec := httptest.NewRecorder()
+	newHandler(
+		t,
+		nil,
+	).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sitemap.xml", http.NoBody))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /sitemap.xml = %d", rec.Code)
+	}
+
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/xml") {
+		t.Errorf("Content-Type = %q", ct)
+	}
+
+	var set struct {
+		URLs []struct {
+			Loc     string `xml:"loc"`
+			LastMod string `xml:"lastmod"`
+		} `xml:"url"`
+	}
+
+	if err := xml.Unmarshal(rec.Body.Bytes(), &set); err != nil {
+		t.Fatalf("parse sitemap: %v", err)
+	}
+
+	got := make([]string, 0, len(set.URLs))
+
+	for _, u := range set.URLs {
+		got = append(got, u.Loc)
+
+		if u.LastMod != "" {
+			t.Errorf("%s has lastmod %q", u.Loc, u.LastMod)
+		}
+	}
+
+	want := []string{
+		"https://learn.keyforge.cards/",
+		"https://learn.keyforge.cards/learn/the-goal",
+		"https://learn.keyforge.cards/learn/setup",
+		"https://learn.keyforge.cards/learn/your-turn",
+		"https://learn.keyforge.cards/learn/cards",
+		"https://learn.keyforge.cards/learn/using-cards",
+		"https://learn.keyforge.cards/learn/aember",
+		"https://learn.keyforge.cards/learn/first-game",
+		"https://learn.keyforge.cards/glossary",
+	}
+
+	if !slices.Equal(got, want) {
+		t.Errorf("sitemap URLs = %v, want %v", got, want)
+	}
+}
+
+// TestRobotsSitemap checks that robots.txt names the sitemap.
+func TestRobotsSitemap(t *testing.T) {
+	code, body := get(t, newHandler(t, nil), "/robots.txt")
+	if code != http.StatusOK {
+		t.Fatalf("GET /robots.txt = %d", code)
+	}
+
+	if !strings.Contains(body, "\nSitemap: https://learn.keyforge.cards/sitemap.xml\n") {
+		t.Errorf("robots.txt has no Sitemap line:\n%s", body)
+	}
+}

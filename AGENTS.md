@@ -40,3 +40,17 @@ viewport.
 - **Do not edit the theme files by hand.** Run `mage theme`.
 - **The Discord webhook URL is a credential.** It never appears in a log or
   an error.
+
+## Search engines
+
+- **The canonical URL is `web.Origin` plus the routed path.** Use
+  `web.Canonical`. Do not use the request host. A Cloud Run host must not
+  leak. The canonical URL has no query, because no parameter picks the page
+  content. The `og:url` has the same value. An error page has no canonical
+  URL.
+- **`/sitemap.xml` lists the indexed pages.** These are `/`, each guide
+  chapter and `/glossary`. A glossary entry is an anchor, not a page. The
+  content has no dates, so the sitemap has no `lastmod`. Add a new page
+  route to `sitemapURLs` in `internal/server`.
+- **`robots.txt` comes from mklv-ui `robots`.** It adds the `Sitemap` line.
+  Change the shared policy in mklv-ui, not here.

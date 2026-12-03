@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 
 	"github.com/a-h/templ"
+	"github.com/dmikalova/mklv-ui/robots"
+	"github.com/dmikalova/mklv-ui/sitemap"
 	"github.com/dmikalova/project-standards/web/compress"
 	"github.com/dmikalova/project-standards/web/ratelimit"
 
@@ -72,7 +74,11 @@ func (s *Server) Handler() http.Handler {
 	}
 	mux.HandleFunc("GET /glossary", s.glossary)
 	mux.HandleFunc("GET /favicon.svg", favicon)
-	mux.HandleFunc("GET /robots.txt", handleRobots)
+	mux.Handle("GET /robots.txt", robots.Handler(robots.Sitemap(web.Origin+sitemap.Path)))
+
+	sm := sitemap.Handler(sitemap.Static(s.sitemapURLs()...))
+	mux.Handle("GET "+sitemap.Path, sm)
+	mux.Handle("GET "+sitemap.PartPattern, sm)
 	mux.Handle("GET /static/", web.StaticHandler())
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -112,9 +118,24 @@ func (s *Server) view(r *http.Request, title, description, section string) web.P
 		Description: description,
 		Base:        baseURL(r),
 		Path:        r.URL.Path,
+		Canonical:   web.Canonical(r.URL.Path),
 		Section:     section,
 		Feedback:    s.feedback != nil,
 	}
+}
+
+// sitemapURLs lists the pages for search engines: the home page, each guide
+// chapter and the glossary. A glossary entry is an anchor on the glossary
+// page, not a page. The content has no dates, so no URL has a lastmod.
+func (s *Server) sitemapURLs() []sitemap.URL {
+	urls := make([]sitemap.URL, 0, len(s.content.Chapters)+2)
+	urls = append(urls, sitemap.URL{Loc: web.Canonical("/")})
+
+	for _, ch := range s.content.Chapters {
+		urls = append(urls, sitemap.URL{Loc: web.Canonical("/learn/" + ch.Slug)})
+	}
+
+	return append(urls, sitemap.URL{Loc: web.Canonical("/glossary")})
 }
 
 func (s *Server) home(w http.ResponseWriter, r *http.Request) {
@@ -149,6 +170,7 @@ func (s *Server) glossary(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
 	v := s.view(r, "Not found · Learn KeyForge", "There is no page here.", "")
+	v.Canonical = "" // An error page has no canonical URL.
 	s.render(w, r, http.StatusNotFound, web.NotFoundPage(v))
 }
 

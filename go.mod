@@ -1,14 +1,13 @@
 module github.com/dmikalova/keyforge-learn
 
-go 1.27.2
-
-toolchain go1.27.4
+go 1.27.4
 
 tool github.com/a-h/templ/cmd/templ
 
 require (
 	github.com/a-h/templ v0.3.1118
 	github.com/dmikalova/keyforge-data v1.50.0
+	github.com/dmikalova/mklv-ui v0.9.0
 	github.com/dmikalova/project-standards v1.39.1
 	github.com/magefile/mage v1.17.2
 	github.com/yuin/goldmark v1.8.7
