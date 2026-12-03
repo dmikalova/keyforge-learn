@@ -19,7 +19,10 @@
       .normalize("NFD")
       .replace(/\p{M}/gu, "");
 
-  const words = (s) => fold(s).split(/[^a-z0-9]+/).filter(Boolean);
+  const words = (s) =>
+    fold(s)
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean);
 
   const STOP = new Set(
     (
@@ -233,8 +236,7 @@
         // Open the best match, and the close runners-up.
         e.el.open = r !== undefined && (r === 0 || (r < 3 && shown[r][1] >= top * 0.7));
       }
-      count.textContent =
-        shown.length === 1 ? "1 match" : `${shown.length} matches`;
+      count.textContent = shown.length === 1 ? "1 match" : `${shown.length} matches`;
       empty.hidden = shown.length > 0;
     };
 
@@ -303,7 +305,9 @@
     if (location.hash) openHash();
     else if (input.value) input.setSelectionRange(input.value.length, input.value.length);
 
-    $("ask")?.addEventListener("click", () => ask(`I searched for "${input.value.trim()}" and found nothing. I wanted to know: `));
+    $("ask")?.addEventListener("click", () =>
+      ask(`I searched for "${input.value.trim()}" and found nothing. I wanted to know: `),
+    );
   };
 
   // ask opens the feedback form of the page frame (mklv-ui ui.js) with the

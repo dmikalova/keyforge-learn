@@ -35,8 +35,8 @@ body {
   background: var(--page);
   color: var(--on-surface);
   font-family:
-    "Noto Color Emoji First", -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Roboto, Oxygen, Ubuntu, "Noto Color Emoji", sans-serif;
+    "Noto Color Emoji First", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu,
+    "Noto Color Emoji", sans-serif;
   font-size: 1.0625rem;
   line-height: 1.55;
   min-height: 100vh;
@@ -940,9 +940,7 @@ ol.steps li::before {
   margin: 1rem 0 1.75rem;
   padding: 0.75rem;
   border-radius: var(--radius);
-  background:
-    radial-gradient(ellipse at center, rgb(255 255 255 / 4%), transparent 70%),
-    #1d3a2e;
+  background: radial-gradient(ellipse at center, rgb(255 255 255 / 4%), transparent 70%), #1d3a2e;
   box-shadow: inset 0 0 0 2px rgb(0 0 0 / 35%);
   text-align: left;
   color: #e9f2ec;
