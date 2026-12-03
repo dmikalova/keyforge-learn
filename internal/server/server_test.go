@@ -54,6 +54,10 @@ func TestRoutes(t *testing.T) {
 		{"/robots.txt", http.StatusOK, "User-agent"},
 		{"/health", http.StatusOK, "ok"},
 		{"/favicon.svg", http.StatusOK, "<svg"},
+		{"/", http.StatusOK, `style="fill: var(--primary-container)"`},
+		{"/", http.StatusOK, `data-chapter="the-goal"`},
+		{"/", http.StatusOK, `title="Not read yet"`},
+		{"/learn/setup", http.StatusOK, `<article class="chapter prose" data-chapter="setup">`},
 		{"/nope", http.StatusNotFound, "Not found"},
 	}
 
@@ -66,6 +70,24 @@ func TestRoutes(t *testing.T) {
 		if !strings.Contains(body, c.want) {
 			t.Errorf("GET %s has no %q", c.path, c.want)
 		}
+	}
+}
+
+// TestHomeStartsDim checks that the server sends every chapter gem dim and
+// the header key inline. learn.js lights the done chapters.
+func TestHomeStartsDim(t *testing.T) {
+	_, body := get(t, newHandler(t, nil), "/")
+
+	if strings.Contains(body, `<img src="/favicon.svg"`) {
+		t.Error("the header key is an image of the default theme")
+	}
+
+	if strings.Contains(body, `class="done"`) {
+		t.Error("the server marks a chapter as done")
+	}
+
+	if n := strings.Count(body, `title="Not read yet"`); n < 2 {
+		t.Errorf("%d chapter gems say Not read yet", n)
 	}
 }
 

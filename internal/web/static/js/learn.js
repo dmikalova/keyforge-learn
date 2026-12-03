@@ -387,6 +387,70 @@
   window.learnSearch = { words, match, search, buildIndex };
 })();
 
+// Guide progress: a chapter is done when the reader gets to its end, the
+// next and previous buttons. The done chapters stay in this browser only, in
+// localStorage. The home page lights the gems of the done chapters.
+(() => {
+  "use strict";
+  const KEY = "learn.done";
+
+  const load = () => {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY) || "[]");
+      return new Set(Array.isArray(v) ? v : []);
+    } catch {
+      return new Set();
+    }
+  };
+
+  const save = (slug) => {
+    const done = load();
+    if (done.has(slug)) return;
+    done.add(slug);
+    try {
+      localStorage.setItem(KEY, JSON.stringify([...done]));
+    } catch {
+      // No storage, for example a private window: do not keep progress.
+    }
+  };
+
+  const chapter = () => {
+    const article = document.querySelector("article.chapter[data-chapter]");
+    const end = article?.querySelector(".pager");
+    if (!end || !("IntersectionObserver" in window)) return;
+    const slug = article.dataset.chapter;
+    const io = new IntersectionObserver((seen) => {
+      if (!seen.some((e) => e.isIntersecting)) return;
+      save(slug);
+      io.disconnect();
+    });
+    io.observe(end);
+  };
+
+  const home = () => {
+    const links = document.querySelectorAll(".chapters a[data-chapter]");
+    if (!links.length) return;
+    const done = load();
+    for (const a of links) {
+      if (!done.has(a.dataset.chapter)) continue;
+      a.classList.add("done");
+      a.querySelector(".num")?.setAttribute("title", "Done");
+    }
+  };
+
+  const start = () => {
+    chapter();
+    home();
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+  // The back button can show the home page from the cache. Read the
+  // progress again.
+  addEventListener("pageshow", (ev) => {
+    if (ev.persisted) home();
+  });
+})();
+
 // Annotated cards: a legend line and its zone light up together.
 (() => {
   "use strict";

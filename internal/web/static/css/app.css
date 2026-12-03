@@ -287,6 +287,22 @@ main {
   font-size: 0.95rem;
 }
 
+/* On the home page a chapter gem is dim until the reader gets to the end of
+   the chapter. learn.js adds .done from the progress in localStorage. */
+.chapters a:not(.done) .num {
+  color: var(--on-surface-variant);
+  text-shadow: none;
+}
+
+.chapters a:not(.done) .num::before {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+
+.chapters a.done .num.key::before {
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/key-yellow-forged.webp");
+}
+
 /* A chapter number sits on an Æmber gem. The last chapter is a key, which
    is forged when you reach it. In the guide, the chapters ahead are dark. */
 .num {

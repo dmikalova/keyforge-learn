@@ -7,7 +7,8 @@ import (
 )
 
 // HomePage is the landing page: what the site is, the chapters and the
-// search.
+// search. The chapter gems start dim. learn.js lights the gem of each chapter
+// that the reader finished on this browser.
 templ HomePage(v PageView, chapters []content.Chapter) {
 	@page(v) {
 		<section class="hero">
@@ -25,8 +26,8 @@ templ HomePage(v PageView, chapters []content.Chapter) {
 			<ol>
 				for j, ch := range chapters {
 					<li>
-						<a href={ templ.SafeURL("/learn/" + ch.Slug) }>
-							<span class={ "num", templ.KV("key", j == len(chapters)-1) }>{ strconv.Itoa(ch.Number) }</span>
+						<a href={ templ.SafeURL("/learn/" + ch.Slug) } data-chapter={ ch.Slug }>
+							<span class={ "num", templ.KV("key", j == len(chapters)-1) } title="Not read yet">{ strconv.Itoa(ch.Number) }</span>
 							<span class="text">
 								<strong>{ ch.Title }</strong>
 								<span>{ ch.Summary }</span>
@@ -55,7 +56,7 @@ templ ChapterPage(v PageView, chapters []content.Chapter, i int) {
 					}
 				</ol>
 			</nav>
-			<article class="chapter prose">
+			<article class="chapter prose" data-chapter={ chapters[i].Slug }>
 				<p class="eyebrow">Chapter { strconv.Itoa(chapters[i].Number) } of { strconv.Itoa(len(chapters)) }</p>
 				<h1>{ chapters[i].Title }</h1>
 				<p class="lede">{ chapters[i].Summary }</p>
