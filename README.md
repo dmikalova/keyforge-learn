@@ -42,6 +42,9 @@ The KeyForge learn-to-play guide and rules glossary at
    Add a new image there, not to this repository.
 8. `internal/web/static/js/learn.js` builds a word index from the glossary
    page and ranks the entries as the player types.
+9. The page frame comes from keyforge-ui and mklv-ui: the sticky header, the
+   menu, the Feedback, About, Theme and Help dialogs, the themes and the 404
+   page. The header has the Guide and Glossary links and the rules search.
 
 ## Routes
 
@@ -51,8 +54,9 @@ The KeyForge learn-to-play guide and rules glossary at
 | `GET /learn/{slug}`  | A guide chapter                                 |
 | `GET /glossary`      | The glossary; `?q=` fills the search            |
 | `POST /api/feedback` | Send feedback to Discord                        |
-| `GET /static/*`      | Embedded CSS, JS, fonts and images              |
-| `GET /favicon.svg`   | The key logo that every keyforge.cards site has |
+| `GET /static/*`      | Embedded files, mklv-ui assets and the themes   |
+| `GET /favicon.svg`   | The key of the default theme (keyforge-ui)      |
+| `GET /sitemap.xml`   | The home page, the chapters and the glossary    |
 | `GET /health`        | Liveness                                        |
 
 ## Developing
@@ -60,7 +64,7 @@ The KeyForge learn-to-play guide and rules glossary at
 ```sh
 mage ci:fix && mage ci:check # must print ALL GREEN
 mage templ                   # after editing a .templ file
-mage theme                   # after editing theme/themes.json
+mage ui:check                # check the pages in headless Chrome
 go run ./cmd/keyforge-learn  # then open http://localhost:8080
 ```
 

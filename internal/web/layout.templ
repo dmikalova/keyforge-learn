@@ -1,116 +1,87 @@
 package web
 
-// page is the HTML shell every page shares. The theme script runs before the
-// first paint, so it is not deferred.
+import (
+	"github.com/dmikalova/mklv-ui/icons"
+	"github.com/dmikalova/mklv-ui/layout"
+)
+
+// page is the HTML shell that every page shares: the mklv-ui page shell with
+// the keyforge.cards header and dialogs.
 templ page(v PageView) {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1"/>
-			<title>{ v.Title }</title>
-			<meta name="description" content={ v.Description }/>
-			<meta property="og:type" content="website"/>
-			<meta property="og:title" content={ v.Title }/>
-			<meta property="og:description" content={ v.Description }/>
-			<meta property="og:site_name" content="keyforge.cards"/>
-			if v.Canonical != "" {
-				<meta property="og:url" content={ v.Canonical }/>
-			}
-			<meta property="og:image" content={ v.Base + "/static/img/og.jpg" }/>
-			<meta property="og:image:type" content="image/jpeg"/>
-			<meta property="og:image:width" content="1200"/>
-			<meta property="og:image:height" content="630"/>
-			<meta property="og:image:alt" content="The KeyForge logo, Learn to play, and three KeyForge cards with Æmber and a key"/>
-			<meta name="twitter:card" content="summary_large_image"/>
-			<meta name="twitter:image" content={ v.Base + "/static/img/og.jpg" }/>
-			if v.Canonical != "" {
-				<link rel="canonical" href={ v.Canonical }/>
-			}
-			<meta name="theme-color" content="#1a0f20"/>
-			<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
-			<link rel="preload" href="/static/font/TeutonFett-Regular.woff" as="font" type="font/woff" crossorigin/>
-			<script src={ Asset("js/theme.js") }></script>
-			<link rel="stylesheet" href={ Asset("css/theme.css") }/>
-			<link rel="stylesheet" href={ Asset("css/app.css") }/>
-			<script src={ Asset("js/learn.js") } defer></script>
-		</head>
-		<body>
-			@header(v)
-			<main id="main">
-				{ children... }
-			</main>
-			@footer()
-			if v.Feedback {
-				@feedbackDialog()
-			}
-		</body>
-	</html>
+	@layout.Shell(WithFeedback(v.Feedback), frame(v)) {
+		<main id="main">
+			{ children... }
+		</main>
+	}
 }
 
-// header is the top bar: the way back to keyforge.cards, the site name, the
-// navigation and the rules search.
-templ header(v PageView) {
-	<header class="top">
-		<div class="brand">
-			<a class="home" href="https://keyforge.cards" title="keyforge.cards" aria-label="keyforge.cards">
-				<svg class="logo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false">
-					<rect width="32" height="32" rx="7" style="fill: var(--primary-container)"></rect>
-					<path d="M10.58 17.43L4.87 11.72L11.72 11.72L11.72 4.87L17.43 10.58L17.43 17.43L10.58 17.43M11.72 11.72L27.13 27.13M17.43 17.43L23.13 17.43M23.99 23.99L26.84 21.14" style="fill: none; stroke: var(--on-primary-container)" stroke-width="2.74" stroke-linecap="round" stroke-linejoin="round"></path>
-				</svg>
-			</a>
-			<a class="name" href="/">Learn KeyForge</a>
-		</div>
-		<nav class="nav" aria-label="Site">
-			<a href="/learn/the-goal" class={ templ.KV("on", v.Section == "learn") }>Guide</a>
-			<a href="/glossary" class={ templ.KV("on", v.Section == "glossary") }>Glossary</a>
-			if v.Feedback {
-				<button type="button" id="feedback-open" class="icon-button" title="Send feedback" aria-label="Send feedback">
-					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
-						<path d="M4 5h16v11H9l-5 4z"></path>
-					</svg>
-				</button>
-			}
+// headerNav is the middle of the header: the Guide and Glossary links and
+// the rules search. On the glossary page the search is the live search of
+// the entries (id q), which learn.js runs. On the other pages it sends the
+// words to the glossary. The / key goes to it (data-mk-search).
+templ headerNav(v PageView) {
+	<div class="hnav">
+		<nav class="sections" aria-label="Site">
+			<a href="/learn/the-goal" class={ templ.KV("on", v.Section == "learn") } aria-current={ ariaCurrent(v.Section == "learn") }>Guide</a>
+			<a href="/glossary" class={ templ.KV("on", v.Section == "glossary") } aria-current={ ariaCurrent(v.Section == "glossary") }>Glossary</a>
 		</nav>
-		if v.Section != "glossary" {
-			<form class="top-search" action="/glossary" method="get" role="search">
-				<input type="search" name="q" placeholder="Search the rules…" aria-label="Search the rules" autocomplete="off" enterkeyhint="search"/>
-			</form>
-		}
-	</header>
-}
-
-// footer is the site footer with the theme picker.
-templ footer() {
-	<footer class="site">
-		<p>
-			<a href="https://keyforge.cards">keyforge.cards</a>
-			<span>·</span>
-			<a href="https://gallery.keyforge.cards">Card gallery</a>
-			<span>·</span>
-			<a href="https://github.com/dmikalova/keyforge-learn">Source</a>
-			<label class="theme-picker">Theme <select data-theme-picker aria-label="Theme"></select></label>
-		</p>
-		<p class="fine">
-			Unofficial fan site. KeyForge, its rules text and its card images are the property of Ghost Galaxy.
-			The glossary is the <a href="https://keyforging.com">KeyForge Master Rulebook</a>; if this site and the rulebook disagree, the rulebook wins.
-		</p>
-	</footer>
-}
-
-// feedbackDialog is the feedback form. learn.js opens it and posts the
-// message to /api/feedback, with the page URL.
-templ feedbackDialog() {
-	<div id="feedback-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="feedback-title" hidden>
-		<form id="feedback-form" class="modal-card">
-			<button type="button" class="modal-close" aria-label="Close">×</button>
-			<h2 id="feedback-title">Feedback</h2>
-			<p class="muted">Something unclear, wrong or missing? The message goes to the site's maintainer with the address of this page.</p>
-			<textarea id="feedback-text" name="message" rows="6" maxlength="1500" required aria-label="Feedback"></textarea>
-			<div class="modal-actions">
-				<span id="feedback-status" role="status"></span>
-				<button type="submit" class="button primary">Send</button>
-			</div>
+		<form class="rules-search" action="/glossary" method="get" role="search">
+			@icons.Search(icons.Size(18))
+			if v.Section == "glossary" {
+				<input
+					id="q"
+					name="q"
+					type="search"
+					value={ v.Query }
+					placeholder="Search rules, keywords, FAQs…"
+					aria-label="Search the glossary"
+					autocomplete="off"
+					autofocus
+					enterkeyhint="search"
+					aria-controls="entries"
+					data-mk-search
+				/>
+			} else {
+				<input
+					name="q"
+					type="search"
+					placeholder="Search the rules…"
+					aria-label="Search the rules"
+					autocomplete="off"
+					enterkeyhint="search"
+					data-mk-search
+				/>
+			}
 		</form>
 	</div>
+}
+
+// aboutText is the first part of the About dialog: what the site is, and
+// the source of the rules.
+templ aboutText() {
+	<p>
+		Learn KeyForge teaches a new player enough to play a first game with a
+		friend, in seven short chapters. The glossary has every entry of the
+		KeyForge Master Rulebook, the FAQ, the card FAQ and the timing chart,
+		with quick answers to the questions that new players ask most.
+	</p>
+	<p>
+		The glossary is the <a href="https://keyforging.com" rel="noopener">KeyForge Master Rulebook</a>.
+		If this site and the rulebook disagree, the rulebook wins.
+	</p>
+}
+
+// helpText is the help of the Help dialog.
+templ helpText() {
+	<p>
+		Start with the <a href="/learn/the-goal">guide</a> and read the chapters
+		in order. The gem of a chapter on the home page lights up when you
+		get to the end of the chapter.
+	</p>
+	<p>
+		Type a question in the search at the top, such as <code>elusive</code> or
+		<code>deck runs out</code>. The <a href="/glossary">glossary</a> shows the
+		best entries as you type. A typo or another word ending still finds the
+		entry.
+	</p>
 }

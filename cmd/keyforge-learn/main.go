@@ -13,9 +13,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dmikalova/mklv-ui/feedback"
+
 	"github.com/dmikalova/keyforge-learn/internal/cards"
 	"github.com/dmikalova/keyforge-learn/internal/content"
-	"github.com/dmikalova/keyforge-learn/internal/feedback"
 	"github.com/dmikalova/keyforge-learn/internal/server"
 )
 
@@ -54,11 +55,6 @@ func run() error {
 		return err
 	}
 
-	var fb http.Handler
-	if h := feedback.New(webhook, log); h.Enabled() {
-		fb = h
-	}
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -83,7 +79,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr: ":" + port,
-		Handler: server.New(server.Options{Content: c, Cards: loader, Feedback: fb, Logger: log}).
+		Handler: server.New(server.Options{Content: c, Cards: loader, Feedback: server.Feedback(webhook, log), Logger: log}).
 			Handler(),
 		ReadHeaderTimeout: readHeaderTimeout,
 	}

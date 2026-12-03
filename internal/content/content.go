@@ -51,7 +51,9 @@ type Chapter struct {
 	Number  int
 	Title   string
 	Summary string
-	HTML    template.HTML
+	// Description is the description of the page for search engines.
+	Description string
+	HTML        template.HTML
 }
 
 // Content is the parsed guide and glossary.
@@ -449,8 +451,10 @@ func plain(src string) string {
 }
 
 // loadChapters reads the guide chapters. A chapter file is named
-// NN-slug.md. Its first line is "# Title" and its second paragraph, after a
-// "> " marker, is the summary.
+// NN-slug.md. Its first line is "# Title". Its second paragraph, after a
+// "> " marker, is the summary. Its third paragraph is an HTML comment
+// "<!-- description: ... -->": the description of the page for search
+// engines.
 func loadChapters() ([]Chapter, error) {
 	names, err := fs.Glob(files, "guide/*.md")
 	if err != nil {
@@ -484,17 +488,26 @@ func loadChapters() ([]Chapter, error) {
 		summary, rest, _ := strings.Cut(rest, "\n\n")
 		summary = strings.TrimSpace(strings.TrimPrefix(summary, "> "))
 
+		desc, rest, ok := strings.Cut(rest, "\n\n")
+		desc, found := strings.CutPrefix(desc, "<!-- description:")
+
+		desc, closed := strings.CutSuffix(desc, "-->")
+		if !ok || !found || !closed {
+			return nil, fmt.Errorf("%s: the third paragraph is not a description comment", name)
+		}
+
 		h, err := render(rest)
 		if err != nil {
 			return nil, fmt.Errorf("render %s: %w", name, err)
 		}
 
 		out = append(out, Chapter{
-			Slug:    s,
-			Number:  i + 1,
-			Title:   strings.TrimPrefix(title, "# "),
-			Summary: summary,
-			HTML:    h,
+			Slug:        s,
+			Number:      i + 1,
+			Title:       strings.TrimPrefix(title, "# "),
+			Summary:     summary,
+			Description: strings.Join(strings.Fields(desc), " "),
+			HTML:        h,
 		})
 	}
 

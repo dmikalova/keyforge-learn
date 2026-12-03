@@ -1,29 +1,33 @@
 package web
 
 import (
+	"encoding/json"
 	"strings"
+
+	"github.com/a-h/templ"
+	"github.com/dmikalova/mklv-ui/layout"
 
 	"github.com/dmikalova/keyforge-learn/internal/content"
 )
 
-// PageView is what every page needs for its shell.
+// PageView is what every page adds to the frame.
 type PageView struct {
+	// Title is the page title, before " · Learn KeyForge". Empty is the
+	// title of the site.
 	Title       string
 	Description string
-	// Base is the scheme and host the client used, for the Open Graph image.
-	// Path is the page's path.
-	Base string
+	// Path is the routed path of the page. The canonical URL is Origin and
+	// Path.
 	Path string
-	// Canonical is the canonical URL of the page and its og:url. It is empty
-	// on an error page.
-	Canonical string
 	// Section marks the current part of the site in the header: "learn" or
 	// "glossary".
 	Section string
 	// Query is the glossary search from the URL.
 	Query string
-	// Feedback shows the feedback button.
+	// Feedback shows the feedback form.
 	Feedback bool
+	// Head is more content for the head, such as JSON-LD.
+	Head templ.Component
 }
 
 // Origin is the scheme and host of the production site. A canonical URL
@@ -34,6 +38,60 @@ const Origin = "https://learn.keyforge.cards"
 // picks the content of a page, so the URL has no query.
 func Canonical(path string) string {
 	return Origin + path
+}
+
+// The texts of the head. Each description has 120 to 160 characters, so a
+// search engine shows all of it.
+const (
+	// HomeDescription is the description of the home page and the site.
+	HomeDescription = "Learn to play KeyForge in about ten minutes with a short " +
+		"illustrated guide. Then search the Master Rulebook, the FAQ and quick " +
+		"answers as you play."
+	// GlossaryDescription is the description of the glossary.
+	GlossaryDescription = "Search every KeyForge rule, keyword, timing step and " +
+		"FAQ of the Master Rulebook. The search finds the answer as you type, " +
+		"also with a typo."
+	// ogImageAlt describes the link preview image.
+	ogImageAlt = "The KeyForge logo, Learn to play, and three KeyForge cards " +
+		"with Æmber and a key"
+)
+
+// frame returns the part of the page shell that the page gives: the title,
+// the canonical path, the link preview and the header middle.
+func frame(v PageView) layout.Page {
+	return layout.Page{
+		Title:       v.Title,
+		Description: v.Description,
+		Path:        v.Path,
+		OG: layout.OG{
+			// The URL has no version, so it stays the same for the link
+			// previews that other sites keep.
+			Image:    Origin + "/static/img/og.jpg",
+			ImageAlt: ogImageAlt,
+		},
+		Head:   v.Head,
+		Middle: headerNav(v),
+		Wide:   true,
+	}
+}
+
+// Breadcrumbs returns the BreadcrumbList JSON-LD of a chapter: the home
+// page, then the chapter.
+func Breadcrumbs(title, path string) templ.Component {
+	b, err := json.Marshal(map[string]any{
+		"@context": "https://schema.org",
+		"@type":    "BreadcrumbList",
+		"itemListElement": []map[string]any{
+			{"@type": "ListItem", "position": 1, "name": Site.Title, "item": Canonical("/")},
+			{"@type": "ListItem", "position": 2, "name": title, "item": Canonical(path)},
+		},
+	})
+	if err != nil {
+		return templ.NopComponent
+	}
+
+	// json.Marshal escapes <, > and &, so the text cannot end the script.
+	return templ.Raw(`<script type="application/ld+json">` + string(b) + `</script>`)
 }
 
 // KindCount is one filter chip of the glossary.

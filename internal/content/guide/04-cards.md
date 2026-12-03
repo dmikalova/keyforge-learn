@@ -2,6 +2,10 @@
 
 > Four card types, and how to read a card.
 
+<!-- description: The four KeyForge card types (creature, action, artifact and
+upgrade), how to read each part of a card, and what the bonus icons do when you
+play it. -->
+
 Point at a number, or tap a line, to see that part of the card.
 
 <kf-anatomy card="pandulftheprovoker-sanctum" set="windsofexchange" parts="house,power,name,armor,type,traits,text"></kf-anatomy>

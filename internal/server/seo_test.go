@@ -1,13 +1,16 @@
 package server
 
 import (
+	"encoding/json"
 	"encoding/xml"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 var (
@@ -132,4 +135,102 @@ func TestRobotsSitemap(t *testing.T) {
 	if !strings.Contains(body, "\nSitemap: https://learn.keyforge.cards/sitemap.xml\n") {
 		t.Errorf("robots.txt has no Sitemap line:\n%s", body)
 	}
+}
+
+var (
+	descRe = regexp.MustCompile(`<meta name="description" content="([^"]*)"`)
+	ldRe   = regexp.MustCompile(`<script type="application/ld\+json">([^<]*)</script>`)
+)
+
+// TestDescriptions checks that each indexed page has a description of 120
+// to 160 characters, so a search engine shows all of it, and that no two
+// pages have the same one.
+func TestDescriptions(t *testing.T) {
+	h := newHandler(t, nil)
+	seen := map[string]string{}
+
+	for _, u := range sitemapLocs(t, h) {
+		p := strings.TrimPrefix(u, "https://learn.keyforge.cards")
+		_, body := get(t, h, p)
+
+		m := descRe.FindStringSubmatch(body)
+		if m == nil {
+			t.Errorf("GET %s has no description", p)
+
+			continue
+		}
+
+		d := html.UnescapeString(m[1])
+		if n := utf8.RuneCountInString(d); n < 120 || n > 160 {
+			t.Errorf("GET %s description has %d characters: %q", p, n, d)
+		}
+
+		if other, ok := seen[d]; ok {
+			t.Errorf("GET %s has the description of %s", p, other)
+		}
+
+		seen[d] = p
+	}
+}
+
+// TestBreadcrumbs checks the BreadcrumbList of a chapter: the home page,
+// then the chapter, with canonical URLs. Other pages have none.
+func TestBreadcrumbs(t *testing.T) {
+	h := newHandler(t, nil)
+	_, body := get(t, h, "/learn/setup")
+
+	m := ldRe.FindStringSubmatch(body)
+	if m == nil {
+		t.Fatal("GET /learn/setup has no JSON-LD")
+	}
+
+	var ld struct {
+		Type  string `json:"@type"`
+		Items []struct {
+			Position int    `json:"position"`
+			Name     string `json:"name"`
+			Item     string `json:"item"`
+		} `json:"itemListElement"`
+	}
+
+	if err := json.Unmarshal([]byte(m[1]), &ld); err != nil {
+		t.Fatalf("parse JSON-LD: %v", err)
+	}
+
+	if ld.Type != "BreadcrumbList" || len(ld.Items) != 2 ||
+		ld.Items[0].Item != "https://learn.keyforge.cards/" ||
+		ld.Items[1].Name != "Set up" || ld.Items[1].Position != 2 ||
+		ld.Items[1].Item != "https://learn.keyforge.cards/learn/setup" {
+		t.Errorf("breadcrumbs = %+v", ld)
+	}
+
+	for _, p := range []string{"/", "/glossary"} {
+		if _, body := get(t, h, p); strings.Contains(body, "BreadcrumbList") {
+			t.Errorf("GET %s has breadcrumbs", p)
+		}
+	}
+}
+
+// sitemapLocs returns the URLs of the sitemap.
+func sitemapLocs(t *testing.T, h http.Handler) []string {
+	t.Helper()
+
+	_, body := get(t, h, "/sitemap.xml")
+
+	var set struct {
+		URLs []struct {
+			Loc string `xml:"loc"`
+		} `xml:"url"`
+	}
+
+	if err := xml.Unmarshal([]byte(body), &set); err != nil {
+		t.Fatalf("parse sitemap: %v", err)
+	}
+
+	out := make([]string, 0, len(set.URLs))
+	for _, u := range set.URLs {
+		out = append(out, u.Loc)
+	}
+
+	return out
 }

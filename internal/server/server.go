@@ -10,10 +10,13 @@ import (
 	"sync/atomic"
 
 	"github.com/a-h/templ"
+	"github.com/dmikalova/mklv-ui/feedback"
+	"github.com/dmikalova/mklv-ui/httpx"
+	"github.com/dmikalova/mklv-ui/layout"
+	"github.com/dmikalova/mklv-ui/ratelimit"
 	"github.com/dmikalova/mklv-ui/robots"
 	"github.com/dmikalova/mklv-ui/sitemap"
 	"github.com/dmikalova/project-standards/web/compress"
-	"github.com/dmikalova/project-standards/web/ratelimit"
 
 	"github.com/dmikalova/keyforge-learn/internal/cards"
 	"github.com/dmikalova/keyforge-learn/internal/content"
@@ -25,16 +28,16 @@ type Options struct {
 	Content *content.Content
 	// Cards is the card dataset for the card images. Nil shows no cards.
 	Cards Cards
-	// Feedback is the POST handler of the feedback form. Nil turns the form
-	// off.
-	Feedback http.Handler
+	// Feedback is the handler of the feedback form. A nil or disabled
+	// handler turns the form off.
+	Feedback *feedback.Handler
 	Logger   *slog.Logger
 }
 
 // Server serves the guide and the glossary.
 type Server struct {
 	content  *content.Content
-	feedback http.Handler
+	feedback *feedback.Handler
 	log      *slog.Logger
 	kinds    []web.KindCount
 	cards    Cards
@@ -58,13 +61,24 @@ func New(o Options) *Server {
 	return s
 }
 
+// Feedback returns the handler of the feedback form. It posts each message
+// to the Discord webhook. An empty webhook turns the form off.
+func Feedback(webhook string, log *slog.Logger) *feedback.Handler {
+	return feedback.New(feedback.Config{
+		Site:   "learn.keyforge.cards",
+		Sender: feedback.NewDiscord(webhook),
+		Logger: log,
+	})
+}
+
 // Handler returns the routes.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	site := web.WithFeedback(s.feedback.Enabled())
 
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /learn", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/learn/"+s.content.Chapters[0].Slug, http.StatusFound)
+		http.Redirect(w, r, "/learn/"+s.content.Chapters[0].Slug, http.StatusMovedPermanently)
 	})
 	mux.HandleFunc("GET /learn/{slug}", s.chapter)
 	for from, to := range movedChapters {
@@ -73,35 +87,38 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 	mux.HandleFunc("GET /glossary", s.glossary)
-	mux.HandleFunc("GET /favicon.svg", favicon)
+	mux.Handle("GET /favicon.svg", site.Files.File(site.Theme.DefaultFavicon()))
 	mux.Handle("GET /robots.txt", robots.Handler(robots.Sitemap(web.Origin+sitemap.Path)))
 
 	sm := sitemap.Handler(sitemap.Static(s.sitemapURLs()...))
 	mux.Handle("GET "+sitemap.Path, sm)
 	mux.Handle("GET "+sitemap.PartPattern, sm)
-	mux.Handle("GET /static/", web.StaticHandler())
+	mux.Handle("GET /static/", site.Files.Handler())
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = io.WriteString(w, "ok")
 	})
-	mux.HandleFunc("/", s.notFound)
 
-	if s.feedback != nil {
+	if s.feedback.Enabled() {
 		mux.Handle("POST /api/feedback", s.feedback)
+	} else {
+		mux.HandleFunc("POST /api/feedback", func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "feedback is off", http.StatusServiceUnavailable)
+		})
 	}
 
-	return ratelimit.Wrap(compress.Wrap(securityHeaders(mux), compress.Default), ratelimit.Default)
+	// Every other path gets the 404 page in the page shell.
+	mux.Handle("GET /", layout.NotFoundHandler(site))
+
+	// Headers is the outer wrap, so the redirects get the headers too.
+	h := httpx.Headers(httpx.TrimSlash(mux), httpx.WithFunc("X-Robots-Tag", robotsTag))
+
+	return ratelimit.Wrap(compress.Wrap(h, compress.Default))
 }
 
-func securityHeaders(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
-		h.Set("X-Frame-Options", "DENY")
-		next.ServeHTTP(w, r)
-	})
-}
+// robotsTag is the X-Robots-Tag of a request: the shared policy. A glossary
+// search (?q=) is not indexed. Its canonical URL is the glossary.
+func robotsTag(r *http.Request) string { return robots.Tag(r) }
 
 // movedChapters sends the old address of a renamed chapter to the new one.
 var movedChapters = map[string]string{
@@ -116,11 +133,9 @@ func (s *Server) view(r *http.Request, title, description, section string) web.P
 	return web.PageView{
 		Title:       title,
 		Description: description,
-		Base:        baseURL(r),
 		Path:        r.URL.Path,
-		Canonical:   web.Canonical(r.URL.Path),
 		Section:     section,
-		Feedback:    s.feedback != nil,
+		Feedback:    s.feedback.Enabled(),
 	}
 }
 
@@ -139,77 +154,37 @@ func (s *Server) sitemapURLs() []sitemap.URL {
 }
 
 func (s *Server) home(w http.ResponseWriter, r *http.Request) {
-	v := s.view(r,
-		"Learn KeyForge",
-		"Learn to play KeyForge in ten minutes, then search the whole rulebook as you play.",
-		"")
-	s.render(w, r, http.StatusOK, web.HomePage(v, s.content.Chapters))
+	v := s.view(r, "", web.HomeDescription, "")
+	s.render(w, r, web.HomePage(v, s.current().chapters))
 }
 
 func (s *Server) chapter(w http.ResponseWriter, r *http.Request) {
 	i, ok := s.content.Chapter(r.PathValue("slug"))
 	if !ok {
-		s.notFound(w, r)
+		layout.NotFoundHandler(web.WithFeedback(s.feedback.Enabled())).ServeHTTP(w, r)
 
 		return
 	}
 
 	ch := s.content.Chapters[i]
-	v := s.view(r, ch.Title+" · Learn KeyForge", ch.Summary, "learn")
-	s.render(w, r, http.StatusOK, web.ChapterPage(v, s.current().chapters, i))
+	v := s.view(r, ch.Title, ch.Description, "learn")
+	v.Head = web.Breadcrumbs(ch.Title, r.URL.Path)
+	s.render(w, r, web.ChapterPage(v, s.current().chapters, i))
 }
 
 func (s *Server) glossary(w http.ResponseWriter, r *http.Request) {
-	v := s.view(r,
-		"Glossary · Learn KeyForge",
-		"Search every KeyForge rule, keyword and FAQ from the Master Rulebook.",
-		"glossary")
+	v := s.view(r, "Glossary", web.GlossaryDescription, "glossary")
 	v.Query = strings.TrimSpace(r.URL.Query().Get("q"))
-	s.render(w, r, http.StatusOK, web.GlossaryPage(v, s.current().entries, s.kinds))
+	s.render(w, r, web.GlossaryPage(v, s.current().entries, s.kinds))
 }
 
-func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
-	v := s.view(r, "Not found · Learn KeyForge", "There is no page here.", "")
-	v.Canonical = "" // An error page has no canonical URL.
-	s.render(w, r, http.StatusNotFound, web.NotFoundPage(v))
-}
-
-func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, c templ.Component) {
+func (s *Server) render(w http.ResponseWriter, r *http.Request, c templ.Component) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-
-	if status == http.StatusOK {
-		w.Header().Set("Cache-Control", pageCache)
-	}
-
-	w.WriteHeader(status)
+	w.Header().Set("Cache-Control", pageCache)
 
 	if err := c.Render(r.Context(), w); err != nil {
 		s.log.Error("render a page", "error", err, "path", r.URL.Path)
 	}
-}
-
-// baseURL is the scheme and host the client used. Cloud Run ends TLS in
-// front of the service and says so in X-Forwarded-Proto.
-func baseURL(r *http.Request) string {
-	scheme := "https"
-	if p := r.Header.Get("X-Forwarded-Proto"); p != "" {
-		scheme = p
-	} else if r.TLS == nil && isLocal(r.Host) {
-		scheme = "http"
-	}
-
-	return scheme + "://" + r.Host
-}
-
-func isLocal(host string) bool {
-	return strings.HasPrefix(host, "localhost") || strings.HasPrefix(host, "127.0.0.1") ||
-		strings.HasPrefix(host, "[::1]")
-}
-
-// favicon serves the key logo that every keyforge.cards site shares.
-func favicon(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "public, max-age=86400")
-	http.ServeFileFS(w, r, web.Static, "img/favicon.svg")
 }
 
 // Cards is the part of cards.Loader the server uses.

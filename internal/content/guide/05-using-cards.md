@@ -2,6 +2,10 @@
 
 > Reap, fight, use artifacts, and the keywords you will see first.
 
+<!-- description: How KeyForge creatures reap, fight and use actions, how the
+battleline and its flanks work, how to use artifacts, and the first keywords you
+will see. -->
+
 ## Your battleline
 
 Your creatures stand in one row, the **battleline**. A new creature always

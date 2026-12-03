@@ -2,6 +2,10 @@
 
 > A cheat sheet, the common mistakes, and where to go next.
 
+<!-- description: A short KeyForge cheat sheet for your first game, the mistakes
+that new players make most, and where to go next: the rules glossary and the
+rulebook. -->
+
 ## Cheat sheet
 
 <ol class="steps">

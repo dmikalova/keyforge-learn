@@ -8,20 +8,21 @@ Run `mage ci:fix && mage ci:check` before calling work done. It must print
 `ALL GREEN`. The build step also fails when a `.templ` file changed without
 `mage templ`.
 
-Before you push a change to a page, the CSS or `learn.js`, load the page in
-headless Chrome and look at it. Headless Chrome does not go below a 500 px
-viewport.
+Run `mage ui:check` before you push a change to a page, the CSS or
+`learn.js`. It starts the site and checks each page in headless Chrome at a
+desk width and a phone width (390 px), in dark and light mode. It needs
+Chrome, so it is not part of `ci:check`. Look at the screenshots in `tmp/ui`.
 
 ## Package layout
 
-| Path                 | Role                                                   |
-| -------------------- | ------------------------------------------------------ |
-| `cmd/keyforge-learn` | The Cloud Run entrypoint: load the content, serve      |
-| `internal/content`   | The guide chapters, the rulebook and the glossary      |
-| `internal/cards`     | The card dataset loader, for the card images           |
-| `internal/server`    | The routes                                             |
-| `internal/web`       | templ pages, view models and the embedded static files |
-| `internal/feedback`  | The feedback form sender, copied from keyforge-gallery |
+| Path                 | Role                                                      |
+| -------------------- | --------------------------------------------------------- |
+| `cmd/keyforge-learn` | The Cloud Run entrypoint: load the content, serve         |
+| `internal/content`   | The guide chapters, the rulebook and the glossary         |
+| `internal/cards`     | The card dataset loader, for the card images              |
+| `internal/server`    | The routes                                                |
+| `internal/web`       | templ pages, view models and the embedded static files    |
+| `uicheck`            | The browser checks of `mage ui:check` (its own Go module) |
 
 ## Rules
 
@@ -37,7 +38,16 @@ viewport.
   that names no entry.
 - **Commit the generated templ code.** Run `mage templ` after editing a
   `.templ` file.
-- **Do not edit the theme files by hand.** Run `mage theme`.
+- **The frame and the themes come from keyforge-ui and mklv-ui.** Do not
+  add a header, a footer, a dialog or a theme file here. `web.Site` gets
+  them from `kfui.NewSite`. Change the house themes in keyforge-ui, and the
+  components in mklv-ui.
+- **Use theme roles for colors.** The CSS uses roles such as
+  `var(--surface)`, so each theme works in dark and light mode. Only the
+  felt of the play scenes has fixed colors, as a picture.
+- **Each chapter has a description.** Its third paragraph is
+  `<!-- description: ... -->`, with 120 to 160 characters. A test checks the
+  length.
 - **The Discord webhook URL is a credential.** It never appears in a log or
   an error.
 
@@ -52,5 +62,7 @@ viewport.
   chapter and `/glossary`. A glossary entry is an anchor, not a page. The
   content has no dates, so the sitemap has no `lastmod`. Add a new page
   route to `sitemapURLs` in `internal/server`.
+- **A chapter has BreadcrumbList JSON-LD.** `web.Breadcrumbs` writes it in
+  `Page.Head`.
 - **`robots.txt` comes from mklv-ui `robots`.** It adds the `Sitemap` line.
   Change the shared policy in mklv-ui, not here.

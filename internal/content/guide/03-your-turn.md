@@ -2,6 +2,10 @@
 
 > Five steps. Step 3 is where the game happens.
 
+<!-- description: The five steps of a KeyForge turn: forge a key, choose a
+house, play, discard and use cards of that house, ready your cards, then draw up
+to six. -->
+
 <ol class="steps">
 <li><strong>Forge a key.</strong> If you have 6 or more Æmber, you <em>must</em> spend 6 and flip a key. Only one key per turn.</li>
 <li><strong>Choose a house.</strong> Say it out loud. You may also take all your archived cards into your hand.</li>

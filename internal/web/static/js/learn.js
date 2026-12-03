@@ -1,4 +1,4 @@
-// learn.keyforge.cards: the glossary search and the feedback form.
+// learn.keyforge.cards: the glossary search.
 //
 // The glossary page has every entry in the HTML. This script builds a word
 // index from it and ranks the entries as the player types. The match is
@@ -254,6 +254,8 @@
     input.addEventListener("input", update);
     input.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape" && input.value) {
+        // Keep the focus: ui.js leaves the field on an Esc that it gets.
+        ev.preventDefault();
         input.value = "";
         update();
       } else if (ev.key === "Enter") {
@@ -301,84 +303,19 @@
     if (location.hash) openHash();
     else if (input.value) input.setSelectionRange(input.value.length, input.value.length);
 
-    $("ask")?.addEventListener("click", () => openFeedback(`I searched for "${input.value.trim()}" and found nothing. I wanted to know: `));
+    $("ask")?.addEventListener("click", () => ask(`I searched for "${input.value.trim()}" and found nothing. I wanted to know: `));
   };
 
-  // Keyboard: "/" goes to the search.
-  addEventListener("keydown", (ev) => {
-    if (ev.key !== "/" || ev.metaKey || ev.ctrlKey) return;
-    const t = ev.target;
-    if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) return;
-    const box = $("q") || document.querySelector(".top-search input, .hero-search input");
-    if (!box) return;
-    ev.preventDefault();
-    box.focus();
-  });
-
-  // Feedback
-
-  let opener = null;
-
-  const openFeedback = (text) => {
-    const m = $("feedback-modal");
-    if (!m) return;
-    opener = document.activeElement;
-    m.hidden = false;
-    $("feedback-status").textContent = "";
+  // ask opens the feedback form of the page frame (mklv-ui ui.js) with the
+  // search that found nothing.
+  const ask = (text) => {
+    if (!globalThis.mklvUI?.open("mk-feedback")) return;
     const area = $("feedback-text");
-    if (text && !area.value) area.value = text;
-    area.focus();
+    if (area && !area.value) area.value = text;
+    area?.focus();
   };
 
-  const closeFeedback = () => {
-    const m = $("feedback-modal");
-    if (!m || m.hidden) return;
-    m.hidden = true;
-    opener?.focus?.();
-    opener = null;
-  };
-
-  const feedback = () => {
-    const m = $("feedback-modal");
-    if (!m) return;
-    $("feedback-open")?.addEventListener("click", () => openFeedback());
-    m.addEventListener("click", (ev) => {
-      if (ev.target === m || ev.target.closest(".modal-close")) closeFeedback();
-    });
-    addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape") closeFeedback();
-    });
-    $("feedback-form").addEventListener("submit", async (ev) => {
-      ev.preventDefault();
-      const area = $("feedback-text");
-      const status = $("feedback-status");
-      const send = ev.target.querySelector("button[type=submit]");
-      const message = area.value.trim();
-      if (!message) return;
-      send.disabled = true;
-      status.textContent = "Sending…";
-      try {
-        const r = await fetch("/api/feedback", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message, page: location.href }),
-        });
-        if (!r.ok) throw new Error((await r.text()).trim() || r.statusText);
-        area.value = "";
-        status.textContent = "Thank you! The feedback is sent.";
-        setTimeout(closeFeedback, 1500);
-      } catch (err) {
-        status.textContent = `Not sent: ${err.message}`;
-      } finally {
-        send.disabled = false;
-      }
-    });
-  };
-
-  const start = () => {
-    glossary();
-    feedback();
-  };
+  const start = () => glossary();
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();

@@ -18,9 +18,6 @@ templ HomePage(v PageView, chapters []content.Chapter) {
 				<a class="button primary" href={ templ.SafeURL("/learn/" + chapters[0].Slug) }>Start the guide</a>
 				<a class="button" href="/glossary">Search the rules</a>
 			</div>
-			<form class="hero-search" action="/glossary" method="get" role="search">
-				<input type="search" name="q" placeholder="Ask a rules question, e.g. “elusive” or “deck runs out”" aria-label="Search the rules" autocomplete="off" enterkeyhint="search"/>
-			</form>
 		</section>
 		<section class="chapters" aria-label="Chapters">
 			<ol>
@@ -85,11 +82,6 @@ templ GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) {
 		<div class="glossary">
 			<div class="search-bar">
 				<h1>Glossary</h1>
-				<div class="search-field">
-					<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
-					<input id="q" type="search" value={ v.Query } placeholder="Search rules, keywords, FAQs and cards…" aria-label="Search the glossary" autocomplete="off" autofocus enterkeyhint="search" aria-controls="entries"/>
-					<kbd class="hint" aria-hidden="true">/</kbd>
-				</div>
 				<div class="kinds" role="group" aria-label="Show">
 					<button type="button" data-kind="" class="chip on" aria-pressed="true">All <span>{ strconv.Itoa(len(entries)) }</span></button>
 					for _, k := range kinds {
@@ -113,18 +105,12 @@ templ GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) {
 				}
 			</div>
 			<p id="empty" class="empty" hidden>
-				No match. Try one word, such as a keyword or a card name, or <button type="button" id="ask" class="link">tell us what you were looking for</button>.
+				if v.Feedback {
+					No match. Try one word, such as a keyword or a card name, or <button type="button" id="ask" class="link">tell us what you were looking for</button>.
+				} else {
+					No match. Try one word, such as a keyword or a card name.
+				}
 			</p>
 		</div>
-	}
-}
-
-// NotFoundPage is the 404 page.
-templ NotFoundPage(v PageView) {
-	@page(v) {
-		<section class="hero">
-			<h1>Not found</h1>
-			<p class="lede">There is no page here. Try the <a href="/">guide</a> or the <a href="/glossary">glossary</a>.</p>
-		</section>
 	}
 }
