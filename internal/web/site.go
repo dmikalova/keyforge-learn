@@ -55,7 +55,6 @@ var Site = func() *layout.Site {
 		Help:     layout.Help{Content: helpText()},
 		Search:   true,
 		Feedback: true,
-		Fonts:    []layout.Font{{Name: "font/TeutonFett-Regular.woff", Type: "font/woff"}},
 		Styles:   []string{"css/app.css"},
 		Scripts:  []string{"js/learn.js"},
 	})

@@ -1,9 +1,3 @@
-@font-face {
-  font-family: "TeutonFett";
-  src: url("../font/TeutonFett-Regular.woff") format("woff");
-  font-display: swap;
-}
-
 /* The theme (theme.css, from mklv-ui) sets the color roles. This file maps
    them to the parts of the page. */
 :root {
@@ -206,7 +200,7 @@ main {
 .hero h1,
 .chapter h1,
 .search-bar h1 {
-  font-family: "TeutonFett", serif;
+  font-family: var(--mk-font-heading);
   font-weight: normal;
   color: var(--primary);
   line-height: 1.1;
@@ -608,6 +602,11 @@ ol.steps li::before {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+
+/* A query in the URL: learn.js ranks the entries, then shows the list. */
+.entries.pending {
+  visibility: hidden;
 }
 
 .entry {
