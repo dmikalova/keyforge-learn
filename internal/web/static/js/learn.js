@@ -302,6 +302,7 @@
     addEventListener("hashchange", openHash);
 
     render();
+    list.classList.remove("pending");
     if (location.hash) openHash();
     else if (input.value) input.setSelectionRange(input.value.length, input.value.length);
 

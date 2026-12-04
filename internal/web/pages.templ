@@ -88,9 +88,15 @@ templ GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) {
 						<button type="button" data-kind={ k.Kind } class="chip" aria-pressed="false">{ k.Kind } <span>{ strconv.Itoa(k.Count) }</span></button>
 					}
 				</div>
-				<p id="count" class="muted" role="status" aria-live="polite"></p>
+				<p id="count" class="muted" role="status" aria-live="polite">{ strconv.Itoa(len(entries)) } entries</p>
 			</div>
-			<div id="entries" class="entries">
+			if v.Query != "" {
+				// learn.js ranks the entries for the query in the URL, then
+				// shows the list. So the list does not move after the first
+				// paint. Without scripts the list shows at once.
+				<noscript><style>.entries.pending { visibility: visible; }</style></noscript>
+			}
+			<div id="entries" class={ "entries", templ.KV("pending", v.Query != "") }>
 				for _, e := range entries {
 					<details id={ e.ID } class="entry" data-kind={ e.Kind } data-title={ e.Title } data-alias={ e.Aliases }>
 						<summary>
