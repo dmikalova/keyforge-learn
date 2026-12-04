@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/a-h/templ"
+	kfui "github.com/dmikalova/keyforge-ui"
 
 	"github.com/dmikalova/keyforge-learn/internal/cards"
 )
@@ -138,8 +139,31 @@ type CardView struct {
 	Gallery string
 }
 
+// galleryCard is the start of a card page in the card gallery.
+const galleryCard = "https://gallery.keyforge.cards/card/"
+
 // galleryURL is the card's page in the card gallery.
-func galleryURL(id string) string { return "https://gallery.keyforge.cards/card/" + id }
+func galleryURL(id string) string { return galleryCard + id }
+
+// PeekSections are the sections of the card view of a card on the table:
+// the image, the name, the line, the card text and the gallery link.
+const PeekSections = kfui.Compact | kfui.SectionText
+
+// peekAttrs are the attributes of a card that shows its card view (peek.js
+// of mklv-ui) on a hover, and in a dialog on a tap. The view comes from the
+// gallery.
+func (c CardView) peekAttrs() templ.Attributes {
+	id, ok := strings.CutPrefix(c.Gallery, galleryCard)
+	if !ok {
+		return nil
+	}
+
+	return templ.Attributes{
+		"data-mk-peek":       kfui.PeekURL(id, PeekSections),
+		"data-mk-peek-img":   c.Image,
+		"data-mk-peek-touch": "tap",
+	}
+}
 
 func cardRow(snap *cards.Snapshot, ids, captions []string) []CardView {
 	var out []CardView

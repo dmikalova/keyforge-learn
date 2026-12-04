@@ -3,7 +3,7 @@ package web
 // kfPlayArea is a mock table in the middle of a game: the opponent's half on
 // top, turned toward them, and yours at the bottom.
 templ kfPlayArea(v PlayAreaView) {
-	<figure class="table">
+	<figure class="table" data-mk-peek-group>
 		<div class="side opponent">
 			@rail(v.Opponent)
 			@cardRowZone("Artifacts", "artifacts", v.Opponent.Artifacts)
@@ -15,7 +15,7 @@ templ kfPlayArea(v PlayAreaView) {
 			@cardRowZone("Artifacts", "artifacts", v.You.Artifacts)
 			@rail(v.You)
 		</div>
-		<figcaption>A game in progress. Point at a card to see it larger; tap it to open it in the card gallery.</figcaption>
+		<figcaption>A game in progress. Point at a card or tap it to see it larger, with a link to the card gallery.</figcaption>
 	</figure>
 }
 
@@ -33,7 +33,7 @@ templ cardRowZone(label, class string, cs []TableCard) {
 
 // tableCard is one card in play with its tokens.
 templ tableCard(c TableCard) {
-	<a class={ "tcard", templ.KV("exhausted", c.Exhausted) } href={ templ.SafeURL(c.Gallery) } title={ c.Title }>
+	<a class={ "tcard", templ.KV("exhausted", c.Exhausted) } href={ templ.SafeURL(c.Gallery) } title={ c.Title } { c.peekAttrs()... }>
 		if c.Upgrade != nil {
 			<img class="upgrade" src={ c.Upgrade.Image } alt={ c.Upgrade.Title + " (upgrade)" } loading="lazy"/>
 		}

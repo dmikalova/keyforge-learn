@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	kfui "github.com/dmikalova/keyforge-ui"
+	"github.com/dmikalova/mklv-ui/assets"
 	"github.com/dmikalova/mklv-ui/layout"
 )
 
@@ -55,8 +56,8 @@ var Site = func() *layout.Site {
 		Help:     layout.Help{Content: helpText()},
 		Search:   true,
 		Feedback: true,
-		Styles:   []string{"css/app.css"},
-		Scripts:  []string{"js/learn.js"},
+		Styles:   []string{assets.PeekCSS, "css/app.css"},
+		Scripts:  []string{assets.Peek, "js/learn.js"},
 	})
 	if err != nil {
 		panic(err)

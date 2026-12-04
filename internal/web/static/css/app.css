@@ -1031,17 +1031,6 @@ ol.steps li::before {
   transform: rotate(90deg);
 }
 
-.table .tcard:hover img.face {
-  transform: scale(1.8);
-  position: relative;
-  z-index: 5;
-}
-
-.table .tcard.exhausted:hover img.face {
-  transform: rotate(90deg) scale(1.8);
-  z-index: 5;
-}
-
 .table .tcard img.upgrade {
   position: absolute;
   z-index: 0;
@@ -1078,10 +1067,6 @@ ol.steps li::before {
   top: 50%;
   left: calc(var(--cw) * 1.4 * 0.7);
   width: calc(var(--cw) * 0.6);
-}
-
-.table .tcard:hover .tokens {
-  visibility: hidden;
 }
 
 .table .tokens img {
