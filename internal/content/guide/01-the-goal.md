@@ -13,8 +13,8 @@ first player to forge three keys wins.**
 
 To forge a key you need **Æmber** (say "amber"), the glowing currency of the
 game. Your cards gain Æmber, steal it from your opponent, and stop your
-opponent from getting it. When you have 6 Æmber at the start of your turn, you
-forge a key.
+opponent from getting it. When you have 6 or more Æmber at the start of your
+turn, you forge a key.
 
 ## Every deck is unique
 

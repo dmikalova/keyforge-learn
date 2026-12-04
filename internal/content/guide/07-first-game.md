@@ -34,6 +34,8 @@ rulebook. -->
 - **Drawing up to 6 with chains.** Count your chains first.
 - **Putting a creature in the middle of the line.** New creatures go on a
   flank, unless they have **Deploy**.
+- **Losing track of a card your opponent took.** A card your opponent takes
+  control of is still yours. When it leaves play, it comes back to you.
 
 ## Your first turns
 
@@ -41,8 +43,29 @@ rulebook. -->
 - Play creatures early. They reap every turn after this one.
 - Read your opponent's creatures. **Taunt**, **Elusive** and Æmber on a
   creature change what you should fight.
+- Play one card at a time. Say what it does, and finish it before you play
+  the next card.
 - When you do not know a word, search the [glossary](/glossary). It has the
   whole Master Rulebook glossary and FAQ, searchable as you type.
+
+## Teach a friend
+
+If you know the game and your friend does not, start with **4 chains**. This
+is the chain handicap from the rulebook. It makes the game fair, and your
+first hand has one card fewer.
+
+## Play at events
+
+KeyForge events use three formats:
+
+- **Archon:** you play your own deck as it is.
+- **Sealed:** you open new decks at the event and play one of them.
+- **Alliance:** you make one deck from three houses. You take the houses
+  from up to three of your decks, all from the same set.
+
+For an official event, you need an account at the
+[Master Vault](https://www.keyforgegame.com), the official deck site. You
+register your decks there.
 
 ## Where to go next
 
@@ -51,3 +74,6 @@ rulebook. -->
 - Look up any card in the [card gallery](https://gallery.keyforge.cards).
 - Play online for free at [The Crucible Online](https://thecrucible.online).
 - Find your deck's stats at [Decks of KeyForge](https://decksofkeyforge.com).
+- Find more answers in the
+  [New Player Guide](https://archonarcana.com/New_Player_Guide) of Archon
+  Arcana, the KeyForge wiki.
