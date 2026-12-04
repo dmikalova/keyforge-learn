@@ -329,9 +329,9 @@
   window.learnSearch = { words, match, search, buildIndex };
 })();
 
-// Guide progress: a chapter is done when the reader gets to its end, the
-// next and previous buttons. The done chapters stay in this browser only, in
-// localStorage. The home page lights the gems of the done chapters.
+// Guide progress: a chapter is done when the reader sees its start, then its
+// end (the next and previous buttons), and stays a short time. The done chapters stay in this
+// browser only, in localStorage. The home page lights the gems of the done chapters.
 (() => {
   "use strict";
   const KEY = "learn.done";
@@ -356,16 +356,36 @@
     }
   };
 
+  // A chapter is done only when the reader saw its start, then its end, and
+  // stayed on the page for a short time. A link to a section near the end
+  // (from the glossary, for example) or a quick visit does not count.
+  const MIN_MS = 20000;
+
   const chapter = () => {
     const article = document.querySelector("article.chapter[data-chapter]");
     const end = article?.querySelector(".pager");
-    if (!end || !("IntersectionObserver" in window)) return;
+    const top = article?.firstElementChild;
+    if (!end || !top || !("IntersectionObserver" in window)) return;
     const slug = article.dataset.chapter;
+    const opened = Date.now();
+    let sawTop = false;
+    let timer = 0;
     const io = new IntersectionObserver((seen) => {
-      if (!seen.some((e) => e.isIntersecting)) return;
-      save(slug);
-      io.disconnect();
+      for (const e of seen) {
+        if (e.target === top && e.isIntersecting) sawTop = true;
+        if (e.target !== end) continue;
+        clearTimeout(timer);
+        if (!e.isIntersecting || !sawTop) continue;
+        timer = setTimeout(
+          () => {
+            save(slug);
+            io.disconnect();
+          },
+          Math.max(0, MIN_MS - (Date.now() - opened)),
+        );
+      }
     });
+    io.observe(top);
     io.observe(end);
   };
 

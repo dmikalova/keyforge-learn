@@ -373,8 +373,9 @@ func (c *checker) entryLinks() {
 	c.expect("glossary links are 24px tall or more", got == "all 24px or more", got)
 }
 
-// progress checks the chapter gems: a chapter is done when the reader gets
-// to its end, and the home page lights its gem.
+// progress checks the chapter gems: a chapter is done when the reader sees
+// its start and its end and stays a short time, and the home page lights its
+// gem.
 func (c *checker) progress() {
 	c.open("/")
 	c.eval(`(() => { localStorage.removeItem('learn.done'); return '' })()`)
@@ -397,9 +398,15 @@ func (c *checker) progress() {
 		got == "aember-gem-1:grey aember-gem-2:grey aember-gem-3:grey aember-gem-4:grey "+
 			"aember-gem-5:grey aember-gem-6:grey key-yellow-unforged:grey", got)
 
+	// A quick visit to the end does not count: the reader must stay about
+	// 20 seconds on the chapter.
 	c.open("/learn/setup")
 	c.eval(`(() => { document.querySelector('.pager').scrollIntoView(); return '' })()`)
-	c.waitFor("the end of a chapter marks it done",
+	c.wait(2 * time.Second)
+	got = c.eval(`String((localStorage.getItem('learn.done') || '').includes('setup'))`)
+	c.expect("a quick visit to the end does not mark the chapter done", got == "false", got)
+	c.wait(18 * time.Second)
+	c.waitFor("the end of a chapter marks it done after a short stay",
 		`(localStorage.getItem('learn.done') || '').includes('setup')`)
 
 	c.open("/")
