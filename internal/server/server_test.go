@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"image"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -22,7 +23,12 @@ func newHandler(t *testing.T, fb *feedback.Handler) http.Handler {
 		t.Fatal(err)
 	}
 
-	return New(Options{Content: c, Feedback: fb}).Handler()
+	return New(Options{Content: c, Feedback: fb, PreviewImages: blankImage}).Handler()
+}
+
+// blankImage stands in for the bucket images of the chapter previews.
+func blankImage(context.Context, string) (image.Image, error) {
+	return image.NewRGBA(image.Rect(0, 0, 30, 42)), nil
 }
 
 func get(t *testing.T, h http.Handler, path string) (int, string) {
@@ -52,6 +58,10 @@ func TestRoutes(t *testing.T) {
 		},
 		{"/learn/setup", http.StatusOK, `name="twitter:card" content="summary_large_image"`},
 		{"/static/img/og.jpg", http.StatusOK, "\xff\xd8\xff"},
+		{"/learn/setup", http.StatusOK, `content="https://learn.keyforge.cards/og/c/setup.jpg"`},
+		{"/og/c/setup.jpg", http.StatusOK, "\xff\xd8\xff"},
+		{"/og/c/cards.jpg", http.StatusOK, "\xff\xd8\xff"},
+		{"/og/c/nope.jpg", http.StatusNotFound, ""},
 		{"/learn/the-goal", http.StatusOK, "first player to forge three keys"},
 		{"/learn/your-turn", http.StatusOK, "Choose a house"},
 		{"/learn/first-game", http.StatusOK, "Search the rules →"},

@@ -2,6 +2,7 @@
 package server
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"sync/atomic"
 
 	"github.com/a-h/templ"
+	kfpreview "github.com/dmikalova/keyforge-ui/preview"
 	"github.com/dmikalova/mklv-ui/feedback"
 	"github.com/dmikalova/mklv-ui/httpx"
 	"github.com/dmikalova/mklv-ui/layout"
@@ -32,6 +34,9 @@ type Options struct {
 	// handler turns the form off.
 	Feedback *feedback.Handler
 	Logger   *slog.Logger
+	// PreviewImages loads the images of the chapter previews. Nil gets them
+	// from the public bucket; tests set it.
+	PreviewImages kfpreview.Images
 }
 
 // Server serves the guide and the glossary.
@@ -42,6 +47,7 @@ type Server struct {
 	kinds    []web.KindCount
 	cards    Cards
 	pages    atomic.Pointer[pages]
+	og       *chapterPreviews
 }
 
 // New returns a Server.
@@ -52,6 +58,7 @@ func New(o Options) *Server {
 		log:      o.Logger,
 		kinds:    web.KindCounts(o.Content.Entries),
 		cards:    o.Cards,
+		og:       newChapterPreviews(o.PreviewImages),
 	}
 
 	if s.log == nil {
@@ -95,6 +102,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET "+sitemap.PartPattern, sm)
 	mux.Handle("GET /static/", site.Files.Handler())
 	mux.Handle("GET /static/img/og.jpg", site.Files.File(web.OGFile))
+	mux.HandleFunc("GET /og/c/{file}", s.ogChapter)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = io.WriteString(w, "ok")
@@ -170,6 +178,8 @@ func (s *Server) chapter(w http.ResponseWriter, r *http.Request) {
 	ch := s.content.Chapters[i]
 	v := s.view(r, ch.Title, ch.Description, "learn")
 	v.Head = web.Breadcrumbs(ch.Title, r.URL.Path)
+	v.OGPath = web.ChapterOGPath(ch.Slug)
+	v.OGAlt = fmt.Sprintf("Chapter %d of the KeyForge guide: %s", ch.Number, ch.Title)
 	s.render(w, r, web.ChapterPage(v, s.current().chapters, i))
 }
 

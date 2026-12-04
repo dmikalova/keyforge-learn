@@ -29,6 +29,11 @@ type PageView struct {
 	Feedback bool
 	// Head is more content for the head, such as JSON-LD.
 	Head templ.Component
+	// OGPath is the path of the link preview of the page, such as the preview
+	// of a chapter. Empty is the Learn preview of keyforge-ui.
+	OGPath string
+	// OGAlt describes the image at OGPath.
+	OGAlt string
 }
 
 // Origin is the scheme and host of the production site. A canonical URL
@@ -61,7 +66,7 @@ func frame(v PageView) layout.Page {
 		Title:       v.Title,
 		Description: v.Description,
 		Path:        v.Path,
-		OG:          ogImage,
+		OG:          pageOG(v),
 		Head:        v.Head,
 		Middle:      headerNav(v),
 		Wide:        true,
@@ -148,3 +153,18 @@ var OGFile = func() string {
 
 	return a.PreviewFile()
 }()
+
+// pageOG is the link preview of a page: its own image at OGPath, or the
+// Learn preview.
+func pageOG(v PageView) layout.OG {
+	o := ogImage
+	if v.OGPath != "" {
+		o.Image = Origin + v.OGPath
+		o.ImageAlt = v.OGAlt
+	}
+
+	return o
+}
+
+// ChapterOGPath is the path of the link preview of a chapter.
+func ChapterOGPath(slug string) string { return "/og/c/" + slug + ".jpg" }
