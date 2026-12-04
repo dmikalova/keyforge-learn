@@ -387,6 +387,16 @@ func (c *checker) progress() {
 	)
 	c.expect("the home page links to the group finder", got == "/local true", got)
 
+	// Chapters 1 to 6 each have their own gem, grey until read.
+	got = c.eval(`[...document.querySelectorAll('.chapters .num')].map(n => {
+		const s = getComputedStyle(n, '::before');
+		const m = s.backgroundImage.match(/token\/([a-z0-9-]+)\.webp/);
+		return (m ? m[1] : 'none') + (s.filter.includes('grayscale') ? ':grey' : ':lit');
+	}).join(' ')`)
+	c.expect("chapters 1 to 6 have gems 1 to 6, all grey",
+		got == "aember-gem-1:grey aember-gem-2:grey aember-gem-3:grey aember-gem-4:grey "+
+			"aember-gem-5:grey aember-gem-6:grey key-yellow-unforged:grey", got)
+
 	c.open("/learn/setup")
 	c.eval(`(() => { document.querySelector('.pager').scrollIntoView(); return '' })()`)
 	c.waitFor("the end of a chapter marks it done",
@@ -397,6 +407,12 @@ func (c *checker) progress() {
 		`[...document.querySelectorAll('.chapters a.done')].map(a => a.dataset.chapter).join(',') + ' ' + document.querySelector('.chapters a.done .num')?.title`,
 	)
 	c.expect("home lights the gem of the done chapter", got == "setup Done", got)
+
+	got = c.eval(`(() => {
+		const s = getComputedStyle(document.querySelector('.chapters a.done .num'), '::before');
+		return s.backgroundImage.includes('aember-gem-2') + ' ' + s.filter;
+	})()`)
+	c.expect("the lit gem of chapter 2 is gem 2 in color", got == "true none", got)
 	c.shot("home-progress")
 	c.eval(`(() => { localStorage.removeItem('learn.done'); return '' })()`)
 }

@@ -327,6 +327,31 @@ main {
   background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/key-yellow-unforged.webp");
 }
 
+/* On the home page, chapters 1 to 6 each have their own Æmber gem. */
+.chapters li:nth-child(1) .num::before {
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-1.webp");
+}
+
+.chapters li:nth-child(2) .num::before {
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-2.webp");
+}
+
+.chapters li:nth-child(3) .num::before {
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-3.webp");
+}
+
+.chapters li:nth-child(4) .num::before {
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-4.webp");
+}
+
+.chapters li:nth-child(5) .num::before {
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-5.webp");
+}
+
+.chapters li:nth-child(6) .num::before {
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-6.webp");
+}
+
 /* Guide */
 
 .guide {
