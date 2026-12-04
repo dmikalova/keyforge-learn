@@ -264,14 +264,17 @@ main {
   font-size: 0.95rem;
 }
 
-/* On the home page a chapter gem is dim until the reader gets to the end of
-   the chapter. learn.js adds .done from the progress in localStorage. */
-.chapters a:not(.done) .num {
+/* A chapter gem is grey until the reader gets to the end of the chapter. On
+   the home page, learn.js adds .done from the progress in localStorage. In
+   the guide, the chapters before this one are done. */
+.chapters a:not(.done) .num,
+.toc a:not(.done, .on) .num {
   color: var(--on-surface-variant);
   text-shadow: none;
 }
 
-.chapters a:not(.done) .num::before {
+.chapters a:not(.done) .num::before,
+.toc a:not(.done, .on) .num::before {
   filter: grayscale(1);
   opacity: 0.35;
 }
@@ -281,7 +284,7 @@ main {
 }
 
 /* A chapter number sits on an Æmber gem. The last chapter is a key, which
-   is forged when you reach it. In the guide, the chapters ahead are dark. */
+   is forged when you reach it. */
 .num {
   flex: none;
   display: inline-grid;
@@ -345,14 +348,6 @@ main {
   width: 1.9rem;
   height: 1.9rem;
   font-size: 0.8rem;
-}
-
-.toc a .num::before {
-  filter: grayscale(1) brightness(0.45);
-}
-
-.toc a.done .num::before {
-  filter: none;
 }
 
 .toc a.on {
