@@ -34,6 +34,8 @@ rulebook. -->
 - **Drawing up to 6 with chains.** Count your chains first.
 - **Putting a creature in the middle of the line.** New creatures go on a
   flank, unless they have **Deploy**.
+- **Reaping only with creatures that say After Reap:.** Every ready creature
+  can reap for 1 Æmber, with or without that ability.
 - **Losing track of a card your opponent took.** A card your opponent takes
   control of is still yours. When it leaves play, it comes back to you.
 
@@ -43,6 +45,7 @@ rulebook. -->
 - Play creatures early. They reap every turn after this one.
 - Read your opponent's creatures. **Taunt**, **Elusive** and Æmber on a
   creature change what you should fight.
+- Do not save a card for the perfect turn. If it helps now, play it now.
 - Play one card at a time. Say what it does, and finish it before you play
   the next card.
 - When you do not know a word, search the [glossary](/glossary). It has the
@@ -74,6 +77,8 @@ register your decks there.
 - Look up any card in the [card gallery](https://gallery.keyforge.cards).
 - Play online for free at [The Crucible Online](https://thecrucible.online).
 - Find your deck's stats at [Decks of KeyForge](https://decksofkeyforge.com).
+  A rating is only a guide, and a rare card is not always a strong card. Play
+  your deck to learn what it is good at.
 - Find more answers in the
   [New Player Guide](https://archonarcana.com/New_Player_Guide) of Archon
   Arcana, the KeyForge wiki.

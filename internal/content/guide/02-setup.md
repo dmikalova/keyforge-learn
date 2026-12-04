@@ -14,7 +14,8 @@ the play area. -->
    <kf-icon name="token/key-blue-unforged" alt="Blue key, unforged"></kf-icon>
    <kf-icon name="token/key-yellow-unforged" alt="Yellow key, unforged"></kf-icon>
 4. Pick a random player to go first.
-5. Shuffle your deck. Your opponent can shuffle or cut it too.
+5. Shuffle your deck. Your opponent can shuffle or cut it too. Keep the
+   Archon identity card out of the deck.
 6. The **first player draws 7 cards**. The other player draws **6**.
 7. **Mulligan** (optional): starting with the first player, each player can
    shuffle their hand back once and draw a new hand with **one card fewer**.
