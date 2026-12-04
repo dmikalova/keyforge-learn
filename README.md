@@ -78,11 +78,6 @@ go test ./...
 Image names in `internal/web/static/img/rules` drop the leading underscore of
 the vex names, because `go:embed` skips files that start with `_`.
 
-The link preview `internal/web/static/img/og.jpg` (1200 × 630) is a
-screenshot of `docs/og/og.html`. To change it, edit the page and run:
-
-```sh
-chrome --headless=new --hide-scrollbars --virtual-time-budget=8000 \
-  --window-size=1200,630 --screenshot=og.png "file://$PWD/docs/og/og.html"
-sips -s format jpeg -s formatOptions 88 og.png --out internal/web/static/img/og.jpg
-```
+The link preview (1200 × 630) comes from keyforge-ui: `App.OG` gives its
+versioned URL, and the old URL `/static/img/og.jpg` serves it too. Change
+it in keyforge-ui with `mage previews`.

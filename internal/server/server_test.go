@@ -45,7 +45,11 @@ func TestRoutes(t *testing.T) {
 		want string
 	}{
 		{"/", http.StatusOK, "Start the guide"},
-		{"/", http.StatusOK, `/static/img/og.jpg"`},
+		{
+			"/",
+			http.StatusOK,
+			`content="https://learn.keyforge.cards/static/kfui/previews/learn.jpg?v=`,
+		},
 		{"/learn/setup", http.StatusOK, `name="twitter:card" content="summary_large_image"`},
 		{"/static/img/og.jpg", http.StatusOK, "\xff\xd8\xff"},
 		{"/learn/the-goal", http.StatusOK, "first player to forge three keys"},

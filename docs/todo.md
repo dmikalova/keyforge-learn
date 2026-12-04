@@ -28,4 +28,3 @@ The open work for learn.keyforge.cards. The done work is in the git history.
   the rulebook text.
 - Highlight the matched words in the entry bodies, not only the titles.
 - Add a printable one-page cheat sheet.
-- Make the link preview image with the shared preview generator.

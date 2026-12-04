@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/a-h/templ"
+	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/layout"
 
 	"github.com/dmikalova/keyforge-learn/internal/content"
@@ -51,9 +52,6 @@ const (
 	GlossaryDescription = "Search every KeyForge rule, keyword, timing step and " +
 		"FAQ of the Master Rulebook. The search finds the answer as you type, " +
 		"also with a typo."
-	// ogImageAlt describes the link preview image.
-	ogImageAlt = "The KeyForge logo, Learn to play, and three KeyForge cards " +
-		"with Æmber and a key"
 )
 
 // frame returns the part of the page shell that the page gives: the title,
@@ -63,15 +61,10 @@ func frame(v PageView) layout.Page {
 		Title:       v.Title,
 		Description: v.Description,
 		Path:        v.Path,
-		OG: layout.OG{
-			// The URL has no version, so it stays the same for the link
-			// previews that other sites keep.
-			Image:    Origin + "/static/img/og.jpg",
-			ImageAlt: ogImageAlt,
-		},
-		Head:   v.Head,
-		Middle: headerNav(v),
-		Wide:   true,
+		OG:          ogImage,
+		Head:        v.Head,
+		Middle:      headerNav(v),
+		Wide:        true,
 	}
 }
 
@@ -139,3 +132,19 @@ func ariaCurrent(on bool) string {
 
 	return "false"
 }
+
+// ogImage is the link preview of every page: the Learn preview of
+// keyforge-ui, at its versioned URL.
+var ogImage = func() layout.OG {
+	a, _ := kfui.AppByID(kfui.Learn)
+
+	return a.OG()
+}()
+
+// OGFile is the static name of the link preview. The old URL
+// /static/img/og.jpg serves it, for the link previews that other sites keep.
+var OGFile = func() string {
+	a, _ := kfui.AppByID(kfui.Learn)
+
+	return a.PreviewFile()
+}()
