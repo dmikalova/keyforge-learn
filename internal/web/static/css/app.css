@@ -181,6 +181,14 @@ button.link {
   }
 }
 
+/* On a phone the search needs the room. The home page and the end of the
+   guide link to the group finder. */
+@media (max-width: 480px) {
+  .sections a.wide-only {
+    display: none;
+  }
+}
+
 main {
   flex: 1;
   width: 100%;
@@ -1412,5 +1420,268 @@ ol.steps li::before {
 
   .house-choice {
     gap: 0.75rem;
+  }
+}
+
+/* The group finder (/local) */
+
+.local {
+  width: 100%;
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  display: grid;
+  gap: 2rem;
+}
+
+.local h1 {
+  font-family: var(--mk-font-heading);
+  margin: 0 0 0.5rem;
+  font-size: 2.2rem;
+  line-height: 1.15;
+}
+
+.local h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.35rem;
+}
+
+.small {
+  font-size: 0.9rem;
+}
+
+.locate {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.locate p {
+  margin: 0;
+}
+
+.locate #near {
+  width: 100%;
+}
+
+.country {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin-top: 0.5rem;
+}
+
+.country[open] {
+  border-color: var(--outline);
+}
+
+.country summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  min-height: 48px;
+  font-weight: 600;
+}
+
+.country summary::-webkit-details-marker {
+  display: none;
+}
+
+.country summary::before {
+  content: "›";
+  color: var(--muted);
+  transition: transform 0.15s;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.country[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.country summary .title {
+  flex: 1;
+}
+
+.country > .group-list,
+.region {
+  padding: 0 1rem 1rem;
+}
+
+.region h3 {
+  margin: 0.75rem 0 0.5rem;
+  font-size: 1rem;
+  color: var(--muted);
+}
+
+.group-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 0.75rem;
+}
+
+.group {
+  background: var(--card-high);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.group p {
+  margin: 0.25rem 0 0;
+  font-size: 0.92rem;
+}
+
+.group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.group-head .name {
+  flex: 1 1 auto;
+}
+
+.group .place,
+.group .notes {
+  color: var(--muted);
+}
+
+.group .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.4rem;
+}
+
+/* A link of a group is a tap target of 24px or more (WCAG 2.5.8). */
+.group .links a {
+  display: inline-block;
+  min-height: 24px;
+  padding-block: 0.15rem;
+  font-weight: 600;
+}
+
+.kind-store {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.kind-online {
+  background: var(--tertiary-container);
+  color: var(--on-tertiary-container);
+}
+
+.distance {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.local-empty {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.25rem 1rem;
+}
+
+.local-empty p {
+  margin: 0;
+}
+
+.local .prose {
+  max-width: var(--text);
+}
+
+.group-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: var(--text);
+}
+
+.group-form label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.group-form input,
+.group-form select {
+  font-weight: 400;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--surface-container-lowest, var(--card));
+}
+
+.group-form .row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 0.75rem;
+}
+
+.group-form .actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.group-form .actions p {
+  margin: 0;
+}
+
+/* Only bots fill the trap field. People do not see it. */
+.group-form .trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.credit {
+  margin: 0;
+}
+
+/* The end of the guide: find a group */
+
+.find-group {
+  margin: 2rem 0 0;
+  padding: 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+}
+
+.find-group h2 {
+  margin-top: 0;
+}
+
+.find-local {
+  margin: 1.25rem 0 0;
+  text-align: center;
+}
+
+.find-local a {
+  display: inline-block;
+  padding: 0.5rem 0.75rem;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .local h1 {
+    font-size: 1.8rem;
   }
 }

@@ -17,6 +17,7 @@ import (
 
 	"github.com/dmikalova/keyforge-learn/internal/cards"
 	"github.com/dmikalova/keyforge-learn/internal/content"
+	"github.com/dmikalova/keyforge-learn/internal/groups"
 	"github.com/dmikalova/keyforge-learn/internal/server"
 )
 
@@ -77,10 +78,35 @@ func run() error {
 
 	go loader.Run(ctx)
 
+	// The group finder reads the groups file of keyforge-data, or
+	// GROUPS_URL (a URL or a local file). A failed first load shows the
+	// empty list until a later load works.
+	groupsURL := os.Getenv("GROUPS_URL")
+	if groupsURL == "" {
+		groupsURL = groups.DefaultURL
+	}
+
+	groupList := groups.NewLoader(groupsURL, log)
+
+	loadCtx, cancelLoad = context.WithTimeout(ctx, datasetTimeout)
+	if err := groupList.Refresh(loadCtx); err != nil {
+		log.Warn("first load of the groups", "error", err)
+	}
+
+	cancelLoad()
+
+	go groupList.Run(ctx)
+
 	srv := &http.Server{
 		Addr: ":" + port,
-		Handler: server.New(server.Options{Content: c, Cards: loader, Feedback: server.Feedback(webhook, log), Logger: log}).
-			Handler(),
+		Handler: server.New(server.Options{
+			Content:     c,
+			Cards:       loader,
+			Feedback:    server.Feedback(webhook, log),
+			Groups:      groupList,
+			Submissions: server.Submissions(webhook, log),
+			Logger:      log,
+		}).Handler(),
 		ReadHeaderTimeout: readHeaderTimeout,
 	}
 

@@ -12,8 +12,8 @@ github.com/cenkalti/backoff/v4 v4.3.0 h1:MyRJ/UdXutAwSAT+s3wNd7MfTIcy71VQueUuFK3
 github.com/cenkalti/backoff/v4 v4.3.0/go.mod h1:Y3VNntkOUPxTVeUxJ/G5vcM//AlwfmyYozVcomhLiZE=
 github.com/cli/browser v1.3.0 h1:LejqCrpWr+1pRqmEPDGnTZOjsMe7sehifLynZJuqJpo=
 github.com/cli/browser v1.3.0/go.mod h1:HH8s+fOAxjhQoBUAsKuPCbqUuxZDhQ2/aD+SzsEfBTk=
-github.com/dmikalova/keyforge-data v1.50.0 h1:0N21Vj8UgD286aaV8cXw/K2a1z6i/dFBYl/zyIY3+gc=
-github.com/dmikalova/keyforge-data v1.50.0/go.mod h1:jPEBPCXjGVLgiuokNgDrJByb+4fGPGlkXdFEVjQW3LE=
+github.com/dmikalova/keyforge-data v1.70.8 h1:uDoXs7DXboQZXb9olqtBdxRiWgB+e2VK7SUHbzpTkUA=
+github.com/dmikalova/keyforge-data v1.70.8/go.mod h1:GA7j8DsL8YXGfpm3HD3wTEDKKgMUBqP/H7dwZs/xeO8=
 github.com/dmikalova/keyforge-ui v0.12.0 h1:+EV0hw9cuLYJP1Ar5u9RT6c0KcLUtH5T3JmQ5olvxhg=
 github.com/dmikalova/keyforge-ui v0.12.0/go.mod h1:gTDToQ66JlsWnf69tvkA1gtQ3ohzDx0zjwGx9OiIjCw=
 github.com/dmikalova/mklv-ui v0.24.1 h1:zgWbmRmhg/yjmnCqHyHwUJU/Rsz8V/OggPCmvo6P9j0=

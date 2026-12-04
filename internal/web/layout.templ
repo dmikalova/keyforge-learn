@@ -24,6 +24,7 @@ templ headerNav(v PageView) {
 		<nav class="sections" aria-label="Site">
 			<a href="/learn/the-goal" class={ templ.KV("on", v.Section == "learn") } aria-current={ ariaCurrent(v.Section == "learn") }>Guide</a>
 			<a href="/glossary" class={ templ.KV("on", v.Section == "glossary") } aria-current={ ariaCurrent(v.Section == "glossary") }>Glossary</a>
+			<a href="/local" class={ "wide-only", templ.KV("on", v.Section == "local") } aria-current={ ariaCurrent(v.Section == "local") }>Groups</a>
 		</nav>
 		<form class="rules-search" action="/glossary" method="get" role="search">
 			@icons.Search(icons.Size(18))

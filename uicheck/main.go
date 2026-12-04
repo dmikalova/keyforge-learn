@@ -101,6 +101,7 @@ func run(base, out string, w width) bool {
 	c.scheme("dark")
 
 	c.pagesRender()
+	c.localPage()
 	c.header()
 	c.slashKey()
 	c.headerSearch()
@@ -380,6 +381,11 @@ func (c *checker) progress() {
 	c.open("/")
 	got := c.eval(`String(document.querySelectorAll('.chapters a.done').length)`)
 	c.expect("no gem is lit at the start", got == "0", got)
+
+	got = c.eval(
+		`(() => { const a = document.querySelector('.find-local a'); const r = a?.getBoundingClientRect(); return a ? a.getAttribute('href') + ' ' + (r.height >= 24) : 'none' })()`,
+	)
+	c.expect("the home page links to the group finder", got == "/local true", got)
 
 	c.open("/learn/setup")
 	c.eval(`(() => { document.querySelector('.pager').scrollIntoView(); return '' })()`)

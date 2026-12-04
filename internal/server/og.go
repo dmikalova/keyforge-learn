@@ -77,10 +77,19 @@ func chapterLook(ch content.Chapter, total int) kfpreview.Look {
 }
 
 func (p *chapterPreviews) draw(ctx context.Context, ch content.Chapter, total int) ([]byte, error) {
-	b, _, err := p.cache.Get(ch.Slug, func() ([]byte, bool, error) {
+	return p.drawLook(ctx, ch.Slug, chapterLook(ch, total))
+}
+
+// drawLook draws the preview of a look and keeps it under key.
+func (p *chapterPreviews) drawLook(
+	ctx context.Context,
+	key string,
+	look kfpreview.Look,
+) ([]byte, error) {
+	b, _, err := p.cache.Get(key, func() ([]byte, bool, error) {
 		app, _ := kfui.AppByID(kfui.Learn)
 
-		spec, err := kfpreview.Spec(ctx, app, chapterLook(ch, total), p.images)
+		spec, err := kfpreview.Spec(ctx, app, look, p.images)
 		if err != nil {
 			return nil, false, err
 		}

@@ -52,7 +52,7 @@ func (c *checker) header() {
 		return parts.join(' ');
 	})()`)
 	c.expect("header has the mark, logo, name, sections, search and menu",
-		got == "mark themed svg logo Learn home Guide*+Glossary search menu sticky", got)
+		got == "mark themed svg logo Learn home Guide*+Glossary+Groups search menu sticky", got)
 
 	// The mark takes the colors of the theme at once.
 	fill := func() string {

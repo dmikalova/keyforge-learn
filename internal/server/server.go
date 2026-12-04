@@ -33,7 +33,12 @@ type Options struct {
 	// Feedback is the handler of the feedback form. A nil or disabled
 	// handler turns the form off.
 	Feedback *feedback.Handler
-	Logger   *slog.Logger
+	// Groups is the list of local groups. Nil shows the empty list.
+	Groups Groups
+	// Submissions is the handler of the add-your-group form. A nil or
+	// disabled handler turns the form off.
+	Submissions *feedback.Handler
+	Logger      *slog.Logger
 	// PreviewImages loads the images of the chapter previews. Nil gets them
 	// from the public bucket; tests set it.
 	PreviewImages kfpreview.Images
@@ -43,6 +48,8 @@ type Options struct {
 type Server struct {
 	content  *content.Content
 	feedback *feedback.Handler
+	submit   *feedback.Handler
+	groups   Groups
 	log      *slog.Logger
 	kinds    []web.KindCount
 	cards    Cards
@@ -55,6 +62,8 @@ func New(o Options) *Server {
 	s := &Server{
 		content:  o.Content,
 		feedback: o.Feedback,
+		submit:   o.Submissions,
+		groups:   o.Groups,
 		log:      o.Logger,
 		kinds:    web.KindCounts(o.Content.Entries),
 		cards:    o.Cards,
@@ -94,6 +103,8 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 	mux.HandleFunc("GET /glossary", s.glossary)
+	mux.HandleFunc("GET /local", s.local)
+	mux.HandleFunc("GET /og/local.jpg", s.ogLocal)
 	mux.Handle("GET /favicon.svg", site.Files.File(site.Theme.DefaultFavicon()))
 	mux.Handle("GET /robots.txt", robots.Handler(robots.Sitemap(web.Origin+sitemap.Path)))
 
@@ -107,6 +118,14 @@ func (s *Server) Handler() http.Handler {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = io.WriteString(w, "ok")
 	})
+
+	if s.submit.Enabled() {
+		mux.Handle("POST /api/groups", s.submit)
+	} else {
+		mux.HandleFunc("POST /api/groups", func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "the form is off", http.StatusServiceUnavailable)
+		})
+	}
 
 	if s.feedback.Enabled() {
 		mux.Handle("POST /api/feedback", s.feedback)
@@ -159,7 +178,11 @@ func (s *Server) sitemapURLs() []sitemap.URL {
 		urls = append(urls, sitemap.URL{Loc: web.Canonical("/learn/" + ch.Slug)})
 	}
 
-	return append(urls, sitemap.URL{Loc: web.Canonical("/glossary")})
+	return append(
+		urls,
+		sitemap.URL{Loc: web.Canonical("/glossary")},
+		sitemap.URL{Loc: web.Canonical("/local")},
+	)
 }
 
 func (s *Server) home(w http.ResponseWriter, r *http.Request) {

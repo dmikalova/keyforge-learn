@@ -118,6 +118,7 @@ func TestSitemap(t *testing.T) {
 		"https://learn.keyforge.cards/learn/aember",
 		"https://learn.keyforge.cards/learn/first-game",
 		"https://learn.keyforge.cards/glossary",
+		"https://learn.keyforge.cards/local",
 	}
 
 	if !slices.Equal(got, want) {
