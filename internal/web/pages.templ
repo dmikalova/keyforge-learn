@@ -1,6 +1,7 @@
 package web
 
 import (
+	"html/template"
 	"strconv"
 
 	"github.com/dmikalova/keyforge-learn/internal/content"
@@ -33,7 +34,7 @@ templ HomePage(v PageView, chapters []content.Chapter) {
 					</li>
 				}
 			</ol>
-			<p class="find-local"><a href="/local">Find a KeyForge group near you</a></p>
+			<p class="find-local"><a href="/local">Find a KeyForge group near you</a> · <a href="/reference">Quick reference to print</a></p>
 		</section>
 	}
 }
@@ -76,6 +77,21 @@ templ ChapterPage(v PageView, chapters []content.Chapter, i int) {
 				</nav>
 			</article>
 		</div>
+	}
+}
+
+// ReferencePage is the one-page quick reference. app.css fits it on one
+// printed sheet.
+templ ReferencePage(v PageView, html template.HTML) {
+	@page(v) {
+		<article class="reference prose">
+			<h1>Quick reference</h1>
+			<p class="lede no-print">The rules of a turn on one page. Print it for the table, or keep it open on your phone. The <a href="/learn/the-goal">guide</a> explains each part.</p>
+			<div class="reference-grid">
+				@templ.Raw(string(html))
+			</div>
+			<p class="reference-foot">learn.keyforge.cards · Our own summary. The official rules win.</p>
+		</article>
 	}
 }
 

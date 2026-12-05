@@ -21,7 +21,7 @@ import (
 	"github.com/yuin/goldmark/renderer/html"
 )
 
-//go:embed rulebook.md quick.md guide/*.md
+//go:embed rulebook.md quick.md reference.md guide/*.md
 var files embed.FS
 
 // The kinds of glossary entry.
@@ -60,7 +60,9 @@ type Chapter struct {
 type Content struct {
 	Chapters []Chapter
 	Entries  []Entry
-	byID     map[string]int
+	// Reference is the one-page quick reference (reference.md).
+	Reference template.HTML
+	byID      map[string]int
 }
 
 // Entry returns the glossary entry with id.
@@ -138,6 +140,17 @@ func Load() (*Content, error) {
 	}
 
 	c.Chapters = chapters
+
+	ref, err := fs.ReadFile(files, "reference.md")
+	if err != nil {
+		return nil, err
+	}
+
+	// The page writes the "# " title itself.
+	_, body, _ := strings.Cut(string(ref), "\n")
+	if c.Reference, err = render(body); err != nil {
+		return nil, fmt.Errorf("render reference.md: %w", err)
+	}
 
 	return c, nil
 }

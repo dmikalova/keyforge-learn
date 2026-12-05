@@ -1710,3 +1710,111 @@ ol.steps li::before {
     font-size: 1.8rem;
   }
 }
+
+/* The houses of chapter 1 are folded, so the chapter stays short. */
+.prose details.houses {
+  margin: 1rem 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+}
+
+.prose details.houses summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 24px;
+}
+
+/* The quick reference: sections in columns on a wide screen, one sheet
+   when printed. */
+.reference-grid {
+  columns: 3 18rem;
+  column-gap: 1.5rem;
+}
+
+.reference-grid section {
+  break-inside: avoid;
+  margin-bottom: 1rem;
+}
+
+.reference-grid h2 {
+  margin-top: 0.5rem;
+  font-size: 1.15rem;
+}
+
+.reference-grid ul,
+.reference-grid ol {
+  padding-left: 1.2rem;
+}
+
+.house-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.house-list span {
+  white-space: nowrap;
+}
+
+.reference-foot {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+@media print {
+  @page {
+    margin: 8mm;
+  }
+
+  .mk-header:has(~ main .reference),
+  main:has(.reference) ~ *,
+  .no-print {
+    display: none;
+  }
+
+  main:has(.reference),
+  main:has(.reference) * {
+    margin-top: 0;
+    padding-top: 0;
+  }
+
+  .reference {
+    font-size: 7.4pt;
+    line-height: 1.25;
+  }
+
+  .reference .kf-icon {
+    width: 1.1em;
+    height: 1.1em;
+  }
+
+  .reference h1 {
+    font-size: 14pt;
+    margin: 0 0 0.3rem;
+  }
+
+  .reference-grid {
+    columns: 3;
+  }
+
+  .reference-grid h2 {
+    font-size: 10pt;
+    margin: 0.3rem 0 0.15rem;
+  }
+
+  .reference-grid p,
+  .reference-grid li {
+    margin: 0 0 0.15rem;
+  }
+}
+
+/* A long section may break across columns, so the columns stay even. */
+.reference-grid section.flow {
+  break-inside: auto;
+}
+
+/* The battleline scene: room for the tag above the new creature. */
+.scene.table .zone-row.battleline .row-cards {
+  padding-top: 2rem;
+}

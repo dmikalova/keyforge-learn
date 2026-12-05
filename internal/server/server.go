@@ -3,6 +3,7 @@ package server
 
 import (
 	"fmt"
+	"html/template"
 	"io"
 	"log/slog"
 	"net/http"
@@ -103,6 +104,7 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 	mux.HandleFunc("GET /glossary", s.glossary)
+	mux.HandleFunc("GET /reference", s.reference)
 	mux.HandleFunc("GET /local", s.local)
 	mux.HandleFunc("GET /og/local.jpg", s.ogLocal)
 	mux.Handle("GET /favicon.svg", site.Files.File(site.Theme.DefaultFavicon()))
@@ -182,6 +184,7 @@ func (s *Server) sitemapURLs() []sitemap.URL {
 		urls,
 		sitemap.URL{Loc: web.Canonical("/glossary")},
 		sitemap.URL{Loc: web.Canonical("/local")},
+		sitemap.URL{Loc: web.Canonical("/reference")},
 	)
 }
 
@@ -212,6 +215,11 @@ func (s *Server) glossary(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, web.GlossaryPage(v, s.current().entries, s.kinds))
 }
 
+func (s *Server) reference(w http.ResponseWriter, r *http.Request) {
+	v := s.view(r, "Quick reference", web.ReferenceDescription, "learn")
+	s.render(w, r, web.ReferencePage(v, s.current().reference))
+}
+
 func (s *Server) render(w http.ResponseWriter, r *http.Request, c templ.Component) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", pageCache)
@@ -229,9 +237,10 @@ type Cards interface {
 // pages is the content with its <kf-*> tags expanded for one dataset
 // version.
 type pages struct {
-	version  string
-	chapters []content.Chapter
-	entries  []content.Entry
+	version   string
+	chapters  []content.Chapter
+	entries   []content.Entry
+	reference template.HTML
 }
 
 // current returns the expanded content of the current dataset. It expands
@@ -253,9 +262,10 @@ func (s *Server) current() *pages {
 	}
 
 	p := &pages{
-		version:  version,
-		chapters: slices.Clone(s.content.Chapters),
-		entries:  slices.Clone(s.content.Entries),
+		version:   version,
+		chapters:  slices.Clone(s.content.Chapters),
+		entries:   slices.Clone(s.content.Entries),
+		reference: web.Expand(s.content.Reference, snap),
 	}
 
 	for i := range p.chapters {

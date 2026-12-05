@@ -57,6 +57,10 @@ const (
 	GlossaryDescription = "Search every KeyForge rule, keyword, timing step and " +
 		"FAQ of the Master Rulebook. The search finds the answer as you type, " +
 		"also with a typo."
+	// ReferenceDescription is the description of the quick reference.
+	ReferenceDescription = "A one-page KeyForge quick reference to print: set " +
+		"up, the turn steps, card types, fighting, keywords, bonus icons, " +
+		"tokens and the houses."
 )
 
 // frame returns the part of the page shell that the page gives: the title,

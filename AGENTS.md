@@ -18,7 +18,7 @@ Chrome, so it is not part of `ci:check`. Look at the screenshots in `tmp/ui`.
 | Path                 | Role                                                      |
 | -------------------- | --------------------------------------------------------- |
 | `cmd/keyforge-learn` | The Cloud Run entrypoint: load the content, serve         |
-| `internal/content`   | The guide chapters, the rulebook and the glossary         |
+| `internal/content`   | The guide chapters, the rulebook, the glossary, reference |
 | `internal/cards`     | The card dataset loader, for the card images              |
 | `internal/server`    | The routes                                                |
 | `internal/web`       | templ pages, view models and the embedded static files    |
@@ -59,8 +59,8 @@ Chrome, so it is not part of `ci:check`. Look at the screenshots in `tmp/ui`.
   content. The `og:url` has the same value. An error page has no canonical
   URL.
 - **`/sitemap.xml` lists the indexed pages.** These are `/`, each guide
-  chapter, `/glossary` and `/local`. A glossary entry is an anchor, not a page. The
-  content has no dates, so the sitemap has no `lastmod`. Add a new page
+  chapter, `/glossary`, `/local` and `/reference`. A glossary entry is an
+  anchor, not a page. The content has no dates, so the sitemap has no `lastmod`. Add a new page
   route to `sitemapURLs` in `internal/server`.
 - **A chapter has BreadcrumbList JSON-LD.** `web.Breadcrumbs` writes it in
   `Page.Head`.

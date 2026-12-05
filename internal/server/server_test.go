@@ -67,6 +67,12 @@ func TestRoutes(t *testing.T) {
 		{"/learn/first-game", http.StatusOK, "Search the rules →"},
 		{"/learn/nope", http.StatusNotFound, "Page not found"},
 		{"/glossary", http.StatusOK, `id="elusive"`},
+		{"/reference", http.StatusOK, "<h2>Fighting</h2>"},
+		{
+			"/reference",
+			http.StatusOK,
+			`<link rel="canonical" href="https://learn.keyforge.cards/reference">`,
+		},
 		{"/glossary?q=taunt", http.StatusOK, `value="taunt"`},
 		{"/robots.txt", http.StatusOK, "User-agent"},
 		{"/health", http.StatusOK, "ok"},

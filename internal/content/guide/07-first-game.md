@@ -9,12 +9,15 @@ rulebook. -->
 ## Cheat sheet
 
 <ol class="steps">
-<li><strong>Forge</strong> a key if you have 6 Æmber.</li>
+<li><strong>Forge</strong> a key if you have 6 or more Æmber.</li>
 <li><strong>Choose</strong> one house. Take your archives into your hand if you want.</li>
 <li><strong>Play, discard and use</strong> cards of that house only.</li>
 <li><strong>Ready</strong> your cards.</li>
-<li><strong>Draw</strong> up to 6. Say "Check!" if you have 6 Æmber.</li>
+<li><strong>Draw</strong> up to 6. Say "Check!" if you have 6 or more Æmber.</li>
 </ol>
+
+Some cards change the key cost from 6. For the table, print the one-page
+[quick reference](/reference).
 
 - New cards come in **exhausted**. Creatures can reap or fight next turn.
 - Each ready creature does **one thing** a turn: reap, fight or action.
@@ -68,7 +71,8 @@ KeyForge events use three formats:
 
 For an official event, you need an account at the
 [Master Vault](https://www.keyforgegame.com), the official deck site. You
-register your decks there.
+register your decks there with the code on the back of the Archon identity
+card. Keep the code private: anyone with it can register your deck.
 
 ## Where to go next
 

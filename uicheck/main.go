@@ -102,6 +102,7 @@ func run(base, out string, w width) bool {
 
 	c.pagesRender()
 	c.localPage()
+	c.referencePage()
 	c.header()
 	c.slashKey()
 	c.headerSearch()

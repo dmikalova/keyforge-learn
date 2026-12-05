@@ -2,33 +2,33 @@
 
 This review compares the official KeyForge **Learn to Play** book (the starter set rules, web
 edition, 32 pages, © Ghost Galaxy) with the 7 chapters of learn.keyforge.cards. It lists the
-changes that the guide can take. It changes nothing on the site.
+changes that the guide can take. Section 4 records what the site did with them.
 
 We cannot copy the book's art or text. Each suggestion says what to adapt, in our own words and
 with our own card images.
 
 ## 1. What the book covers
 
-| Pages | Section              | Content                                                  |
-| ----- | -------------------- | -------------------------------------------------------- |
-| 1–3   | Cover and story      | The Crucible, the Archons, the Vaults. Story only.       |
-| 4     | Game overview        | Three keys to win, unique decks, keyforging.com.         |
-| 4     | Components           | 2 learning decks, 2 sealed decks, keys, tokens.          |
-| 5     | Game setup           | The 7 setup steps. A diagram of the two play areas.      |
-| 5     | Learning game note   | The learning decks use the setup of the video.           |
-| 6     | Turn sequence        | The 5 steps. The active player. Steps 1 and 2.           |
-| 6     | Houses (icons)       | The 12 house icons.                                      |
-| 7     | Steps 3 to 5         | The first turn rule. Ready and exhausted. Draw.          |
-| 8     | Card anatomy         | A labeled creature, also set, number and rarity.         |
-| 9–10  | Playing cards        | Bonus icons, Play:, the 4 card types, discarding.        |
-| 10    | Battlelines          | Flanks, neighbors, the line closes a gap. Diagrams.      |
-| 11    | Using cards          | Action:, Omni:, reap, fight, armor, constant abilities.  |
-| 12–13 | Fight example        | Two fights in one turn, step by step.                    |
-| 14    | Other concepts       | Golden rule, order written, archives, chains.            |
-| 15    | Every deck is unique | Enhanced cards, mavericks, legacies, anomalies.          |
-| 16–29 | The houses           | Story text for 12 houses, one page each.                 |
-| 30–31 | Glossary             | About 50 entries, such as exalt, heal, purge.            |
-| 32    | Reference            | Turn sequence, bonus icons, components.                  |
+| Pages | Section              | Content                                                 |
+| ----- | -------------------- | ------------------------------------------------------- |
+| 1–3   | Cover and story      | The Crucible, the Archons, the Vaults. Story only.      |
+| 4     | Game overview        | Three keys to win, unique decks, keyforging.com.        |
+| 4     | Components           | 2 learning decks, 2 sealed decks, keys, tokens.         |
+| 5     | Game setup           | The 7 setup steps. A diagram of the two play areas.     |
+| 5     | Learning game note   | The learning decks use the setup of the video.          |
+| 6     | Turn sequence        | The 5 steps. The active player. Steps 1 and 2.          |
+| 6     | Houses (icons)       | The 12 house icons.                                     |
+| 7     | Steps 3 to 5         | The first turn rule. Ready and exhausted. Draw.         |
+| 8     | Card anatomy         | A labeled creature, also set, number and rarity.        |
+| 9–10  | Playing cards        | Bonus icons, Play:, the 4 card types, discarding.       |
+| 10    | Battlelines          | Flanks, neighbors, the line closes a gap. Diagrams.     |
+| 11    | Using cards          | Action:, Omni:, reap, fight, armor, constant abilities. |
+| 12–13 | Fight example        | Two fights in one turn, step by step.                   |
+| 14    | Other concepts       | Golden rule, order written, archives, chains.           |
+| 15    | Every deck is unique | Enhanced cards, mavericks, legacies, anomalies.         |
+| 16–29 | The houses           | Story text for 12 houses, one page each.                |
+| 30–31 | Glossary             | About 50 entries, such as exalt, heal, purge.           |
+| 32    | Reference            | Turn sequence, bonus icons, components.                 |
 
 The book has one error. The chains text on page 14 says "step 4" for the hand refill. The draw is
 step 5. Our guide says step 5. Keep it.
@@ -153,3 +153,30 @@ Items 23, 24 and 26 are optional.
 - Links to the card gallery, The Crucible Online, Decks of KeyForge and Archon Arcana (chapter
   7).
 - Substitutes for tokens: coins, dice, paper (chapter 1).
+
+## 4. Done (2026-12-04)
+
+| Item | Change                                                                                   |
+| ---- | ---------------------------------------------------------------------------------------- |
+| 1    | Chapter 5: Taunt says "unless they also have Taunt".                                     |
+| 2    | Chapter 5: damage does not lower power. The fight example shows it too.                  |
+| 3    | Chapter 4: an upgrade needs a creature in play, and leaves play with its creature.       |
+| 4    | Chapter 7: the cheat sheet says "6 or more" and notes that cards change the cost.        |
+| 5    | Chapter 1: the starter set has 4 decks.                                                  |
+| 6    | Chapter 5: Omega ends the step.                                                          |
+| 7    | Chapter 4: "four rules for all card text", with the order written.                       |
+| 8    | Chapter 3: an upgrade can give its creature an Action: or Omni: ability.                 |
+| 9    | Chapter 4: a constant ability works also when the card is exhausted.                     |
+| 10   | Chapter 3: the active player makes every choice.                                         |
+| 11   | Chapter 5: Hazardous can stop the fight.                                                 |
+| 12   | Chapter 2: your archives are private.                                                    |
+| 13   | Chapter 1: enhanced cards, mavericks, legacies and anomalies, with a gallery link.       |
+| 14   | Chapter 7: keep the registration code private.                                           |
+| 15   | Chapter 1: print the learning decks from keyforging.com.                                 |
+| 19   | Chapter 5: our own example, Headhunter fights Dust Imp, then Suspendamander after Anger. |
+| 23   | Chapter 5: a battleline scene, a creature on a flank and the gap that closes.            |
+| 24   | Chapter 1: the 13 houses in a folded table, one line each.                               |
+| 26   | `/reference`: a one-page quick reference that prints on one sheet.                       |
+
+Not done: items 16, 17, 18, 20, 21, 22 and 25, as the review says. The house lines come from the
+card text of each house, not from the book.
