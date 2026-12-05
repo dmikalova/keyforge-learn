@@ -28,6 +28,9 @@ card plays only in the deck its deck name is printed on.
 **Everything enters play exhausted.** A creature you play this turn cannot
 reap or fight this turn. Next turn it is ready.
 
+You can play an upgrade only if a creature is in play. When its creature
+leaves play, the upgrade goes to its owner's discard pile.
+
 ## Bonus icons
 
 Many cards have small icons under the house icon. When you **play** the card,
@@ -56,14 +59,16 @@ An ability starts with a word that tells you **when** it happens:
 | **Action:**       | when you use the card (it exhausts) instead of reaping or fighting. |
 | **Omni:**         | like Action:, but you can use it on **any** house's turn.           |
 | **Destroyed:**    | when the card is destroyed.                                         |
-| no word           | all the time while the card is in play.                             |
+| no word           | all the time while the card is in play, also when it is exhausted.  |
 
 **Bold words** in the text, such as **Taunt** or **Elusive**, are
 **keywords**. The next chapter covers the common ones. Any card text you do not
 know is in the [glossary](/glossary).
 
-## Three rules for all card text
+## Four rules for all card text
 
+- **Do it in the order written.** Finish each sentence of the text before
+  the next one.
 - **Do as much as you can.** If a card says "destroy a creature" and there are
   none, nothing happens, and you still play the card.
 - **Cannot beats can.** If one card says you can and another says you cannot,

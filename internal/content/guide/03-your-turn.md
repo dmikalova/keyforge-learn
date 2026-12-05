@@ -14,6 +14,9 @@ to six. -->
 <li><strong>Draw</strong> until you have 6 cards in hand. Then say "Check!" if you can forge next turn.</li>
 </ol>
 
+The player whose turn it is makes every choice, also for the cards of the
+other player. You make no choices on your opponent's turn.
+
 ## 1. Forge a key
 
 <kf-scene name="forge"></kf-scene>
@@ -50,6 +53,7 @@ order, as many times as you like:
   cannot use, so you draw new ones in step 5.
 - **Use** a ready card you have in play: a creature can **reap**, **fight** or
   use its **Action:** ability; an artifact can use its **Action:** ability.
+  An upgrade can give its creature an **Action:** or **Omni:** ability.
   Using a card **exhausts** it (turn it sideways). An exhausted card cannot be
   used again until it is ready.
 

@@ -38,7 +38,8 @@ your turn, and you chose Brobnar.
 - Your **Æmber pool** is the Æmber you have. Keep it where your opponent can
   see it.
 - Your **archives** is a face-down pile of cards saved for later. Only card
-  abilities put cards there.
+  abilities put cards there. You can look at your own archives at any time,
+  but not at your opponent's.
 - Your **deck** is face down. Played actions and destroyed cards go face up
   in your **discard** pile.
 - Your opponent's cards are all ready: a player readies their cards at the

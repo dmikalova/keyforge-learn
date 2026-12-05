@@ -152,3 +152,28 @@ templ sceneFight(f FightScene) {
 		</figcaption>
 	</figure>
 }
+
+// sceneBattleline: a new creature goes on a flank, then the gap closes.
+templ sceneBattleline(b BattlelineScene) {
+	<figure class="scene table">
+		<div class="scene-board">
+			<div class="zone-row battleline">
+				<span class="zone-label">1. A new creature goes on a flank</span>
+				<div class="row-cards">
+					for _, c := range b.Before {
+						@sceneCardView(c)
+					}
+				</div>
+			</div>
+			<div class="zone-row battleline">
+				<span class="zone-label">2. { b.Gone } leaves play: the gap closes</span>
+				<div class="row-cards">
+					for _, c := range b.After {
+						@sceneCardView(c)
+					}
+				</div>
+			</div>
+		</div>
+		<figcaption>The line is always one row. { b.Before[0].Title } and { b.After[1].Title } are now neighbors.</figcaption>
+	</figure>
+}

@@ -118,6 +118,13 @@ func sceneComponent(name string, snap *cards.Snapshot) templ.Component {
 		}
 
 		return sceneFight(f)
+	case "battleline":
+		b, ok := newBattlelineScene(snap)
+		if !ok {
+			return nil
+		}
+
+		return sceneBattleline(b)
 	}
 
 	return nil
@@ -189,4 +196,30 @@ func aemberIn(text string) int {
 	}
 
 	return n
+}
+
+// BattlelineScene is the battleline twice: a new creature on a flank, then
+// the line after the creature in the middle leaves.
+type BattlelineScene struct {
+	Before, After []SceneCard
+	// Gone is the title of the creature that leaves.
+	Gone string
+}
+
+// newBattlelineScene returns the battleline scene. ok is false when the
+// dataset lacks a card.
+func newBattlelineScene(snap *cards.Snapshot) (BattlelineScene, bool) {
+	line := sceneCards(snap, "troll-brobnar", "pandulftheprovoker-sanctum", "headhunter-brobnar")
+	if len(line) != 3 {
+		return BattlelineScene{}, false
+	}
+
+	for i := range line {
+		line[i].Off = false
+	}
+
+	after := []SceneCard{line[0], line[2]}
+	tag(line, 2, "New, on a flank", "+")
+
+	return BattlelineScene{Before: line, After: after, Gone: line[1].Title}, true
 }
