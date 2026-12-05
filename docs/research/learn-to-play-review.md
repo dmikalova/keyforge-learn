@@ -9,26 +9,26 @@ with our own card images.
 
 ## 1. What the book covers
 
-| Pages | Section                 | Content                                                                         |
-| ----- | ----------------------- | ------------------------------------------------------------------------------- |
-| 1–3   | Cover and story         | The Crucible, the Archons, the Vaults. Story only.                              |
-| 4     | Game overview           | Three keys to win, unique decks, keyforging.com for the rules and the decks.    |
-| 4     | Components              | The starter set: 2 learning decks, 2 sealed decks, keys, tokens, counters.      |
-| 5     | Game setup              | The 7 setup steps. A table diagram of the play areas.                           |
-| 5     | Learning game note      | The learning decks use a different setup, from the video tutorial.              |
-| 6     | Turn sequence           | The 5 steps. The active player. Step 1 (forge) and step 2 (house).              |
-| 6     | Houses of the Crucible  | The 12 house icons.                                                             |
-| 7     | Steps 3 to 5            | Play, discard, use. The first turn rule. Ready and exhausted. Draw.             |
-| 8     | Card anatomy            | A labeled creature: all parts, also flavor text, artist, set, number, rarity.   |
-| 9–10  | Playing cards           | Bonus icons, Play: abilities, the 4 card types, upgrades, discarding.           |
-| 10    | Battlelines (sidebar)   | Flanks, neighbors, the line closes a gap. Diagrams.                             |
-| 11    | Using cards             | Action: and Omni:, reap, fight, damage and armor, constant abilities.           |
-| 12–13 | Fight example           | Two fights in one turn, step by step, with the Æmber pool.                      |
-| 14    | Other concepts          | Golden rule, do as much as you can, order written, tokens, archives, chains.    |
-| 15    | Every deck is unique    | Enhanced cards, mavericks, legacies, anomalies, the deck card back.             |
-| 16–29 | The houses              | Story text for 12 houses, one page each.                                        |
-| 30–31 | Glossary                | About 50 short entries, such as exalt, heal, purge and splash-attack.           |
-| 32    | Reference (back cover)  | Turn sequence, bonus icons, components.                                         |
+| Pages | Section              | Content                                                  |
+| ----- | -------------------- | -------------------------------------------------------- |
+| 1–3   | Cover and story      | The Crucible, the Archons, the Vaults. Story only.       |
+| 4     | Game overview        | Three keys to win, unique decks, keyforging.com.         |
+| 4     | Components           | 2 learning decks, 2 sealed decks, keys, tokens.          |
+| 5     | Game setup           | The 7 setup steps. A diagram of the two play areas.      |
+| 5     | Learning game note   | The learning decks use the setup of the video.           |
+| 6     | Turn sequence        | The 5 steps. The active player. Steps 1 and 2.           |
+| 6     | Houses (icons)       | The 12 house icons.                                      |
+| 7     | Steps 3 to 5         | The first turn rule. Ready and exhausted. Draw.          |
+| 8     | Card anatomy         | A labeled creature, also set, number and rarity.         |
+| 9–10  | Playing cards        | Bonus icons, Play:, the 4 card types, discarding.        |
+| 10    | Battlelines          | Flanks, neighbors, the line closes a gap. Diagrams.      |
+| 11    | Using cards          | Action:, Omni:, reap, fight, armor, constant abilities.  |
+| 12–13 | Fight example        | Two fights in one turn, step by step.                    |
+| 14    | Other concepts       | Golden rule, order written, archives, chains.            |
+| 15    | Every deck is unique | Enhanced cards, mavericks, legacies, anomalies.          |
+| 16–29 | The houses           | Story text for 12 houses, one page each.                 |
+| 30–31 | Glossary             | About 50 entries, such as exalt, heal, purge.            |
+| 32    | Reference            | Turn sequence, bonus icons, components.                  |
 
 The book has one error. The chains text on page 14 says "step 4" for the hand refill. The draw is
 step 5. Our guide says step 5. Keep it.
@@ -134,8 +134,8 @@ that can mislead a new player.
 
 ### Recommended set
 
-Items 1–5, 7–10, 13–15 and 19 are small or medium and keep the guide short. Items 23, 24 and 26
-are optional.
+Items 1–5, 7–10, 13–15 and 19 are small or medium and keep the guide short.
+Items 23, 24 and 26 are optional.
 
 ## 3. In our guide, not in the book (keep)
 
