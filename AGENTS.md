@@ -1,6 +1,8 @@
 # keyforge-learn
 
-Conventions for this repository. The open work is in `docs/todo.md`.
+Conventions for this repository. The open work is in Notion, on the
+"Projects / KeyForge" page. Record new open work there, not in a file in this
+repository.
 
 ## Validation
 

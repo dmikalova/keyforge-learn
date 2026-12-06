@@ -54,7 +54,7 @@ that can mislead a new player.
    discard pile. Chapter 4, card type table. Small. **Recommend.**
 4. **The cheat sheet says "6 Æmber".** Chapters 1, 3 and 6 say "6 or more". The book also says
    that some cards change the cost. Chapter 7, cheat sheet steps 1 and 5. Small. **Recommend:**
-   say "6 or more". This also answers the open question in `docs/todo.md` (chapter 1 already
+   say "6 or more". This also answers the open question of the review list (chapter 1 already
    says "6 or more").
 5. **The starter set has four decks.** The guide says the set has "two decks made for
    learning". The book lists 2 learning decks and 2 sealed decks. Chapter 1, "What you need".
@@ -129,8 +129,8 @@ that can mislead a new player.
 4. **A chain tracker picture.** The book shows the tracker card with the -1 to -4 bands. The
     guide has the same data in a table and a tracker icon. **Skip.**
 5. **A back-cover reference.** The book ends with the turn steps, the bonus icons and the
-    components on one page. This matches the "printable one-page cheat sheet" in
-    `docs/todo.md`. Site work, not a chapter. Medium. **Recommend** as part of that todo item.
+    components on one page. This matches the "printable one-page cheat sheet" of
+    the open work. Site work, not a chapter. Medium. **Recommend** as part of that item.
 
 ### Recommended set
 
