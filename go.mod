@@ -9,7 +9,7 @@ require (
 	github.com/dmikalova/keyforge-data v1.70.8
 	github.com/dmikalova/keyforge-ui v0.19.0
 	github.com/dmikalova/mklv-ui v0.26.0
-	github.com/dmikalova/project-standards v1.42.1
+	github.com/dmikalova/project-standards v1.46.1
 	github.com/magefile/mage v1.17.2
 	github.com/yuin/goldmark v1.8.7
 )
