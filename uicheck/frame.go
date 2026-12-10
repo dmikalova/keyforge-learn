@@ -143,7 +143,17 @@ func (c *checker) aboutDialog() {
 	)
 	c.expect("the source link is the keyforge-learn repository",
 		src == "https://github.com/dmikalova/keyforge-learn", src)
+
+	links := c.eval(
+		`[...document.querySelectorAll('#mk-about a')].filter(a => ['https://keyforge.cards/privacy', 'https://keyforge.cards/terms'].includes(a.href)).map(a => a.textContent.trim()).join('|')`,
+	)
+	c.expect("About links the privacy policy and the terms of use", links == "Privacy|Terms", links)
 	c.shot("about")
+	c.eval(
+		`(() => { document.querySelector('#mk-about a[href="https://keyforge.cards/terms"]').scrollIntoView({block: 'center'}); return '' })()`,
+	)
+	c.wait(200 * time.Millisecond)
+	c.shot("about-links")
 	c.eval(`(() => { document.getElementById('mk-about').close(); return '' })()`)
 }
 
