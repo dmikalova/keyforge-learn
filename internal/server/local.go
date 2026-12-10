@@ -90,15 +90,15 @@ var submissionFields = []struct{ key, name string }{
 // maxField is the longest value of a form field in the message.
 const maxField = 300
 
-// Submissions returns the handler of the add-your-group form. It posts
-// each group to the Discord feedback channel, with the limits of the
-// feedback form: five posts, then one each two minutes for each address.
-// A person reads the post and adds the group to keyforge-data.
+// Submissions returns the handler of the add-your-group form. It sends each
+// group to the admin inbox like the feedback form (feedback.NewSender), with
+// the limits of the feedback form: five posts, then one each two minutes for
+// each address. A person reads the item and adds the group to keyforge-data.
 func Submissions(webhook string, log *slog.Logger) *feedback.Handler {
 	return feedback.New(feedback.Config{
 		Site:         "learn.keyforge.cards",
 		Title:        "learn.keyforge.cards group submission",
-		Sender:       feedback.NewDiscord(webhook),
+		Sender:       feedback.NewSender(webhook),
 		Logger:       log,
 		MessageField: "name",
 		MaxMessage:   100,

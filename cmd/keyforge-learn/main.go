@@ -49,8 +49,9 @@ func run() error {
 		return fmt.Errorf("load the content: %w", err)
 	}
 
-	// The feedback form posts to the Discord webhook of the mounted secrets.
-	// Without the secrets file, as in local work, the form is off.
+	// On Cloud Run the feedback form sends to the admin inbox. The Discord
+	// webhook of the mounted secrets is the fallback. Without the secrets
+	// file, as in local work, the form is off.
 	webhook, err := feedback.ReadWebhook(feedback.DefaultSecretsPath)
 	if err != nil {
 		return err
