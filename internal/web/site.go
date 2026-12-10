@@ -82,8 +82,5 @@ func WithFeedback(on bool) *layout.Site {
 	return &s
 }
 
-// Asset returns the versioned URL of a static file.
-func Asset(name string) string { return Site.Files.Asset(name) }
-
 // HasAsset reports whether static file name exists.
 func HasAsset(name string) bool { return Site.Files.HasAsset(name) }
