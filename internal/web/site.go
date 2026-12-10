@@ -52,7 +52,7 @@ var Site = func() *layout.Site {
 		Help:     layout.Help{Content: helpText()},
 		Search:   true,
 		Feedback: true,
-		Styles:   []string{assets.PeekCSS, "css/app.css"},
+		Styles:   []string{assets.PeekCSS, kfui.CardViewCSS, "css/app.css"},
 		Scripts:  []string{assets.Peek, "js/learn.js"},
 	})
 	if err != nil {
