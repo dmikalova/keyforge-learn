@@ -306,7 +306,7 @@ func aboutText() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<p>Learn KeyForge teaches a new player enough to play a first game with a friend, in seven short chapters. The glossary has every entry of the KeyForge Master Rulebook, the FAQ, the card FAQ and the timing chart, with quick answers to the questions that new players ask most.</p><p>The glossary is the <a href=\"https://keyforging.com\" rel=\"noopener\">KeyForge Master Rulebook</a>. If this site and the rulebook disagree, the rulebook wins.</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<p>Learn KeyForge teaches a new player enough to play a first game with a friend, in seven short chapters. The glossary has every entry of the KeyForge Master Rulebook, the FAQ, the card FAQ and the timing chart, with quick answers to the questions that new players ask most.</p><p>The rules come from the <a href=\"https://keyforging.com\" rel=\"noopener\">KeyForge Master Rulebook</a>. If this site and the rulebook disagree, the rulebook wins.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

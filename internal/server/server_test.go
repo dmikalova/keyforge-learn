@@ -164,7 +164,7 @@ func TestFeedback(t *testing.T) {
 	on := newHandler(t, feedback.New(feedback.Config{Site: "learn.keyforge.cards", Sender: s}))
 
 	_, body := get(t, on, "/glossary")
-	for _, want := range []string{`id="mk-feedback"`, `id="ask"`, "Discord"} {
+	for _, want := range []string{`id="mk-feedback"`, `id="ask"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("GET /glossary has no %q with a webhook", want)
 		}

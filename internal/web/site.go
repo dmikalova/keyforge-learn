@@ -4,7 +4,6 @@ package web
 import (
 	"embed"
 	"io/fs"
-	"slices"
 
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/assets"
@@ -50,9 +49,6 @@ var Site = func() *layout.Site {
 			},
 			kfui.CreditEmoji,
 		},
-		Storage: []layout.Entry{
-			{Name: StorageDone, Purpose: "the guide chapters that you finished"},
-		},
 		Help:     layout.Help{Content: helpText()},
 		Search:   true,
 		Feedback: true,
@@ -66,18 +62,10 @@ var Site = func() *layout.Site {
 	return s
 }()
 
-// WithFeedback returns a copy of Site with the feedback form on or off. The
-// privacy section names the feedback only if the form is on.
+// WithFeedback returns a copy of Site with the feedback form on or off.
 func WithFeedback(on bool) *layout.Site {
 	s := *Site
 	s.Feedback = on
-
-	if !on {
-		s.About.Privacy.Server = slices.DeleteFunc(
-			slices.Clone(s.About.Privacy.Server),
-			func(l string) bool { return l == kfui.ServerFeedback },
-		)
-	}
 
 	return &s
 }
