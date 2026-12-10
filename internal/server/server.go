@@ -82,9 +82,10 @@ func New(o Options) *Server {
 // to the Discord webhook. An empty webhook turns the form off.
 func Feedback(webhook string, log *slog.Logger) *feedback.Handler {
 	return feedback.New(feedback.Config{
-		Site:   "learn.keyforge.cards",
-		Sender: feedback.NewDiscord(webhook),
-		Logger: log,
+		Site:     "learn.keyforge.cards",
+		Identify: signedIn(),
+		Sender:   feedback.NewDiscord(webhook),
+		Logger:   log,
 	})
 }
 
