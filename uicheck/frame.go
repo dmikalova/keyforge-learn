@@ -229,16 +229,17 @@ func (c *checker) noScriptMode() {
 	c.scheme("dark")
 }
 
-// notFound checks the 404 page: the shell, the header and a way home.
+// notFound checks the 404 page: the home page with the notice at the top,
+// at the same URL, with the header, a favicon and no canonical.
 func (c *checker) notFound() {
 	for _, p := range []string{"/no-such-page", "/learn/no-such-chapter"} {
 		c.open(p)
 		got := c.eval(
-			`[document.querySelector('#mk-header') !== null, document.querySelector('.mk-not-found h1')?.textContent, document.querySelector('link[rel~=icon]') !== null, document.querySelector('link[rel=canonical]') === null].join(' ')`,
+			`[location.pathname, document.querySelector('#mk-header') !== null, document.querySelector('.mk-not-found-note')?.textContent, document.querySelector('link[rel~=icon]') !== null, document.querySelector('link[rel=canonical]') === null, document.querySelector('main') !== null].join(' ')`,
 		)
 		c.expect(
-			"the 404 page "+p+" has the header, the text, a favicon and no canonical",
-			got == "true Page not found true true",
+			"the 404 page "+p+" is the home page with the notice, a favicon and no canonical",
+			got == p+" true Page not found true true true",
 			got,
 		)
 	}

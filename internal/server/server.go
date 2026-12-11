@@ -140,8 +140,8 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 
-	// Every other path gets the 404 page in the page shell.
-	mux.Handle("GET /", layout.NotFoundHandler(site))
+	// Every other path gets the 404 page: the home page with a notice.
+	mux.Handle("GET /", s.notFound())
 
 	// Headers is the outer wrap, so the redirects get the headers too.
 	h := httpx.Headers(httpx.TrimSlash(mux), httpx.WithFunc("X-Robots-Tag", robotsTag))
@@ -196,10 +196,14 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, web.HomePage(v, s.current().chapters))
 }
 
+// notFound serves the 404 page: the home page with the "Page not found"
+// notice, at the path that the reader asked for.
+func (s *Server) notFound() http.Handler { return layout.NotFoundView(http.HandlerFunc(s.home)) }
+
 func (s *Server) chapter(w http.ResponseWriter, r *http.Request) {
 	i, ok := s.content.Chapter(r.PathValue("slug"))
 	if !ok {
-		layout.NotFoundHandler(web.WithFeedback(s.feedback.Enabled())).ServeHTTP(w, r)
+		s.notFound().ServeHTTP(w, r)
 
 		return
 	}
