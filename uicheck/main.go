@@ -447,7 +447,7 @@ func atoi(s string) int {
 }
 
 // noLiveRequests fails the run for each live request that the guard
-// blocked.
+// blocked, and for each request to /api/me (noMeRequests).
 func (c *checker) noLiveRequests(g *liveGuard) {
 	if g == nil {
 		return
@@ -456,4 +456,17 @@ func (c *checker) noLiveRequests(g *liveGuard) {
 	if hits := g.blocked(); len(hits) > 0 {
 		c.fail("no request to a live "+liveDomain+" host", strings.Join(hits, " "))
 	}
+
+	c.noMeRequests(g)
+}
+
+// noMeRequests checks that a signed-out page sends no request to /api/me
+// of login: only a page with the sign-in hint cookie asks it.
+func (c *checker) noMeRequests(g *liveGuard) {
+	if g == nil {
+		return
+	}
+
+	asks := g.meAsks()
+	c.expect("no request to /api/me while signed out", len(asks) == 0, strings.Join(asks, " "))
 }
