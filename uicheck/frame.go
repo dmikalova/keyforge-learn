@@ -41,7 +41,7 @@ func (c *checker) header() {
 		const parts = [
 			mark?.href === 'https://keyforge.cards/' ? 'mark' : 'no mark link',
 			svg && svg.getAttribute('fill') === 'var(--primary-container)' ? 'themed svg' : 'no themed svg',
-			logo && logo.textContent === 'KeyForge' && getComputedStyle(logo).fontFamily.includes('TeutonFett') ? 'logo' : 'no logo',
+			logo && logo.textContent === 'keyforge.cards' && getComputedStyle(logo).fontFamily.includes('TeutonFett') ? 'logo' : 'no logo',
 			name === 'Learn' ? 'Learn' : 'name ' + name,
 			h.querySelector('.mk-brand')?.getAttribute('href') === '/' ? 'home' : 'no home',
 			links,
@@ -73,9 +73,12 @@ func (c *checker) header() {
 		shown := c.eval(
 			`(() => { const m = document.getElementById('mk-menu'); return m.matches(':popover-open') + ' ' + [...m.querySelectorAll('.mk-item')].filter(e => e.offsetParent !== null).map(e => e.textContent.trim()).join('|') })()`,
 		)
-		c.expect("menu button opens the menu",
-			shown == "true Feedback|About|Theme|Help" || shown == "true About|Theme|Help",
-			shown)
+		c.expect(
+			"menu button opens the menu with Sign in first",
+			shown == "true Sign in|Feedback|About|Theme|Help" ||
+				shown == "true Sign in|About|Theme|Help",
+			shown,
+		)
 		c.shot("menu")
 		c.eval(`(() => { document.getElementById('mk-menu').hidePopover(); return '' })()`)
 	}
@@ -134,7 +137,7 @@ func (c *checker) aboutDialog() {
 	c.jsClick(`#mk-menu [data-mk-open="mk-about"]`)
 
 	got := c.eval(
-		`(() => { const d = document.getElementById('mk-about'); if (!d.open) return 'closed'; const t = d.innerText; return ['the rulebook wins', 'Master Rulebook', 'Ghost Galaxy', 'kf-theme-mode', 'learn.done', 'does not track', 'Source code'].filter(w => !t.includes(w)).join(',') || 'all' })()`,
+		`(() => { const d = document.getElementById('mk-about'); if (!d.open) return 'closed'; const t = d.innerText; return ['the rulebook wins', 'Master Rulebook', 'Ghost Galaxy', 'Privacy policy', 'Terms of use', 'Source code'].filter(w => !t.includes(w)).join(',') || 'all' })()`,
 	)
 	c.expect("About shows the rulebook, credits, privacy, disclaimer and source", got == "all", got)
 
@@ -147,7 +150,11 @@ func (c *checker) aboutDialog() {
 	links := c.eval(
 		`[...document.querySelectorAll('#mk-about a')].filter(a => ['https://keyforge.cards/privacy', 'https://keyforge.cards/terms'].includes(a.href)).map(a => a.textContent.trim()).join('|')`,
 	)
-	c.expect("About links the privacy policy and the terms of use", links == "Privacy|Terms", links)
+	c.expect(
+		"About links the privacy policy and the terms of use",
+		links == "Privacy policy|Terms of use",
+		links,
+	)
 	c.shot("about")
 	c.eval(
 		`(() => { document.querySelector('#mk-about a[href="https://keyforge.cards/terms"]').scrollIntoView({block: 'center'}); return '' })()`,
