@@ -1,0 +1,212 @@
+// The rulings of learn.keyforge.cards and their review. CI applies this
+// schema with Atlas before each deploy. A ruling never loses its history:
+// each change is a new row in ruling_revisions.
+schema "keyforge_learn" {}
+
+// One ruling. Its text is in its newest revision.
+table "rulings" {
+  schema = schema.keyforge_learn
+
+  column "id" {
+    type    = uuid
+    null    = false
+    default = sql("gen_random_uuid()")
+  }
+
+  // faq: a question and an answer. commentary: a note on a card, with no
+  // question.
+  column "kind" {
+    type = text
+    null = false
+  }
+
+  // Who made the ruling, from the highest to the lowest: mbr (the FAQ of the
+  // master rulebook, kept word for word), gg (Ghost Galaxy), ffg (Fantasy
+  // Flight Games) and community.
+  column "authority" {
+    type = text
+    null = false
+  }
+
+  // published, or withdrawn. The review adds draft and in_review.
+  column "status" {
+    type    = text
+    null    = false
+    default = "published"
+  }
+
+  // The source of an imported ruling, such as "aa-faq:12": the Archon Arcana
+  // page and the position on it. A second import finds the ruling by it.
+  column "import_key" {
+    type = text
+    null = true
+  }
+
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  column "updated_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.id]
+  }
+
+  index "rulings_import_key" {
+    unique  = true
+    columns = [column.import_key]
+  }
+
+  check "rulings_kind" {
+    expr = "kind IN ('faq', 'commentary')"
+  }
+
+  check "rulings_authority" {
+    expr = "authority IN ('mbr', 'gg', 'ffg', 'community')"
+  }
+
+  check "rulings_status" {
+    expr = "status IN ('draft', 'in_review', 'published', 'withdrawn')"
+  }
+}
+
+// One version of a ruling. Rows are only added, never changed or deleted.
+table "ruling_revisions" {
+  schema = schema.keyforge_learn
+
+  column "id" {
+    type    = uuid
+    null    = false
+    default = sql("gen_random_uuid()")
+  }
+
+  column "ruling_id" {
+    type = uuid
+    null = false
+  }
+
+  // 1 for the first revision of a ruling, then 2, 3 and on.
+  column "number" {
+    type = integer
+    null = false
+  }
+
+  // The question, in wikitext. Empty for commentary.
+  column "question" {
+    type = text
+    null = false
+  }
+
+  // The answer or the note, in wikitext.
+  column "answer" {
+    type = text
+    null = false
+  }
+
+  // The date of the ruling, if the source gives one. date_raw keeps the
+  // source text, which is the truth.
+  column "ruled_on" {
+    type = date
+    null = true
+  }
+
+  // The raw fields of the Archon Arcana {{RuleData}} template.
+  column "date_raw" {
+    type = text
+    null = false
+  }
+  column "aa_type" {
+    type = text
+    null = false
+  }
+  column "aa_source" {
+    type = text
+    null = false
+  }
+  column "aa_pages" {
+    type = text
+    null = false
+  }
+  column "aa_option1" {
+    type = text
+    null = false
+  }
+
+  // import, new, wording (the text changed) or metadata (only the cards or
+  // the fields changed).
+  column "change" {
+    type = text
+    null = false
+  }
+
+  // The login user ID of the author. NULL for an import.
+  column "author_id" {
+    type = text
+    null = true
+  }
+
+  column "note" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.id]
+  }
+
+  foreign_key "ruling_revisions_ruling_fk" {
+    columns     = [column.ruling_id]
+    ref_columns = [table.rulings.column.id]
+    on_delete   = CASCADE
+  }
+
+  unique "ruling_revisions_number_key" {
+    columns = [column.ruling_id, column.number]
+  }
+
+  check "ruling_revisions_change" {
+    expr = "change IN ('import', 'new', 'wording', 'metadata')"
+  }
+}
+
+// The cards that a revision applies to, by the card ID of the dataset.
+table "revision_cards" {
+  schema = schema.keyforge_learn
+
+  column "revision_id" {
+    type = uuid
+    null = false
+  }
+
+  column "card_id" {
+    type = text
+    null = false
+  }
+
+  primary_key {
+    columns = [column.revision_id, column.card_id]
+  }
+
+  foreign_key "revision_cards_revision_fk" {
+    columns     = [column.revision_id]
+    ref_columns = [table.ruling_revisions.column.id]
+    on_delete   = CASCADE
+  }
+
+  index "revision_cards_card" {
+    columns = [column.card_id]
+  }
+}

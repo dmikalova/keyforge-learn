@@ -1,0 +1,249 @@
+package rulings
+
+import (
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+)
+
+// The kinds, authorities and statuses of a ruling. db/schema.hcl checks
+// them too.
+const (
+	KindFAQ        = "faq"
+	KindCommentary = "commentary"
+
+	AuthorityMBR       = "mbr"
+	AuthorityGG        = "gg"
+	AuthorityFFG       = "ffg"
+	AuthorityCommunity = "community"
+
+	StatusDraft     = "draft"
+	StatusInReview  = "in_review"
+	StatusPublished = "published"
+	StatusWithdrawn = "withdrawn"
+
+	ChangeImport   = "import"
+	ChangeNew      = "new"
+	ChangeWording  = "wording"
+	ChangeMetadata = "metadata"
+)
+
+// The Archon Arcana pages that the import reads.
+const (
+	PageFAQ        = "aa-faq"
+	PageCommentary = "aa-commentary"
+)
+
+// Imported is one ruling as an import writes it: the ruling and the content
+// of its newest revision.
+type Imported struct {
+	ImportKey string
+	Kind      string
+	Authority string
+	Status    string
+	Revision  Content
+}
+
+// Content is the content of one revision.
+type Content struct {
+	Question  string
+	Answer    string
+	RuledOn   *time.Time
+	DateRaw   string
+	AAType    string
+	AASource  string
+	AAPages   string
+	AAOption1 string
+	// Cards are the dataset card IDs, sorted.
+	Cards []string
+}
+
+// Same reports whether two contents are equal, so an import adds a revision
+// only for a change.
+func (c Content) Same(o Content) bool {
+	sameDate := (c.RuledOn == nil) == (o.RuledOn == nil) &&
+		(c.RuledOn == nil || c.RuledOn.Equal(*o.RuledOn))
+
+	return sameDate && c.Question == o.Question && c.Answer == o.Answer && c.DateRaw == o.DateRaw &&
+		c.AAType == o.AAType && c.AASource == o.AASource && c.AAPages == o.AAPages &&
+		c.AAOption1 == o.AAOption1 && slices.Equal(c.Cards, o.Cards)
+}
+
+// FromRuleData maps the templates of an Archon Arcana page to rulings. The
+// FAQ page is the FAQ of the master rulebook. The commentary page is
+// community commentary, and its archived entries are withdrawn.
+func FromRuleData(page string, rds []RuleData, m *Matcher) []Imported {
+	out := make([]Imported, 0, len(rds))
+
+	for _, rd := range rds {
+		im := Imported{
+			ImportKey: page + ":" + itoa(rd.Index),
+			Kind:      KindCommentary,
+			Authority: AuthorityCommunity,
+			Status:    StatusPublished,
+		}
+
+		if page == PageFAQ {
+			im.Kind, im.Authority = KindFAQ, AuthorityMBR
+		}
+
+		if strings.HasPrefix(rd.Type, "Archived") {
+			im.Status = StatusWithdrawn
+		}
+
+		q, a := rd.QuestionAnswer()
+		im.Revision = Content{
+			Question:  q,
+			Answer:    a,
+			DateRaw:   rd.Date,
+			AAType:    rd.Type,
+			AASource:  rd.Source,
+			AAPages:   rd.Pages,
+			AAOption1: rd.Option1,
+			Cards:     m.Cards(rd),
+		}
+
+		if t, ok := ParseDate(rd.Date); ok {
+			im.Revision.RuledOn = &t
+		}
+
+		out = append(out, im)
+	}
+
+	return out
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+
+	var b []byte
+
+	for ; n > 0; n /= 10 {
+		b = append([]byte{byte('0' + n%10)}, b...)
+	}
+
+	return string(b)
+}
+
+// Matcher finds the cards of a ruling by card title.
+type Matcher struct {
+	// byTitle maps a folded title to the IDs of every card with it.
+	byTitle map[string][]string
+	titles  []string
+}
+
+// minTitle is the shortest title that a text match finds. Shorter titles
+// match ordinary words.
+const minTitle = 4
+
+// NewMatcher indexes the cards by title. A title can name more than one
+// card, such as the same card in two houses.
+func NewMatcher(titles map[string]string) *Matcher {
+	m := &Matcher{byTitle: map[string][]string{}}
+
+	for id, title := range titles {
+		f := fold(title)
+		if _, ok := m.byTitle[f]; !ok {
+			m.titles = append(m.titles, f)
+		}
+
+		m.byTitle[f] = append(m.byTitle[f], id)
+	}
+
+	for _, ids := range m.byTitle {
+		slices.Sort(ids)
+	}
+
+	// Longer titles first, so "Anger" does not shadow a longer title.
+	slices.SortFunc(m.titles, func(a, b string) int { return len(b) - len(a) })
+
+	return m
+}
+
+// Cards returns the sorted card IDs of a ruling, as Archon Arcana attaches
+// a ruling to a card page: the pages of RulesPages, or else every card
+// title that RulesText names as a whole word.
+func (m *Matcher) Cards(rd RuleData) []string {
+	set := map[string]bool{}
+
+	if strings.TrimSpace(rd.Pages) != "" {
+		for _, name := range rd.PageNames() {
+			for _, id := range m.byTitle[fold(name)] {
+				set[id] = true
+			}
+		}
+
+		// A RulesPages entry can be a bare name between bullets.
+		for name := range strings.SplitSeq(rd.Pages, "•") {
+			for _, id := range m.byTitle[fold(strings.Trim(name, "[] "))] {
+				set[id] = true
+			}
+		}
+	} else {
+		text := fold(rd.Text)
+
+		for _, t := range m.titles {
+			if len(t) >= minTitle && wholeWord(text, t) {
+				for _, id := range m.byTitle[t] {
+					set[id] = true
+				}
+			}
+		}
+	}
+
+	out := make([]string, 0, len(set))
+	for id := range set {
+		out = append(out, id)
+	}
+
+	slices.Sort(out)
+
+	return out
+}
+
+// fold lowercases a title and spells Æ as ae, as the wiki links sometimes do.
+func fold(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	s = strings.ReplaceAll(s, "æ", "ae")
+	s = strings.ReplaceAll(s, "’", "'")
+
+	return s
+}
+
+// wholeWord reports whether text has word as a whole word.
+func wholeWord(text, word string) bool {
+	for i := 0; ; {
+		j := strings.Index(text[i:], word)
+		if j < 0 {
+			return false
+		}
+
+		start, end := i+j, i+j+len(word)
+		if boundary(text, start-1, true) && boundary(text, end, false) {
+			return true
+		}
+
+		i = start + 1
+	}
+}
+
+// boundary reports whether the rune at i, before or after a match, is not a
+// letter or a digit. Outside the text is a boundary.
+func boundary(text string, i int, before bool) bool {
+	if i < 0 || i >= len(text) {
+		return true
+	}
+
+	var r rune
+	if before {
+		r, _ = utf8.DecodeLastRuneInString(text[:i+1])
+	} else {
+		r, _ = utf8.DecodeRuneInString(text[i:])
+	}
+
+	return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+}

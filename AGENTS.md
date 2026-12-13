@@ -29,11 +29,19 @@ stub in `accountStubs` for a new live URL of a page.
 | `cmd/keyforge-learn` | The Cloud Run entrypoint: load the content, serve         |
 | `internal/content`   | The guide chapters, the rulebook, the glossary, reference |
 | `internal/cards`     | The card dataset loader, for the card images              |
+| `internal/rulings`   | The rulings: the Archon Arcana import and the card match  |
 | `internal/server`    | The routes                                                |
 | `internal/web`       | templ pages, view models and the embedded static files    |
+| `db/schema.hcl`      | The Atlas schema of the rulings, which CI applies         |
 | `uicheck`            | The browser checks of `mage ui:check` (its own Go module) |
 
 ## Rules
+
+- **A ruling keeps its history.** Add a row to `ruling_revisions` for each
+  change. Never update or delete a revision. The review pages need the
+  `rulings-judge` or `rulings-editor` role of the login service.
+- **Keep the FAQ of the master rulebook word for word.** A ruling with the
+  authority `mbr` gets no wording change.
 
 - **The guide is for a new player.** Keep a chapter short. Explain a word
   the first time it is used. Link to the glossary for detail.

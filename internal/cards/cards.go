@@ -212,3 +212,17 @@ func (l *Loader) Run(ctx context.Context) {
 		}
 	}
 }
+
+// Titles maps each card ID to its English title.
+func (s *Snapshot) Titles() map[string]string {
+	if s == nil {
+		return nil
+	}
+
+	out := make(map[string]string, len(s.byID))
+	for id, c := range s.byID {
+		out[id] = c.Title
+	}
+
+	return out
+}
