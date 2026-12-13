@@ -1,0 +1,181 @@
+package web
+
+import (
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/dmikalova/keyforge-learn/internal/cards"
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
+)
+
+// ReviewPath is the path of the rulings review. Only a user with a rulings
+// role of the login service sees it.
+const ReviewPath = "/rulings/review"
+
+// CardRef is a card of a ruling.
+type CardRef struct {
+	ID    string
+	Title string
+	House string
+}
+
+// RulingItem is one ruling as the review shows it.
+type RulingItem struct {
+	ID        string
+	Kind      string
+	Authority string
+	Status    string
+	ImportKey string
+	Revisions int
+	Latest    RevisionItem
+}
+
+// RevisionItem is one revision as the review shows it.
+type RevisionItem struct {
+	Number   int
+	Change   string
+	Note     string
+	Created  string
+	Question string
+	Answer   string
+	RuledOn  string
+	DateRaw  string
+	AAType   string
+	AASource string
+	AAPages  string
+	Cards    []CardRef
+}
+
+// ReviewList is the list page of the review.
+type ReviewList struct {
+	Kind, Status, Card, Text string
+	Unmatched                bool
+	// CardMissing is true when Card names no card of the dataset.
+	CardMissing bool
+	Items       []RulingItem
+	// Total is the number of rulings, by kind and status.
+	Counts map[string]map[string]int
+}
+
+// Kinds, Statuses are the choices of the review filters.
+var (
+	ReviewKinds    = []string{rulings.KindFAQ, rulings.KindCommentary}
+	ReviewStatuses = []string{
+		rulings.StatusDraft, rulings.StatusInReview, rulings.StatusPublished,
+		rulings.StatusWithdrawn,
+	}
+)
+
+// Total returns the number of rulings of a kind, or of every kind for "".
+func (l ReviewList) Total(kind string) int {
+	n := 0
+
+	for k, byStatus := range l.Counts {
+		if kind != "" && k != kind {
+			continue
+		}
+
+		for _, c := range byStatus {
+			n += c
+		}
+	}
+
+	return n
+}
+
+// NewRulingItem makes the view of a ruling. snap names the cards; a nil
+// snap shows the card IDs.
+func NewRulingItem(r rulings.Ruling, snap *cards.Snapshot) RulingItem {
+	return RulingItem{
+		ID:        r.ID,
+		Kind:      r.Kind,
+		Authority: r.Authority,
+		Status:    r.Status,
+		ImportKey: r.ImportKey,
+		Revisions: r.Revisions,
+		Latest:    NewRevisionItem(r.Latest, snap),
+	}
+}
+
+// NewRevisionItem makes the view of a revision, with the wikitext as plain
+// text.
+func NewRevisionItem(v rulings.Revision, snap *cards.Snapshot) RevisionItem {
+	out := RevisionItem{
+		Number:   v.Number,
+		Change:   v.Change,
+		Note:     v.Note,
+		Created:  v.CreatedAt.UTC().Format(time.DateOnly),
+		Question: rulings.Plain(v.Question),
+		Answer:   rulings.Plain(v.Answer),
+		DateRaw:  v.DateRaw,
+		AAType:   v.AAType,
+		AASource: rulings.Plain(v.AASource),
+		AAPages:  pageList(rulings.Plain(v.AAPages)),
+	}
+
+	if v.RuledOn != nil {
+		out.RuledOn = v.RuledOn.Format(time.DateOnly)
+	}
+
+	for _, id := range v.Cards {
+		ref := CardRef{ID: id, Title: id}
+		if c, ok := snap.Card(id); ok {
+			ref.Title, ref.House = c.Title, c.HouseName
+		}
+
+		out.Cards = append(out.Cards, ref)
+	}
+
+	return out
+}
+
+// pageList writes the bullet-separated AA pages as a list.
+func pageList(s string) string {
+	var out []string
+
+	for p := range strings.SplitSeq(s, "•") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+
+	return strings.Join(out, ", ")
+}
+
+// RulingURL is the review page of a ruling.
+func RulingURL(id string) string { return ReviewPath + "/" + id }
+
+// CardFilterURL is the review list of the rulings of a card.
+func CardFilterURL(title string) string {
+	return ReviewPath + "?card=" + url.QueryEscape(title)
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }
+
+// statusLabel is the name of a status for people.
+func statusLabel(s string) string {
+	switch s {
+	case rulings.StatusInReview:
+		return "in review"
+	default:
+		return s
+	}
+}
+
+// authorityLabel is the name of an authority for people.
+func authorityLabel(a string) string {
+	switch a {
+	case rulings.AuthorityMBR:
+		return "Master rulebook FAQ"
+	case rulings.AuthorityGG:
+		return "Ghost Galaxy"
+	case rulings.AuthorityFFG:
+		return "FFG"
+	case rulings.AuthorityCommunity:
+		return "Community"
+	}
+
+	return a
+}

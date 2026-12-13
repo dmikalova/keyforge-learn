@@ -1,0 +1,449 @@
+package rulings
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// ErrNotFound is a ruling that does not exist.
+var ErrNotFound = errors.New("the ruling does not exist")
+
+// Ruling is one ruling with its newest revision.
+type Ruling struct {
+	ID        string
+	Kind      string
+	Authority string
+	Status    string
+	ImportKey string
+	UpdatedAt time.Time
+	// Revisions is the number of revisions.
+	Revisions int
+	Latest    Revision
+}
+
+// Revision is one version of a ruling.
+type Revision struct {
+	Number    int
+	Change    string
+	AuthorID  string
+	Note      string
+	CreatedAt time.Time
+	Content
+}
+
+// Filter picks rulings for a list. An empty field matches every ruling.
+type Filter struct {
+	Kind   string
+	Status string
+	// Cards are dataset card IDs. A ruling matches if it has one of them.
+	Cards []string
+	// Text matches the question or the answer, case ignored.
+	Text string
+	// Unmatched picks only the rulings without a card.
+	Unmatched bool
+}
+
+// ImportStats counts the result of an import.
+type ImportStats struct {
+	Added, Changed, Same int
+}
+
+// Store keeps the rulings in Postgres.
+type Store struct {
+	db *pgxpool.Pool
+}
+
+// Open connects to Postgres. The transaction pooler does not keep prepared
+// statements, so the pool uses the simple protocol.
+func Open(ctx context.Context, url string) (*Store, error) {
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, errors.New("parse the database URL")
+	}
+
+	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+	cfg.MaxConns = 4
+
+	db, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("connect to the database: %w", err)
+	}
+
+	return &Store{db: db}, nil
+}
+
+// Close closes the pool.
+func (s *Store) Close() { s.db.Close() }
+
+// Import writes imported rulings. A new ruling gets revision 1. A ruling
+// whose content changed gets a new revision. The import changes the status
+// only between published and withdrawn, so it never undoes a review.
+func (s *Store) Import(ctx context.Context, ims []Imported) (ImportStats, error) {
+	var st ImportStats
+
+	for _, im := range ims {
+		err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+			r, err := importOne(ctx, tx, im)
+			switch r {
+			case importAdded:
+				st.Added++
+			case importChanged:
+				st.Changed++
+			case importSame:
+				st.Same++
+			}
+
+			return err
+		})
+		if err != nil {
+			return st, fmt.Errorf("import %s: %w", im.ImportKey, err)
+		}
+	}
+
+	return st, nil
+}
+
+type importResult int
+
+const (
+	importAdded importResult = iota + 1
+	importChanged
+	importSame
+)
+
+func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error) {
+	var id, status string
+
+	err := tx.QueryRow(ctx,
+		`SELECT id, status FROM keyforge_learn.rulings WHERE import_key = $1 FOR UPDATE`,
+		im.ImportKey,
+	).Scan(&id, &status)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = tx.QueryRow(ctx,
+			`INSERT INTO keyforge_learn.rulings (kind, authority, status, import_key)
+			 VALUES ($1, $2, $3, $4) RETURNING id`,
+			im.Kind, im.Authority, im.Status, im.ImportKey,
+		).Scan(&id)
+		if err != nil {
+			return 0, fmt.Errorf("insert the ruling: %w", err)
+		}
+
+		return importAdded, addRevision(ctx, tx, id, 1, ChangeImport, im.Revision)
+	}
+
+	if err != nil {
+		return 0, fmt.Errorf("find the ruling: %w", err)
+	}
+
+	if status != im.Status && importOwned(status) && importOwned(im.Status) {
+		_, err = tx.Exec(ctx,
+			`UPDATE keyforge_learn.rulings SET status = $2, updated_at = now() WHERE id = $1`,
+			id, im.Status)
+		if err != nil {
+			return 0, fmt.Errorf("update the status: %w", err)
+		}
+	}
+
+	latest, err := latestRevision(ctx, tx, id)
+	if err != nil {
+		return 0, err
+	}
+
+	if latest.Same(im.Revision) {
+		return importSame, nil
+	}
+
+	change := ChangeMetadata
+	if latest.Question != im.Revision.Question || latest.Answer != im.Revision.Answer {
+		change = ChangeWording
+	}
+
+	return importChanged, addRevision(ctx, tx, id, latest.Number+1, change, im.Revision)
+}
+
+// importOwned reports whether the import may set a status. The review owns
+// draft and in_review.
+func importOwned(status string) bool {
+	return status == StatusPublished || status == StatusWithdrawn
+}
+
+func addRevision(
+	ctx context.Context,
+	tx pgx.Tx,
+	rulingID string,
+	number int,
+	change string,
+	c Content,
+) error {
+	var revID string
+
+	err := tx.QueryRow(ctx,
+		`INSERT INTO keyforge_learn.ruling_revisions
+		 (ruling_id, number, question, answer, ruled_on, date_raw, aa_type, aa_source,
+		  aa_pages, aa_option1, change)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+		rulingID, number, c.Question, c.Answer, c.RuledOn, c.DateRaw, c.AAType, c.AASource,
+		c.AAPages, c.AAOption1, change,
+	).Scan(&revID)
+	if err != nil {
+		return fmt.Errorf("insert the revision: %w", err)
+	}
+
+	for _, card := range c.Cards {
+		_, err := tx.Exec(ctx,
+			`INSERT INTO keyforge_learn.revision_cards (revision_id, card_id) VALUES ($1, $2)`,
+			revID, card)
+		if err != nil {
+			return fmt.Errorf("insert a card of the revision: %w", err)
+		}
+	}
+
+	if number > 1 {
+		_, err = tx.Exec(ctx,
+			`UPDATE keyforge_learn.rulings SET updated_at = now() WHERE id = $1`, rulingID)
+		if err != nil {
+			return fmt.Errorf("touch the ruling: %w", err)
+		}
+	}
+
+	return nil
+}
+
+// revisionColumns are the columns that scanRevision reads, with the cards
+// of the revision as an array.
+const revisionColumns = `v.number, v.change, coalesce(v.author_id, ''), v.note, v.created_at,
+	v.question, v.answer, v.ruled_on, v.date_raw, v.aa_type, v.aa_source, v.aa_pages,
+	v.aa_option1,
+	coalesce((SELECT array_agg(c.card_id ORDER BY c.card_id)
+	          FROM keyforge_learn.revision_cards c WHERE c.revision_id = v.id), '{}')`
+
+// revisionFields is the number of columns in revisionColumns.
+const revisionFields = 14
+
+func scanRevision(row pgx.Row, extra ...any) (Revision, error) {
+	var (
+		v       Revision
+		ruledOn *time.Time
+	)
+
+	dest := make([]any, 0, len(extra)+revisionFields)
+	dest = append(dest, extra...)
+	dest = append(dest,
+		&v.Number, &v.Change, &v.AuthorID, &v.Note, &v.CreatedAt,
+		&v.Question, &v.Answer, &ruledOn, &v.DateRaw, &v.AAType, &v.AASource, &v.AAPages,
+		&v.AAOption1, &v.Cards)
+
+	if err := row.Scan(dest...); err != nil {
+		return Revision{}, err
+	}
+
+	if ruledOn != nil {
+		t := ruledOn.UTC()
+		v.RuledOn = &t
+	}
+
+	return v, nil
+}
+
+func latestRevision(ctx context.Context, tx pgx.Tx, rulingID string) (Revision, error) {
+	v, err := scanRevision(tx.QueryRow(ctx,
+		`SELECT `+revisionColumns+` FROM keyforge_learn.ruling_revisions v
+		 WHERE v.ruling_id = $1 ORDER BY v.number DESC LIMIT 1`, rulingID))
+	if err != nil {
+		return Revision{}, fmt.Errorf("read the newest revision: %w", err)
+	}
+
+	return v, nil
+}
+
+// rulingQuery reads each ruling with its newest revision.
+const rulingQuery = `SELECT r.id, r.kind, r.authority, r.status, coalesce(r.import_key, ''),
+	r.updated_at,
+	(SELECT count(*) FROM keyforge_learn.ruling_revisions n WHERE n.ruling_id = r.id),
+	` + revisionColumns + `
+	FROM keyforge_learn.rulings r
+	JOIN LATERAL (SELECT * FROM keyforge_learn.ruling_revisions x
+	              WHERE x.ruling_id = r.id ORDER BY x.number DESC LIMIT 1) v ON true`
+
+func scanRuling(row pgx.Row) (Ruling, error) {
+	var r Ruling
+
+	v, err := scanRevision(row,
+		&r.ID, &r.Kind, &r.Authority, &r.Status, &r.ImportKey, &r.UpdatedAt, &r.Revisions)
+	if err != nil {
+		return Ruling{}, err
+	}
+
+	r.Latest = v
+
+	return r, nil
+}
+
+// List returns the rulings that match f, in the order of their import key
+// and then their creation.
+func (s *Store) List(ctx context.Context, f Filter) ([]Ruling, error) {
+	var (
+		where []string
+		args  []any
+	)
+
+	arg := func(v any) string {
+		args = append(args, v)
+		return fmt.Sprintf("$%d", len(args))
+	}
+
+	if f.Kind != "" {
+		where = append(where, "r.kind = "+arg(f.Kind))
+	}
+
+	if f.Status != "" {
+		where = append(where, "r.status = "+arg(f.Status))
+	}
+
+	if len(f.Cards) > 0 {
+		where = append(where, `EXISTS (SELECT 1 FROM keyforge_learn.revision_cards c
+			WHERE c.revision_id = v.id AND c.card_id = ANY(`+arg(f.Cards)+`))`)
+	}
+
+	if f.Unmatched {
+		where = append(where, `NOT EXISTS (SELECT 1 FROM keyforge_learn.revision_cards c
+			WHERE c.revision_id = v.id)`)
+	}
+
+	if t := strings.TrimSpace(f.Text); t != "" {
+		p := arg("%" + likeEscape(t) + "%")
+		where = append(where, "(v.question ILIKE "+p+" OR v.answer ILIKE "+p+")")
+	}
+
+	q := rulingQuery
+	if len(where) > 0 {
+		q += " WHERE " + strings.Join(where, " AND ")
+	}
+
+	q += ` ORDER BY split_part(r.import_key, ':', 1),
+		nullif(split_part(r.import_key, ':', 2), '')::int, r.created_at`
+
+	rows, err := s.db.Query(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list the rulings: %w", err)
+	}
+	defer rows.Close()
+
+	var out []Ruling
+
+	for rows.Next() {
+		r, err := scanRuling(rows)
+		if err != nil {
+			return nil, fmt.Errorf("read a ruling: %w", err)
+		}
+
+		out = append(out, r)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list the rulings: %w", err)
+	}
+
+	return out, nil
+}
+
+// Get returns a ruling and every revision of it, the newest first.
+func (s *Store) Get(ctx context.Context, id string) (Ruling, []Revision, error) {
+	if !isUUID(id) {
+		return Ruling{}, nil, ErrNotFound
+	}
+
+	r, err := scanRuling(s.db.QueryRow(ctx, rulingQuery+" WHERE r.id = $1", id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Ruling{}, nil, ErrNotFound
+	}
+
+	if err != nil {
+		return Ruling{}, nil, fmt.Errorf("read the ruling: %w", err)
+	}
+
+	rows, err := s.db.Query(ctx,
+		`SELECT `+revisionColumns+` FROM keyforge_learn.ruling_revisions v
+		 WHERE v.ruling_id = $1 ORDER BY v.number DESC`, id)
+	if err != nil {
+		return Ruling{}, nil, fmt.Errorf("list the revisions: %w", err)
+	}
+	defer rows.Close()
+
+	var revs []Revision
+
+	for rows.Next() {
+		v, err := scanRevision(rows)
+		if err != nil {
+			return Ruling{}, nil, fmt.Errorf("read a revision: %w", err)
+		}
+
+		revs = append(revs, v)
+	}
+
+	return r, revs, rows.Err()
+}
+
+// Counts returns the number of rulings by kind and status.
+func (s *Store) Counts(ctx context.Context) (map[string]map[string]int, error) {
+	rows, err := s.db.Query(ctx,
+		`SELECT kind, status, count(*) FROM keyforge_learn.rulings GROUP BY kind, status`)
+	if err != nil {
+		return nil, fmt.Errorf("count the rulings: %w", err)
+	}
+	defer rows.Close()
+
+	out := map[string]map[string]int{}
+
+	for rows.Next() {
+		var (
+			kind, status string
+			n            int
+		)
+
+		if err := rows.Scan(&kind, &status, &n); err != nil {
+			return nil, fmt.Errorf("read a count: %w", err)
+		}
+
+		if out[kind] == nil {
+			out[kind] = map[string]int{}
+		}
+
+		out[kind][status] = n
+	}
+
+	return out, rows.Err()
+}
+
+func likeEscape(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}
+
+// isUUID reports whether s has the form of a UUID, so a bad URL does not
+// reach Postgres as a type error.
+func isUUID(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+
+	for i, c := range s {
+		switch {
+		case i == 8 || i == 13 || i == 18 || i == 23:
+			if c != '-' {
+				return false
+			}
+		case !slices.Contains([]rune("0123456789abcdefABCDEF"), c):
+			return false
+		}
+	}
+
+	return true
+}

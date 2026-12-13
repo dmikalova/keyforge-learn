@@ -1,0 +1,221 @@
+package rulings
+
+import (
+	"context"
+	"errors"
+	"os"
+	"slices"
+	"testing"
+	"time"
+)
+
+// testStore returns a store on LEARN_TEST_DATABASE_URL, a database with
+// db/schema.hcl applied. It empties the rulings before and after the test.
+// Without the variable the test skips.
+func testStore(t *testing.T) *Store {
+	t.Helper()
+
+	url := os.Getenv("LEARN_TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("LEARN_TEST_DATABASE_URL is not set")
+	}
+
+	s, err := Open(context.Background(), url)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	empty := func() error {
+		_, err := s.db.Exec(context.Background(), "DELETE FROM keyforge_learn.rulings")
+		return err
+	}
+
+	t.Cleanup(func() {
+		if err := empty(); err != nil {
+			t.Error(err)
+		}
+
+		s.Close()
+	})
+
+	if err := empty(); err != nil {
+		t.Fatal(err)
+	}
+
+	return s
+}
+
+func imported(key, answer string, cards ...string) Imported {
+	day := time.Date(2024, 3, 5, 0, 0, 0, 0, time.UTC)
+
+	return Imported{
+		ImportKey: key,
+		Kind:      KindFAQ,
+		Authority: AuthorityMBR,
+		Status:    StatusPublished,
+		Revision: Content{
+			Question: "Q " + key,
+			Answer:   answer,
+			RuledOn:  &day,
+			DateRaw:  "2024-03-05",
+			Cards:    cards,
+		},
+	}
+}
+
+func TestStoreImport(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+
+	first := []Imported{
+		imported(PageFAQ+":0", "Yes.", "anger-brobnar"),
+		imported(PageFAQ+":1", "No."),
+		imported(PageFAQ+":10", "Maybe.", "anger-brobnar", "bad-penny-shadows"),
+	}
+
+	st, err := s.Import(ctx, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if st != (ImportStats{Added: 3}) {
+		t.Fatalf("first import = %+v", st)
+	}
+
+	second := slices.Clone(first)
+	second[1] = imported(PageFAQ+":1", "No, never.")
+	second[2] = imported(PageFAQ+":10", "Maybe.", "anger-brobnar")
+	second[2].Status = StatusWithdrawn
+
+	if st, err = s.Import(ctx, second); err != nil || st != (ImportStats{Changed: 2, Same: 1}) {
+		t.Fatalf("second import = %+v, %v", st, err)
+	}
+
+	all, err := s.List(ctx, Filter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var keys []string
+	for _, r := range all {
+		keys = append(keys, r.ImportKey)
+	}
+
+	if !slices.Equal(keys, []string{"aa-faq:0", "aa-faq:1", "aa-faq:10"}) {
+		t.Fatalf("order = %q", keys)
+	}
+
+	if r := all[1]; r.Revisions != 2 || r.Latest.Change != ChangeWording ||
+		r.Latest.Answer != "No, never." {
+		t.Fatalf("wording change = %+v", r)
+	}
+
+	if r := all[2]; r.Status != StatusWithdrawn || r.Latest.Change != ChangeMetadata ||
+		!slices.Equal(r.Latest.Cards, []string{"anger-brobnar"}) {
+		t.Fatalf("metadata change = %+v", r)
+	}
+
+	if d := all[0].Latest.RuledOn; d == nil || d.Format(time.DateOnly) != "2024-03-05" {
+		t.Fatalf("ruled on = %v", d)
+	}
+
+	r, revs, err := s.Get(ctx, all[1].ID)
+	if err != nil || r.ID != all[1].ID || len(revs) != 2 || revs[0].Number != 2 ||
+		revs[1].Answer != "No." {
+		t.Fatalf("get = %+v %+v %v", r, revs, err)
+	}
+
+	if _, _, err := s.Get(ctx, "nope"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("bad id err = %v", err)
+	}
+
+	if _, _, err := s.Get(
+		ctx,
+		"00000000-0000-0000-0000-000000000000",
+	); !errors.Is(
+		err,
+		ErrNotFound,
+	) {
+		t.Fatalf("missing id err = %v", err)
+	}
+}
+
+func TestStoreReviewStatusWins(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+
+	if _, err := s.Import(ctx, []Imported{imported(PageFAQ+":0", "Yes.")}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.db.Exec(
+		ctx,
+		`UPDATE keyforge_learn.rulings SET status = 'in_review'`,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	im := imported(PageFAQ+":0", "Yes.")
+	im.Status = StatusWithdrawn
+
+	if _, err := s.Import(ctx, []Imported{im}); err != nil {
+		t.Fatal(err)
+	}
+
+	all, err := s.List(ctx, Filter{})
+	if err != nil || all[0].Status != StatusInReview {
+		t.Fatalf("status = %+v, %v", all, err)
+	}
+}
+
+func TestStoreList(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+
+	commentary := imported(PageCommentary+":0", "A 100% note_x.")
+	commentary.Kind, commentary.Authority = KindCommentary, AuthorityCommunity
+
+	_, err := s.Import(ctx, []Imported{
+		imported(PageFAQ+":0", "Yes.", "anger-brobnar"),
+		imported(PageFAQ+":1", "No."),
+		commentary,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		f    Filter
+		want []string
+	}{
+		{Filter{Kind: KindCommentary}, []string{"aa-commentary:0"}},
+		{Filter{Cards: []string{"x", "anger-brobnar"}}, []string{"aa-faq:0"}},
+		{Filter{Unmatched: true, Kind: KindFAQ}, []string{"aa-faq:1"}},
+		{Filter{Text: "100%"}, []string{"aa-commentary:0"}},
+		{Filter{Text: "e_x"}, []string{"aa-commentary:0"}},
+		{Filter{Text: "%"}, []string{"aa-commentary:0"}},
+		{Filter{Status: StatusWithdrawn}, nil},
+	}
+
+	for _, tc := range cases {
+		got, err := s.List(ctx, tc.f)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var keys []string
+		for _, r := range got {
+			keys = append(keys, r.ImportKey)
+		}
+
+		if !slices.Equal(keys, tc.want) {
+			t.Errorf("%+v = %q, want %q", tc.f, keys, tc.want)
+		}
+	}
+
+	counts, err := s.Counts(ctx)
+	if err != nil || counts[KindFAQ][StatusPublished] != 2 ||
+		counts[KindCommentary][StatusPublished] != 1 {
+		t.Fatalf("counts = %v, %v", counts, err)
+	}
+}

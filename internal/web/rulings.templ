@@ -1,0 +1,149 @@
+package web
+
+// ReviewPage is the list of the rulings review: the filters, the counts and
+// every matching ruling with its full text, on one page.
+templ ReviewPage(v PageView, l ReviewList) {
+	@page(v) {
+		<div class="review">
+			<h1>Rulings review</h1>
+			<p class="muted small">
+				{ itoa(l.Total("")) } rulings: { itoa(l.Total("faq")) } FAQ and { itoa(l.Total("commentary")) } commentary. The text comes from the Archon Arcana import. Only judges and editors see this page.
+			</p>
+			<form class="review-filters" method="get" action={ templ.SafeURL(ReviewPath) }>
+				<label>
+					Kind
+					<select name="kind">
+						<option value="">Any</option>
+						for _, k := range ReviewKinds {
+							<option value={ k } selected?={ l.Kind == k }>{ k }</option>
+						}
+					</select>
+				</label>
+				<label>
+					Status
+					<select name="status">
+						<option value="">Any</option>
+						for _, s := range ReviewStatuses {
+							<option value={ s } selected?={ l.Status == s }>{ statusLabel(s) }</option>
+						}
+					</select>
+				</label>
+				<label>
+					Card
+					<input name="card" type="search" value={ l.Card } placeholder="Card title" autocomplete="off"/>
+				</label>
+				<label>
+					Text
+					<input name="q" type="search" value={ l.Text } placeholder="Words in the ruling" autocomplete="off"/>
+				</label>
+				<label class="check">
+					<input name="unmatched" type="checkbox" value="1" checked?={ l.Unmatched }/>
+					No card
+				</label>
+				<button type="submit" class="button primary">Filter</button>
+				<a class="button" href={ templ.SafeURL(ReviewPath) }>Clear</a>
+			</form>
+			if l.CardMissing {
+				<p class="review-notice" role="status">No card has the title “{ l.Card }”.</p>
+			}
+			<p class="small" role="status">{ itoa(len(l.Items)) } rulings match.</p>
+			<ol class="ruling-list">
+				for _, r := range l.Items {
+					<li>
+						@rulingCard(r, true)
+					</li>
+				}
+			</ol>
+		</div>
+	}
+}
+
+// RulingPage is one ruling with every revision, the newest first.
+templ RulingPage(v PageView, r RulingItem, revs []RevisionItem) {
+	@page(v) {
+		<div class="review">
+			<p class="small"><a href={ templ.SafeURL(ReviewPath) }>All rulings</a></p>
+			<h1>Ruling { r.ImportKey }</h1>
+			@rulingCard(r, false)
+			<h2>History</h2>
+			<ol class="revision-list">
+				for _, rev := range revs {
+					<li>
+						<p class="small muted">
+							Revision { itoa(rev.Number) } · { rev.Change } · { rev.Created }
+							if rev.Note != "" {
+								· { rev.Note }
+							}
+						</p>
+						@revisionBody(rev)
+					</li>
+				}
+			</ol>
+		</div>
+	}
+}
+
+templ rulingCard(r RulingItem, link bool) {
+	<article class={ "ruling", "status-" + r.Status }>
+		<p class="ruling-meta small">
+			<span class="tag">{ r.Kind }</span>
+			<span class="tag">{ statusLabel(r.Status) }</span>
+			<span>{ authorityLabel(r.Authority) }</span>
+			if link {
+				<a href={ templ.SafeURL(RulingURL(r.ID)) }>{ r.ImportKey }</a>
+			}
+			if r.Revisions > 1 {
+				<span class="muted">{ itoa(r.Revisions) } revisions</span>
+			}
+		</p>
+		@revisionBody(r.Latest)
+	</article>
+}
+
+templ revisionBody(rev RevisionItem) {
+	if rev.Question != "" {
+		<p class="ruling-q"><strong>Q:</strong> { rev.Question }</p>
+		<p class="ruling-a"><strong>A:</strong> { rev.Answer }</p>
+	} else {
+		<p class="ruling-a">{ rev.Answer }</p>
+	}
+	<dl class="ruling-facts small">
+		<dt>Cards</dt>
+		<dd>
+			if len(rev.Cards) == 0 {
+				<span class="muted">None matched</span>
+			}
+			for i, c := range rev.Cards {
+				if i > 0 {
+					,
+				}
+				<a href={ templ.SafeURL(CardFilterURL(c.Title)) }>{ c.Title }</a>
+				if c.House != "" {
+					<span class="muted">({ c.House })</span>
+				}
+			}
+		</dd>
+		<dt>Date</dt>
+		<dd>
+			if rev.RuledOn != "" {
+				{ rev.RuledOn }
+			} else if rev.DateRaw != "" {
+				{ rev.DateRaw }
+			} else {
+				<span class="muted">None</span>
+			}
+		</dd>
+		if rev.AASource != "" {
+			<dt>Source</dt>
+			<dd>{ rev.AASource }</dd>
+		}
+		if rev.AAType != "" {
+			<dt>AA type</dt>
+			<dd>{ rev.AAType }</dd>
+		}
+		if rev.AAPages != "" {
+			<dt>AA pages</dt>
+			<dd>{ rev.AAPages }</dd>
+		}
+	</dl>
+}

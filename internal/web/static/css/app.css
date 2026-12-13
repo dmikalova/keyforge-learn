@@ -1818,3 +1818,87 @@ ol.steps li::before {
 .scene.table .zone-row.battleline .row-cards {
   padding-top: 2rem;
 }
+
+/* The rulings review: one page with the full text of each ruling. */
+.review {
+  width: 100%;
+  max-width: var(--cw);
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.review-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.review-filters label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.review-filters label.check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.review-notice {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--tertiary-container);
+}
+
+.ruling-list,
+.revision-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.ruling,
+.revision-list > li {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.ruling.status-withdrawn {
+  opacity: 0.75;
+}
+
+.ruling-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+}
+
+.ruling-q,
+.ruling-a {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.ruling-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.2rem 0.75rem;
+  margin: 0.5rem 0 0;
+}
+
+.ruling-facts dt {
+  color: var(--muted);
+}
+
+.ruling-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

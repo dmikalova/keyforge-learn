@@ -1,0 +1,111 @@
+// Command rulings-import writes the Archon Arcana rulings to the rulings
+// tables of keyforge-learn. It reads the FAQ and Card Commentary pages from
+// keyforge-data sources/rulings and the card titles from the dataset. A
+// second run adds a revision only for a ruling whose content changed.
+//
+//	LEARN_DATABASE_URL=postgres://... go run ./cmd/rulings-import
+//
+// Without -write it only prints what it found.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"time"
+
+	"github.com/dmikalova/keyforge-learn/internal/cards"
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
+)
+
+const timeout = 5 * time.Minute
+
+func main() {
+	if err := run(os.Args[1:], os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, "rulings-import:", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("rulings-import", flag.ContinueOnError)
+	sources := fs.String("sources", "../keyforge-data/sources/rulings",
+		"the sources/rulings folder of keyforge-data")
+	dataset := fs.String("dataset", cards.DefaultURL, "the pointer file of the card dataset")
+	write := fs.Bool("write", false, "write to LEARN_DATABASE_URL")
+
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
+	loader := cards.NewLoader(*dataset, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err := loader.Refresh(ctx); err != nil {
+		return fmt.Errorf("load the card dataset: %w", err)
+	}
+
+	m := rulings.NewMatcher(loader.Current().Titles())
+
+	var all []rulings.Imported
+
+	for _, src := range []struct{ page, file string }{
+		{rulings.PageFAQ, "archon-arcana-faqs.wiki"},
+		{rulings.PageCommentary, "archon-arcana-card-commentary.wiki"},
+	} {
+		text, err := os.ReadFile(*sources + "/" + src.file)
+		if err != nil {
+			return fmt.Errorf("read %s: %w", src.file, err)
+		}
+
+		ims := rulings.FromRuleData(src.page, rulings.ParseRuleData(string(text)), m)
+
+		unmatched := 0
+
+		for _, im := range ims {
+			if len(im.Revision.Cards) == 0 {
+				unmatched++
+			}
+		}
+
+		_, _ = fmt.Fprintf(
+			out,
+			"%s: %d rulings, %d without a card\n",
+			src.page,
+			len(ims),
+			unmatched,
+		)
+
+		all = append(all, ims...)
+	}
+
+	if !*write {
+		_, _ = fmt.Fprintln(out, "dry run: add -write to write them")
+		return nil
+	}
+
+	url := os.Getenv("LEARN_DATABASE_URL")
+	if url == "" {
+		return errors.New("LEARN_DATABASE_URL is empty")
+	}
+
+	s, err := rulings.Open(ctx, url)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+
+	st, err := s.Import(ctx, all)
+	if err != nil {
+		return err
+	}
+
+	_, _ = fmt.Fprintf(out, "added %d, changed %d, unchanged %d\n", st.Added, st.Changed, st.Same)
+
+	return nil
+}

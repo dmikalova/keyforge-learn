@@ -13,6 +13,7 @@ import (
 
 	"github.com/a-h/templ"
 	kfpreview "github.com/dmikalova/keyforge-ui/preview"
+	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/mklv-ui/feedback"
 	"github.com/dmikalova/mklv-ui/httpx"
 	"github.com/dmikalova/mklv-ui/layout"
@@ -40,6 +41,11 @@ type Options struct {
 	// disabled handler turns the form off.
 	Submissions *feedback.Handler
 	Logger      *slog.Logger
+	// Rulings is the rulings store of the review. Nil turns the review off.
+	Rulings Rulings
+	// Auth checks the login token and the roles of the review. Nil is the
+	// production login service.
+	Auth *client.Client
 	// PreviewImages loads the images of the chapter previews. Nil gets them
 	// from the public bucket; tests set it.
 	PreviewImages kfpreview.Images
@@ -56,6 +62,8 @@ type Server struct {
 	cards    Cards
 	pages    atomic.Pointer[pages]
 	og       *chapterPreviews
+	rulings  Rulings
+	auth     *client.Client
 }
 
 // New returns a Server.
@@ -69,6 +77,12 @@ func New(o Options) *Server {
 		kinds:    web.KindCounts(o.Content.Entries),
 		cards:    o.Cards,
 		og:       newChapterPreviews(o.PreviewImages),
+		rulings:  o.Rulings,
+		auth:     o.Auth,
+	}
+
+	if s.auth == nil {
+		s.auth = client.New(client.Config{})
 	}
 
 	if s.log == nil {
@@ -139,6 +153,8 @@ func (s *Server) Handler() http.Handler {
 			http.Error(w, "feedback is off", http.StatusServiceUnavailable)
 		})
 	}
+
+	s.reviewRoutes(mux)
 
 	// Every other path gets the 404 page: the home page with a notice.
 	mux.Handle("GET /", s.notFound())
@@ -228,8 +244,14 @@ func (s *Server) reference(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) render(w http.ResponseWriter, r *http.Request, c templ.Component) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", pageCache)
+	s.renderPrivate(w, r, c)
+}
+
+// renderPrivate renders a page without the cache header of the public
+// pages. A role page keeps the no-store of RequireRole.
+func (s *Server) renderPrivate(w http.ResponseWriter, r *http.Request, c templ.Component) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
 	if err := c.Render(r.Context(), w); err != nil {
 		s.log.Error("render a page", "error", err, "path", r.URL.Path)

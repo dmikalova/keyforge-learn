@@ -27,9 +27,10 @@ stub in `accountStubs` for a new live URL of a page.
 | Path                 | Role                                                      |
 | -------------------- | --------------------------------------------------------- |
 | `cmd/keyforge-learn` | The Cloud Run entrypoint: load the content, serve         |
+| `cmd/rulings-import` | The import of the Archon Arcana rulings into Postgres     |
 | `internal/content`   | The guide chapters, the rulebook, the glossary, reference |
 | `internal/cards`     | The card dataset loader, for the card images              |
-| `internal/rulings`   | The rulings: the Archon Arcana import and the card match  |
+| `internal/rulings`   | The rulings: the AA import, the card match and the store  |
 | `internal/server`    | The routes                                                |
 | `internal/web`       | templ pages, view models and the embedded static files    |
 | `db/schema.hcl`      | The Atlas schema of the rulings, which CI applies         |
@@ -40,6 +41,18 @@ stub in `accountStubs` for a new live URL of a page.
 - **A ruling keeps its history.** Add a row to `ruling_revisions` for each
   change. Never update or delete a revision. The review pages need the
   `rulings-judge` or `rulings-editor` role of the login service.
+- **The review is behind a role.** `/rulings/review` uses
+  `client.RequireRole` of login. It sends `no-store` and `noindex`, so use
+  `renderPrivate`, not `render`. Without a database URL it answers 503.
+- **Test the store on a local database.** Set `LEARN_TEST_DATABASE_URL` to
+  a database with `db/schema.hcl` applied. The store tests empty the rulings
+  tables, so do not point it at a database with data. Without the variable
+  the store tests skip.
+- **Import the rulings with `cmd/rulings-import`.** It reads
+  `../keyforge-data/sources/rulings`. Without `-write` it only counts. With
+  `-write` it writes to `LEARN_DATABASE_URL`. A second run adds a revision
+  only for a changed ruling, and it never changes a draft or in_review
+  status.
 - **Keep the FAQ of the master rulebook word for word.** A ruling with the
   authority `mbr` gets no wording change.
 

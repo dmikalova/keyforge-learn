@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -223,6 +224,28 @@ func (s *Snapshot) Titles() map[string]string {
 	for id, c := range s.byID {
 		out[id] = c.Title
 	}
+
+	return out
+}
+
+// IDsByTitle returns the sorted IDs of the cards with a title, case
+// ignored. A title can name a card in more than one house.
+func (s *Snapshot) IDsByTitle(title string) []string {
+	if s == nil {
+		return nil
+	}
+
+	title = strings.TrimSpace(title)
+
+	var out []string
+
+	for id, c := range s.byID {
+		if strings.EqualFold(c.Title, title) {
+			out = append(out, id)
+		}
+	}
+
+	slices.Sort(out)
 
 	return out
 }

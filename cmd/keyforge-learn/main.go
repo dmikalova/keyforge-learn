@@ -18,6 +18,7 @@ import (
 	"github.com/dmikalova/keyforge-learn/internal/cards"
 	"github.com/dmikalova/keyforge-learn/internal/content"
 	"github.com/dmikalova/keyforge-learn/internal/groups"
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
 	"github.com/dmikalova/keyforge-learn/internal/server"
 )
 
@@ -98,6 +99,27 @@ func run() error {
 
 	go groupList.Run(ctx)
 
+	// The rulings review reads Postgres. Without a database URL the review
+	// answers 503 and the rest of the site works.
+	var store server.Rulings
+
+	dbURL, err := databaseURL(feedback.DefaultSecretsPath)
+	if err != nil {
+		return err
+	}
+
+	if dbURL != "" {
+		rs, err := rulings.Open(ctx, dbURL)
+		if err != nil {
+			return err
+		}
+		defer rs.Close()
+
+		store = rs
+	} else {
+		log.Warn("no database URL: the rulings review is off")
+	}
+
 	srv := &http.Server{
 		Addr: ":" + port,
 		Handler: server.New(server.Options{
@@ -105,6 +127,7 @@ func run() error {
 			Cards:       loader,
 			Feedback:    server.Feedback(webhook, log),
 			Groups:      groupList,
+			Rulings:     store,
 			Submissions: server.Submissions(webhook, log),
 			Logger:      log,
 		}).Handler(),
