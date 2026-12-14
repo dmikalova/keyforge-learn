@@ -125,7 +125,8 @@ func run() error {
 		// the public bucket. Without a bucket, as in local work, the feed
 		// is off.
 		if bucket := os.Getenv("RULINGS_FEED_BUCKET"); bucket != "" {
-			pub := feed.NewPublisher(rs, feed.GCS{Bucket: bucket}, feedPeriod, log)
+			pub := feed.NewPublisher(rs, feed.GCS{Bucket: bucket}, feedPeriod, log).
+				WithTitles(func() map[string]string { return loader.Current().Titles() })
 			store = server.NotifyChanges(rs, pub.Kick)
 
 			go pub.Run(ctx)

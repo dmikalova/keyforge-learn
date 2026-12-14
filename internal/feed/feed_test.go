@@ -9,6 +9,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -41,7 +42,7 @@ func ruling(answer string) rulings.Ruling {
 }
 
 func TestBuild(t *testing.T) {
-	f := Build([]rulings.Ruling{ruling("Yes, see [[Rule of Six|the rule]].")}, time.Now())
+	f := Build([]rulings.Ruling{ruling("Yes, see [[Rule of Six|the rule]].")}, nil, time.Now())
 
 	r := f.Rulings[0]
 	if f.Version != Version || r.Question != "Does Anger ready?" ||
@@ -51,6 +52,34 @@ func TestBuild(t *testing.T) {
 		len(r.Cards) != 1 ||
 		r.Kind != "faq" {
 		t.Errorf("ruling = %+v", r)
+	}
+}
+
+func TestBuildMentions(t *testing.T) {
+	titles := map[string]string{
+		"anger": "Anger", "drecker": "Drecker", "drecker-eviltwin": "Drecker",
+		"sacro-fiend": "Sacro-Fiend", "punch": "Punch",
+	}
+
+	r := ruling(
+		"Yes. [[Drecker]] takes the damage after the armor of [[Sacro-Fiend|it]]. Drecker can punch.",
+	)
+
+	got := Build([]rulings.Ruling{r}, titles, time.Now()).Rulings[0].Mentions
+
+	// Sacro-Fiend shows as "it", and "punch" is a word, not the card.
+	want := []Mention{{ID: "anger", Title: "Anger"}, {ID: "drecker", Title: "Drecker"}}
+	if !slices.Equal(got, want) {
+		t.Errorf("mentions = %+v, want %+v", got, want)
+	}
+
+	r.Latest.Cards = []string{"drecker-eviltwin"}
+	if got := Build([]rulings.Ruling{r}, titles, time.Now()).Rulings[0].Mentions; got[1].ID != "drecker-eviltwin" {
+		t.Errorf("the card of the ruling does not come first: %+v", got)
+	}
+
+	if got := Build([]rulings.Ruling{r}, nil, time.Now()).Rulings[0].Mentions; got != nil {
+		t.Errorf("mentions without titles = %+v", got)
 	}
 }
 

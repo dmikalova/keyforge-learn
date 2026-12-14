@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
@@ -48,11 +50,23 @@ type Ruling struct {
 	// source when it is not a day.
 	Date   string `json:"date,omitempty"`
 	Source string `json:"source,omitempty"`
+	// Mentions are the cards that the question or the answer names.
+	Mentions []Mention `json:"mentions,omitempty"`
 }
 
-// Build makes the file of the published rulings. The same rulings always
-// give the same Rulings, so a reader can compare files.
-func Build(list []rulings.Ruling, now time.Time) File {
+// Mention is a card that the text of a ruling names: its card ID and its
+// title as the plain text has it.
+type Mention struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// Build makes the file of the published rulings, with the card names in
+// their text found by titles, the card titles by ID (nil finds none). The
+// same rulings always give the same Rulings, so a reader can compare files.
+func Build(list []rulings.Ruling, titles map[string]string, now time.Time) File {
+	m := matcher(titles)
+
 	out := File{Version: Version, Generated: now.UTC(), Rulings: make([]Ruling, 0, len(list))}
 
 	for _, r := range list {
@@ -72,10 +86,71 @@ func Build(list []rulings.Ruling, now time.Time) File {
 			f.Date = v.RuledOn.Format(time.DateOnly)
 		}
 
+		f.Mentions = mentions(m, titles, v.Content, f.Question+"\n"+f.Answer)
+
 		out.Rulings = append(out.Rulings, f)
 	}
 
 	return out
+}
+
+func matcher(titles map[string]string) *rulings.Matcher {
+	cards := make(map[string]rulings.MatchCard, len(titles))
+	for id, t := range titles {
+		cards[id] = rulings.MatchCard{Title: t}
+	}
+
+	return rulings.NewMatcher(cards)
+}
+
+// mentions are the cards that a ruling names, by title. A title that the
+// plain text has with other capitals, such as "anger" for Anger, is a word
+// and not a name. Of the cards with one title, the card of the ruling
+// comes first, then a card that is not an evil twin.
+func mentions(
+	m *rulings.Matcher,
+	titles map[string]string,
+	c rulings.Content,
+	plain string,
+) []Mention {
+	byTitle := map[string]string{}
+
+	for _, id := range m.Cards(rulings.RuleData{Text: c.Question + "\n" + c.Answer}) {
+		t := titles[id]
+		if t == "" || !strings.Contains(plain, t) {
+			continue
+		}
+
+		if cur, ok := byTitle[t]; !ok || better(id, cur, c.Cards) {
+			byTitle[t] = id
+		}
+	}
+
+	out := make([]Mention, 0, len(byTitle))
+	for t, id := range byTitle {
+		out = append(out, Mention{ID: id, Title: t})
+	}
+
+	slices.SortFunc(out, func(a, b Mention) int { return strings.Compare(a.Title, b.Title) })
+
+	if len(out) == 0 {
+		return nil
+	}
+
+	return out
+}
+
+// better reports whether card a names a title better than card b.
+func better(a, b string, own []string) bool {
+	if ao, bo := slices.Contains(own, a), slices.Contains(own, b); ao != bo {
+		return ao
+	}
+
+	if at, bt := strings.HasSuffix(a, "-eviltwin"), strings.HasSuffix(b, "-eviltwin"); at != bt {
+		return bt
+	}
+
+	return a < b
 }
 
 // Source gives the published rulings.
@@ -95,6 +170,8 @@ type Publisher struct {
 	log   *slog.Logger
 	every time.Duration
 	kick  chan struct{}
+	// titles gives the card titles by ID, or nil.
+	titles func() map[string]string
 	// last is the hash of the rulings of the last file that it wrote.
 	last [sha256.Size]byte
 }
@@ -103,6 +180,14 @@ type Publisher struct {
 // after each Kick.
 func NewPublisher(src Source, sink Sink, every time.Duration, log *slog.Logger) *Publisher {
 	return &Publisher{src: src, sink: sink, log: log, every: every, kick: make(chan struct{}, 1)}
+}
+
+// WithTitles sets the card titles by ID, to find the card names in the
+// rulings.
+func (p *Publisher) WithTitles(titles func() map[string]string) *Publisher {
+	p.titles = titles
+
+	return p
 }
 
 // Kick asks for a check soon. It does not block.
@@ -141,7 +226,12 @@ func (p *Publisher) Publish(ctx context.Context) error {
 		return err
 	}
 
-	f := Build(list, time.Now())
+	var titles map[string]string
+	if p.titles != nil {
+		titles = p.titles()
+	}
+
+	f := Build(list, titles, time.Now())
 
 	body, err := json.Marshal(f.Rulings)
 	if err != nil {

@@ -52,7 +52,8 @@ The file does not hold:
       "answerWiki": "Yes.",
       "cards": ["anger"],
       "date": "2019-01-19",
-      "source": "Rulebook"
+      "source": "Rulebook",
+      "mentions": [{ "id": "anger", "title": "Anger" }]
     }
   ]
 }
@@ -68,10 +69,12 @@ The file does not hold:
 | `cards` | The card IDs of the keyforge-data dataset. The list can be empty. |
 | `date` | The day as `YYYY-MM-DD`, or the date text of the source when it is not a day. |
 | `source` | The source of the ruling, such as an email or a rulebook. |
+| `mentions` | The cards that `question` or `answer` names: the card ID and the title as the plain text has it. Not set when the text names no card. |
 
 ## Rules for readers
 
 - Check `version`. Ignore a file with a version that you do not know.
 - Ignore fields that you do not know. A new field does not change the version.
 - Find the rulings of a card by its ID in `cards`.
+- Link a card name in the text with `mentions`. A title can be part of a longer title, so match the longest title first.
 - Keep the last good file if a read fails.
