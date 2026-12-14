@@ -237,3 +237,85 @@ table "aa_pages" {
     columns = [column.page]
   }
 }
+
+// The verdicts on a revision. A draft needs 2 judge approvals of its newest
+// revision, then it is in review. An editor who did not draft it publishes
+// it. A new revision needs new approvals.
+table "ruling_reviews" {
+  schema = schema.keyforge_learn
+
+  column "id" {
+    type    = uuid
+    null    = false
+    default = sql("gen_random_uuid()")
+  }
+
+  column "ruling_id" {
+    type = uuid
+    null = false
+  }
+
+  // The revision number that the verdict is on.
+  column "revision" {
+    type = integer
+    null = false
+  }
+
+  // The login user ID of the reviewer.
+  column "reviewer_id" {
+    type = text
+    null = false
+  }
+
+  // The name of the reviewer at the time of the verdict.
+  column "reviewer_name" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  column "role" {
+    type = text
+    null = false
+  }
+
+  column "verdict" {
+    type = text
+    null = false
+  }
+
+  column "note" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.id]
+  }
+
+  foreign_key "ruling_reviews_ruling_fk" {
+    columns     = [column.ruling_id]
+    ref_columns = [table.rulings.column.id]
+    on_delete   = CASCADE
+  }
+
+  index "ruling_reviews_one" {
+    unique  = true
+    columns = [column.ruling_id, column.revision, column.reviewer_id]
+  }
+
+  check "ruling_reviews_role" {
+    expr = "role IN ('judge', 'editor')"
+  }
+
+  check "ruling_reviews_verdict" {
+    expr = "verdict IN ('approve', 'changes', 'skip')"
+  }
+}

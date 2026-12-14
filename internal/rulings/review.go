@@ -1,0 +1,283 @@
+package rulings
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// The roles and the verdicts of a review.
+const (
+	RoleJudge  = "judge"
+	RoleEditor = "editor"
+
+	VerdictApprove = "approve"
+	VerdictChanges = "changes"
+	VerdictSkip    = "skip"
+)
+
+// JudgeApprovals is the number of judge approvals that a draft needs.
+const JudgeApprovals = 2
+
+var (
+	// ErrStale is a verdict on a revision that is not the newest.
+	ErrStale = errors.New("the ruling has a newer revision")
+	// ErrNotYourStep is a verdict that the reviewer cannot give now.
+	ErrNotYourStep = errors.New("the ruling does not wait for this reviewer")
+)
+
+// Reviewer is the person who gives a verdict, with their login roles.
+type Reviewer struct {
+	ID, Name      string
+	Judge, Editor bool
+}
+
+// Review is one verdict on one revision.
+type Review struct {
+	Revision     int
+	ReviewerID   string
+	ReviewerName string
+	Role         string
+	Verdict      string
+	Note         string
+	CreatedAt    time.Time
+}
+
+// Queued is the next ruling for a reviewer and the step it waits for.
+type Queued struct {
+	Ruling Ruling
+	// Role is the step: RoleJudge for a draft, RoleEditor for a ruling in
+	// review.
+	Role string
+	// Approvals is the number of judge approvals of the newest revision.
+	Approvals int
+	// Waiting is the number of rulings that wait for this reviewer.
+	Waiting int
+}
+
+// queueQuery picks the rulings that wait for a reviewer, the step furthest
+// down the process first, then the oldest. $1 is the reviewer ID, $2 and $3
+// are true for a judge and an editor. A ruling with a "changes" verdict on
+// its newest revision waits for a new revision.
+const queueQuery = `WITH q AS (
+	SELECT r.id,
+		(SELECT count(*) FROM keyforge_learn.ruling_reviews a
+		 WHERE a.ruling_id = r.id AND a.revision = v.number
+		   AND a.role = 'judge' AND a.verdict = 'approve') AS approvals,
+		CASE WHEN r.status = 'in_review' THEN 0 ELSE 1 END AS stage
+	FROM keyforge_learn.rulings r
+	JOIN LATERAL (SELECT number, author_id FROM keyforge_learn.ruling_revisions x
+	              WHERE x.ruling_id = r.id ORDER BY x.number DESC LIMIT 1) v ON true
+	WHERE ((r.status = 'in_review' AND $3 AND coalesce(v.author_id, '') <> $1)
+	    OR (r.status = 'draft' AND $2))
+	  AND NOT EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews d
+	                  WHERE d.ruling_id = r.id AND d.revision = v.number
+	                    AND (d.reviewer_id = $1 OR d.verdict = 'changes'))
+)
+SELECT q.id, q.approvals, count(*) OVER () FROM q
+JOIN keyforge_learn.rulings r ON r.id = q.id
+ORDER BY q.stage, q.approvals DESC, r.created_at,
+	nullif(split_part(r.import_key, ':', 2), '')::int
+LIMIT 1`
+
+// Next returns the ruling that the reviewer should look at next, or
+// ErrNotFound for an empty queue.
+func (s *Store) Next(ctx context.Context, rv Reviewer) (Queued, error) {
+	var (
+		q  Queued
+		id string
+	)
+
+	err := s.db.QueryRow(ctx, queueQuery, rv.ID, rv.Judge, rv.Editor).
+		Scan(&id, &q.Approvals, &q.Waiting)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Queued{}, ErrNotFound
+	}
+
+	if err != nil {
+		return Queued{}, fmt.Errorf("read the queue: %w", err)
+	}
+
+	r, err := scanRuling(s.db.QueryRow(ctx, rulingQuery+` WHERE r.id = $1`, id))
+	if err != nil {
+		return Queued{}, fmt.Errorf("read the queued ruling: %w", err)
+	}
+
+	q.Ruling, q.Role = r, RoleJudge
+	if r.Status == StatusInReview {
+		q.Role = RoleEditor
+	}
+
+	return q, nil
+}
+
+// AddReview records a verdict on the newest revision of a ruling. A skip
+// can change to another verdict later; the other verdicts are final. Enough
+// judge approvals move a draft to in_review, and an editor approval
+// publishes it. It returns the new status.
+func (s *Store) AddReview(
+	ctx context.Context,
+	id string,
+	revision int,
+	rv Reviewer,
+	verdict, note string,
+) (string, error) {
+	if !isUUID(id) {
+		return "", ErrNotFound
+	}
+
+	var status string
+
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var err error
+
+		status, err = addReview(ctx, tx, id, revision, rv, verdict, note)
+
+		return err
+	})
+
+	return status, err
+}
+
+func addReview(
+	ctx context.Context,
+	tx pgx.Tx,
+	id string,
+	revision int,
+	rv Reviewer,
+	verdict, note string,
+) (string, error) {
+	var status string
+
+	err := tx.QueryRow(ctx,
+		`SELECT status FROM keyforge_learn.rulings WHERE id = $1 FOR UPDATE`, id,
+	).Scan(&status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+
+	if err != nil {
+		return "", fmt.Errorf("find the ruling: %w", err)
+	}
+
+	latest, err := latestRevision(ctx, tx, id)
+	if err != nil {
+		return "", err
+	}
+
+	if latest.Number != revision {
+		return "", ErrStale
+	}
+
+	role := stepRole(status, latest.AuthorID, rv)
+	if role == "" {
+		return "", ErrNotYourStep
+	}
+
+	tag, err := tx.Exec(ctx,
+		`INSERT INTO keyforge_learn.ruling_reviews
+		 (ruling_id, revision, reviewer_id, reviewer_name, role, verdict, note)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)
+		 ON CONFLICT (ruling_id, revision, reviewer_id) DO UPDATE
+		 SET role = $5, verdict = $6, note = $7, reviewer_name = $4, created_at = now()
+		 WHERE keyforge_learn.ruling_reviews.verdict = 'skip'`,
+		id, revision, rv.ID, rv.Name, role, verdict, note)
+	if err != nil {
+		return "", fmt.Errorf("insert the review: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return "", ErrNotYourStep
+	}
+
+	next := status
+
+	if verdict == VerdictApprove {
+		next, err = afterApproval(ctx, tx, id, revision, role)
+		if err != nil {
+			return "", err
+		}
+	}
+
+	_, err = tx.Exec(ctx,
+		`UPDATE keyforge_learn.rulings SET status = $2, updated_at = now() WHERE id = $1`,
+		id, next)
+	if err != nil {
+		return "", fmt.Errorf("update the ruling: %w", err)
+	}
+
+	return next, nil
+}
+
+// stepRole is the role in which a reviewer acts on a ruling, or "" if the
+// ruling does not wait for them. The editor who publishes did not draft it.
+func stepRole(status, author string, rv Reviewer) string {
+	switch {
+	case status == StatusDraft && rv.Judge:
+		return RoleJudge
+	case status == StatusInReview && rv.Editor && author != rv.ID:
+		return RoleEditor
+	}
+
+	return ""
+}
+
+func afterApproval(
+	ctx context.Context,
+	tx pgx.Tx,
+	id string,
+	revision int,
+	role string,
+) (string, error) {
+	if role == RoleEditor {
+		return StatusPublished, nil
+	}
+
+	var n int
+
+	err := tx.QueryRow(ctx,
+		`SELECT count(*) FROM keyforge_learn.ruling_reviews
+		 WHERE ruling_id = $1 AND revision = $2 AND role = 'judge' AND verdict = 'approve'`,
+		id, revision).Scan(&n)
+	if err != nil {
+		return "", fmt.Errorf("count the approvals: %w", err)
+	}
+
+	if n >= JudgeApprovals {
+		return StatusInReview, nil
+	}
+
+	return StatusDraft, nil
+}
+
+// Reviews returns the verdicts on a ruling, the newest first.
+func (s *Store) Reviews(ctx context.Context, id string) ([]Review, error) {
+	if !isUUID(id) {
+		return nil, ErrNotFound
+	}
+
+	rows, err := s.db.Query(ctx,
+		`SELECT revision, reviewer_id, reviewer_name, role, verdict, note, created_at
+		 FROM keyforge_learn.ruling_reviews WHERE ruling_id = $1
+		 ORDER BY created_at DESC`, id)
+	if err != nil {
+		return nil, fmt.Errorf("read the reviews: %w", err)
+	}
+
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Review, error) {
+		var v Review
+
+		err := row.Scan(&v.Revision, &v.ReviewerID, &v.ReviewerName, &v.Role, &v.Verdict, &v.Note,
+			&v.CreatedAt)
+
+		return v, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read the reviews: %w", err)
+	}
+
+	return out, nil
+}

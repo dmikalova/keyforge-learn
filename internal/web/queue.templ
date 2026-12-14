@@ -1,0 +1,67 @@
+package web
+
+// QueuePage shows the next ruling for the signed-in reviewer, with the
+// verdict form.
+templ QueuePage(v PageView, q QueueView) {
+	@page(v) {
+		<div class="review">
+			<p class="small"><a href={ templ.SafeURL(ReviewPath) }>All rulings</a></p>
+			<h1>Next ruling for you</h1>
+			if q.Error != "" {
+				<p class="review-notice" role="alert">{ q.Error }</p>
+			}
+			if q.Done != "" {
+				<p class="review-done" role="status">{ q.Done }</p>
+			}
+			if q.Empty {
+				<p>No ruling waits for you. Thank you!</p>
+			} else {
+				<p class="small muted">
+					{ itoa(q.Waiting) } rulings wait for you. Rulings that are further along come first.
+				</p>
+				<p class="queue-step">
+					if q.Role == "editor" {
+						Editor approval: approve to publish this ruling.
+					} else {
+						Judge approval { itoa(q.Approvals + 1) } of { itoa(q.Needed()) }.
+					}
+				</p>
+				@rulingCard(q.Item, true)
+				if len(q.Item.Latest.Note) > 0 {
+					<p class="small muted">Note of revision { itoa(q.Item.Latest.Number) }: { q.Item.Latest.Note }</p>
+				}
+				@reviewList(q.Reviews)
+				<form class="queue-form" method="post" action={ templ.SafeURL(QueuePath + "/" + q.Item.ID) }>
+					<input type="hidden" name="revision" value={ itoa(q.Item.Latest.Number) }/>
+					<label>
+						Note
+						<textarea name="note" rows="3" placeholder="Needed to ask for changes. Optional for an approval."></textarea>
+					</label>
+					<div class="queue-actions">
+						<button type="submit" class="button primary" name="verdict" value="approve">Approve</button>
+						<button type="submit" class="button" name="verdict" value="changes">Ask for changes</button>
+						<button type="submit" class="button" name="verdict" value="skip">Skip</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}
+
+// reviewList shows the verdicts on a ruling, the newest first.
+templ reviewList(reviews []ReviewItem) {
+	if len(reviews) > 0 {
+		<h2>Reviews</h2>
+		<ol class="review-verdicts small">
+			for _, r := range reviews {
+				<li>
+					{ r.Reviewer } ({ r.Role }) { r.Verdict } revision { itoa(r.Revision) } · { r.Created }
+					if r.Note != "" {
+						<br/>
+						{ r.Note }
+					}
+				</li>
+			}
+		</ol>
+	}
+}

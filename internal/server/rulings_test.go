@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +19,47 @@ import (
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
-type fakeRulings struct{ list []rulings.Ruling }
+type fakeRulings struct {
+	list []rulings.Ruling
+	// verdicts records each AddReview as "id rev verdict note reviewer".
+	verdicts *[]string
+}
+
+func (f fakeRulings) Next(_ context.Context, rv rulings.Reviewer) (rulings.Queued, error) {
+	for _, r := range f.list {
+		if r.Status == rulings.StatusDraft && rv.Judge {
+			return rulings.Queued{Ruling: r, Role: rulings.RoleJudge, Approvals: 1, Waiting: 1}, nil
+		}
+	}
+
+	return rulings.Queued{}, rulings.ErrNotFound
+}
+
+func (f fakeRulings) AddReview(
+	_ context.Context, id string, revision int, rv rulings.Reviewer, verdict, note string,
+) (string, error) {
+	if id != rulingID {
+		return "", rulings.ErrNotFound
+	}
+
+	if revision != 1 {
+		return "", rulings.ErrStale
+	}
+
+	if f.verdicts != nil {
+		*f.verdicts = append(*f.verdicts, strings.Join(
+			[]string{id, strconv.Itoa(revision), verdict, note, rv.ID}, " "))
+	}
+
+	return rulings.StatusInReview, nil
+}
+
+func (f fakeRulings) Reviews(context.Context, string) ([]rulings.Review, error) {
+	return []rulings.Review{{
+		Revision: 1, ReviewerName: "Judge One", Role: rulings.RoleJudge,
+		Verdict: rulings.VerdictApprove, Note: "Clear.",
+	}}, nil
+}
 
 func (f fakeRulings) List(_ context.Context, fl rulings.Filter) ([]rulings.Ruling, error) {
 	var out []rulings.Ruling
@@ -229,5 +271,120 @@ func TestReviewOff(t *testing.T) {
 		token(t, priv, client.RoleRulingsJudge),
 	); rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status %d, want 503", rec.Code)
+	}
+}
+
+func postAs(
+	h http.Handler,
+	path, tok string,
+	form url.Values,
+	site string,
+) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Sec-Fetch-Site", site)
+	r.AddCookie(&http.Cookie{Name: client.CookieName, Value: tok})
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+
+	return rec
+}
+
+func TestReviewQueue(t *testing.T) {
+	var verdicts []string
+
+	store := fakeRulings{verdicts: &verdicts, list: []rulings.Ruling{
+		{
+			ID:        rulingID,
+			Kind:      "commentary",
+			Authority: "community",
+			Status:    "draft",
+			ImportKey: "sheet:2",
+			Revisions: 1,
+			Latest: rulings.Revision{
+				Number: 1,
+				Change: "new",
+				Note:   "From the sheet.",
+				Content: rulings.Content{
+					Answer: "Anger readies.",
+				},
+			},
+		},
+	}}
+
+	h, priv := reviewHandler(t, store)
+	judge := token(t, priv, client.RoleRulingsJudge)
+	editor := token(t, priv, client.RoleRulingsEditor)
+
+	rec := getAs(h, "/rulings/queue", judge)
+	body := rec.Body.String()
+
+	if rec.Code != http.StatusOK || !strings.Contains(body, "Anger readies.") ||
+		!strings.Contains(body, "Judge approval 2 of 2.") ||
+		!strings.Contains(body, `action="/rulings/queue/`+rulingID+`"`) ||
+		!strings.Contains(body, "Judge One (judge) approved revision 1") {
+		t.Fatalf("queue page %d:\n%s", rec.Code, body)
+	}
+
+	if rec := getAs(
+		h,
+		"/rulings/queue",
+		editor,
+	); !bytes.Contains(
+		rec.Body.Bytes(),
+		[]byte("No ruling waits for you"),
+	) {
+		t.Errorf("an editor got a draft")
+	}
+
+	path := "/rulings/queue/" + rulingID
+	cases := []struct {
+		name     string
+		form     url.Values
+		site     string
+		code     int
+		location string
+	}{
+		{"approve", url.Values{"verdict": {"approve"}, "revision": {"1"}}, "same-origin",
+			http.StatusSeeOther, "/rulings/queue?done=in_review"},
+		{
+			"changes without a note",
+			url.Values{"verdict": {"changes"}, "revision": {"1"}},
+			"same-origin",
+			http.StatusSeeOther,
+			"/rulings/queue?error=note",
+		},
+		{"changes", url.Values{"verdict": {"changes"}, "revision": {"1"}, "note": {" Name it. "}},
+			"same-origin", http.StatusSeeOther, "/rulings/queue?done=in_review"},
+		{"stale", url.Values{"verdict": {"skip"}, "revision": {"2"}}, "same-origin",
+			http.StatusSeeOther, "/rulings/queue?error=stale"},
+		{"bad verdict", url.Values{"verdict": {"publish"}, "revision": {"1"}}, "same-origin",
+			http.StatusBadRequest, ""},
+		{"cross site", url.Values{"verdict": {"approve"}, "revision": {"1"}}, "cross-site",
+			http.StatusForbidden, ""},
+	}
+
+	for _, tc := range cases {
+		rec := postAs(h, path, judge, tc.form, tc.site)
+		if rec.Code != tc.code || rec.Header().Get("Location") != tc.location {
+			t.Errorf("%s: %d %q", tc.name, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+
+	if len(verdicts) != 2 || verdicts[0] != rulingID+" 1 approve  u1" ||
+		verdicts[1] != rulingID+" 1 changes Name it. u1" {
+		t.Errorf("verdicts %q", verdicts)
+	}
+
+	if rec := getAs(
+		h,
+		"/rulings/queue?done=in_review",
+		judge,
+	); !bytes.Contains(
+		rec.Body.Bytes(),
+		[]byte("waits for an editor"),
+	) {
+		t.Error("the queue shows no result of the verdict")
 	}
 }

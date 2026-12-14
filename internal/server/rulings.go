@@ -1,9 +1,12 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +23,11 @@ type Rulings interface {
 	Get(ctx context.Context, id string) (rulings.Ruling, []rulings.Revision, error)
 	Counts(ctx context.Context) (map[string]map[string]int, error)
 	Page(ctx context.Context, page string) (string, time.Time, error)
+	Next(ctx context.Context, rv rulings.Reviewer) (rulings.Queued, error)
+	AddReview(
+		ctx context.Context, id string, revision int, rv rulings.Reviewer, verdict, note string,
+	) (string, error)
+	Reviews(ctx context.Context, id string) ([]rulings.Review, error)
 }
 
 // reviewRoles are the login roles that open the review.
@@ -41,6 +49,120 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("GET "+web.ReviewPath, guard(s.reviewList))
 	mux.Handle("GET "+web.ReviewPath+"/{id}", guard(s.reviewRuling))
 	mux.Handle("GET "+web.ExportPath+"/{page}", guard(s.reviewExport))
+	mux.Handle("GET "+web.QueuePath, guard(s.reviewQueue))
+	mux.Handle("POST "+web.QueuePath+"/{id}", sameSite(guard(s.reviewVerdict)))
+}
+
+// sameSite refuses a form post from another site.
+func sameSite(h http.Handler) http.Handler {
+	return client.CrossOrigin(client.OriginPolicy{
+		Origins: []string{"https://learn.keyforge.cards"}, Dev: true,
+	})(h)
+}
+
+// reviewer is the signed-in user as a reviewer.
+func reviewer(r *http.Request) rulings.Reviewer {
+	u := client.UserFrom(r.Context())
+
+	return rulings.Reviewer{
+		ID:     u.ID,
+		Name:   cmp.Or(u.Username, u.Name),
+		Judge:  u.HasRole(client.RoleRulingsJudge),
+		Editor: u.HasRole(client.RoleRulingsEditor),
+	}
+}
+
+// reviewQueue shows the next ruling for the signed-in reviewer.
+func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := web.QueueView{
+		Error: web.QueueErrors[r.URL.Query().Get("error")],
+		Done:  web.QueueDone[r.URL.Query().Get("done")],
+	}
+
+	next, err := s.rulings.Next(ctx, reviewer(r))
+	if errors.Is(err, rulings.ErrNotFound) {
+		q.Empty, err = true, nil
+	}
+
+	if err == nil && !q.Empty {
+		q.Item = web.NewRulingItem(next.Ruling, s.snapshot())
+		q.Role, q.Approvals, q.Waiting = next.Role, next.Approvals, next.Waiting
+		q.Reviews, err = s.reviewItems(ctx, next.Ruling.ID)
+	}
+
+	if err != nil {
+		s.log.Error("read the queue", "error", err)
+		http.Error(w, "the queue could not be read", http.StatusInternalServerError)
+
+		return
+	}
+
+	v := s.view(r, "Next ruling", "The next KeyForge ruling to review.", "")
+	s.renderPrivate(w, r, web.QueuePage(v, q))
+}
+
+func (s *Server) reviewItems(ctx context.Context, id string) ([]web.ReviewItem, error) {
+	reviews, err := s.rulings.Reviews(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]web.ReviewItem, 0, len(reviews))
+	for _, v := range reviews {
+		out = append(out, web.NewReviewItem(v))
+	}
+
+	return out, nil
+}
+
+// reviewVerdict records a verdict from the queue form, then shows the next
+// ruling.
+func (s *Server) reviewVerdict(w http.ResponseWriter, r *http.Request) {
+	back := func(key, code string) {
+		http.Redirect(w, r, web.QueuePath+"?"+key+"="+code, http.StatusSeeOther)
+	}
+
+	verdict := r.PostFormValue("verdict")
+	note := strings.TrimSpace(r.PostFormValue("note"))
+
+	revision, err := strconv.Atoi(r.PostFormValue("revision"))
+	if err != nil || !slices.Contains(
+		[]string{rulings.VerdictApprove, rulings.VerdictChanges, rulings.VerdictSkip}, verdict,
+	) {
+		http.Error(w, "the form is not valid", http.StatusBadRequest)
+
+		return
+	}
+
+	if verdict == rulings.VerdictChanges && note == "" {
+		back("error", "note")
+
+		return
+	}
+
+	status, err := s.rulings.AddReview(
+		r.Context(),
+		r.PathValue("id"),
+		revision,
+		reviewer(r),
+		verdict,
+		note,
+	)
+
+	switch {
+	case errors.Is(err, rulings.ErrNotFound):
+		http.Error(w, "no ruling has this ID", http.StatusNotFound)
+	case errors.Is(err, rulings.ErrStale):
+		back("error", "stale")
+	case errors.Is(err, rulings.ErrNotYourStep):
+		back("error", "step")
+	case err != nil:
+		s.log.Error("save a review", "error", err)
+		http.Error(w, "the review could not be saved", http.StatusInternalServerError)
+	default:
+		back("done", status)
+	}
 }
 
 // reviewExport shows the wikitext of an Archon Arcana page with the newest
@@ -153,6 +275,14 @@ func (s *Server) reviewRuling(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	reviews, err := s.reviewItems(r.Context(), ru.ID)
+	if err != nil {
+		s.log.Error("read the reviews", "error", err)
+		http.Error(w, "the ruling could not be read", http.StatusInternalServerError)
+
+		return
+	}
+
 	snap := s.snapshot()
 	items := make([]web.RevisionItem, 0, len(revs))
 
@@ -161,5 +291,5 @@ func (s *Server) reviewRuling(w http.ResponseWriter, r *http.Request) {
 	}
 
 	v := s.view(r, "Ruling "+ru.ImportKey, "A KeyForge ruling and its history.", "")
-	s.renderPrivate(w, r, web.RulingPage(v, web.NewRulingItem(ru, snap), items))
+	s.renderPrivate(w, r, web.RulingPage(v, web.NewRulingItem(ru, snap), items, reviews))
 }

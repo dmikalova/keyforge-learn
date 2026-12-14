@@ -9,6 +9,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 			<p class="muted small">
 				{ itoa(l.Total("")) } rulings: { itoa(l.Total("faq")) } FAQ, { itoa(l.Total("ruling")) } FFG rulings and { itoa(l.Total("commentary")) } commentary. The text comes from the Archon Arcana import. Only judges and editors see this page.
 			</p>
+			<p><a class="button primary" href={ templ.SafeURL(QueuePath) }>Next ruling for me</a></p>
 			@exportLinks("")
 			<form class="review-filters" method="get" action={ templ.SafeURL(ReviewPath) }>
 				<label>
@@ -60,12 +61,13 @@ templ ReviewPage(v PageView, l ReviewList) {
 }
 
 // RulingPage is one ruling with every revision, the newest first.
-templ RulingPage(v PageView, r RulingItem, revs []RevisionItem) {
+templ RulingPage(v PageView, r RulingItem, revs []RevisionItem, reviews []ReviewItem) {
 	@page(v) {
 		<div class="review">
 			<p class="small"><a href={ templ.SafeURL(ReviewPath) }>All rulings</a></p>
 			<h1>Ruling { r.ImportKey }</h1>
 			@rulingCard(r, false)
+			@reviewList(reviews)
 			<h2>History</h2>
 			<ol class="revision-list">
 				for _, rev := range revs {

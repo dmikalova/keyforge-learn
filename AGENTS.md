@@ -44,6 +44,11 @@ stub in `accountStubs` for a new live URL of a page.
 - **The review is behind a role.** `/rulings/review` uses
   `client.RequireRole` of login. It sends `no-store` and `noindex`, so use
   `renderPrivate`, not `render`. Without a database URL it answers 503.
+- **A verdict is on one revision.** `ruling_reviews` keeps each verdict
+  with its revision number. A draft needs 2 judge approvals of its newest
+  revision, then an editor who did not draft it publishes it. A "changes"
+  verdict takes the ruling out of the queue until a new revision. Only a
+  skip can change to another verdict.
 - **Test the store on a local database.** Set `LEARN_TEST_DATABASE_URL` to
   a database with `db/schema.hcl` applied. The store tests empty the rulings
   tables, so do not point it at a database with data. Without the variable
