@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -34,6 +35,40 @@ type fakeRulings struct {
 	edits *[]string
 	// imports records each Import.
 	imports *[]rulings.Imported
+	// ends records each ProposeEnd as "id base change original note".
+	ends *[]string
+}
+
+func (f fakeRulings) ProposeEnd(
+	_ context.Context, id string, base int, _ rulings.Reviewer, e rulings.Ending,
+) error {
+	if id != rulingID {
+		return rulings.ErrNotFound
+	}
+
+	if !slices.Contains(
+		[]string{rulings.ChangeWithdraw, rulings.ChangeDelete, rulings.ChangeDuplicate},
+		e.Change,
+	) {
+		return rulings.ErrNotValid
+	}
+
+	if e.Change == rulings.ChangeDuplicate && e.Original != "99999999-2222-3333-4444-555555555555" {
+		return rulings.ErrBadOriginal
+	}
+
+	if f.ends != nil {
+		*f.ends = append(
+			*f.ends,
+			fmt.Sprintf("%s %d %s %s %s", id, base, e.Change, e.Original, e.Note),
+		)
+	}
+
+	return nil
+}
+
+func (f fakeRulings) Duplicates(_ context.Context, _ string) ([]rulings.Ruling, error) {
+	return nil, nil
 }
 
 func (f fakeRulings) Import(
@@ -199,7 +234,8 @@ func (f fakeRulings) List(_ context.Context, fl rulings.Filter) ([]rulings.Rulin
 	var out []rulings.Ruling
 
 	for _, r := range f.list {
-		if fl.Kind == "" || r.Kind == fl.Kind {
+		hidden := rulings.Removed(r.Status) && !fl.Removed && fl.Status == ""
+		if (fl.Kind == "" || r.Kind == fl.Kind) && !hidden {
 			out = append(out, r)
 		}
 	}
@@ -647,6 +683,78 @@ func TestRulingPageReview(t *testing.T) {
 	}
 }
 
+func TestRulingEnd(t *testing.T) {
+	var ends []string
+
+	store := fakeRulings{ends: &ends, list: []rulings.Ruling{{
+		ID: rulingID, Kind: "faq", Status: "published", ImportKey: "aa-faq:0", Revisions: 1,
+		First: rulings.ChangeImport,
+		Latest: rulings.Revision{Number: 1, Change: rulings.ChangeImport, Content: rulings.Content{
+			Answer: "Anger readies.",
+		}},
+	}}}
+	h, priv := reviewHandler(t, store)
+	judge := token(t, priv, client.RoleRulingsJudge)
+	page := "/rulings/review/" + rulingID
+	original := "99999999-2222-3333-4444-555555555555"
+
+	body := getAs(h, page, judge).Body.String()
+	for _, want := range []string{
+		"Withdraw or delete", "Mark as a duplicate", `id="end-form"`, `id="duplicate-form"`,
+		`value="withdraw" checked`, `action="/rulings/review/` + rulingID + `/end"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the page has no %q", want)
+		}
+	}
+
+	cases := []struct {
+		name     string
+		form     url.Values
+		location string
+	}{
+		{"withdraw", url.Values{"revision": {"1"}, "change": {"withdraw"}, "note": {" Old. "},
+			"from": {"ruling"}}, page + "?done=ended"},
+		{"delete", url.Values{"revision": {"1"}, "change": {"delete"}, "note": {"Test."},
+			"from": {"ruling"}}, page + "?done=ended"},
+		{
+			"duplicate by link",
+			url.Values{
+				"revision": {"1"},
+				"change":   {"duplicate"},
+				"original": {
+					"https://learn.keyforge.cards/rulings/review/" + original,
+				},
+				"from": {"ruling"},
+			},
+			page + "?done=ended",
+		},
+		{"bad original", url.Values{"revision": {"1"}, "change": {"duplicate"},
+			"original": {"nope"}, "from": {"ruling"}}, page + "?error=original"},
+	}
+
+	for _, tc := range cases {
+		rec := postAs(h, page+"/end", judge, tc.form, "same-origin")
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != tc.location {
+			t.Errorf("%s: %d %q", tc.name, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+
+	want := []string{
+		rulingID + " 1 withdraw  Old.",
+		rulingID + " 1 delete  Test.",
+		rulingID + " 1 duplicate " + original + " ",
+	}
+	if !slices.Equal(ends, want) {
+		t.Errorf("ends = %q", ends)
+	}
+
+	if rec := postAs(h, page+"/end", judge, url.Values{"revision": {"1"}, "change": {"x"}},
+		"same-origin"); rec.Code != http.StatusBadRequest {
+		t.Errorf("an unknown change: %d", rec.Code)
+	}
+}
+
 func TestBotAssessments(t *testing.T) {
 	c, err := content.Load()
 	if err != nil {
@@ -924,6 +1032,21 @@ func TestExportDiff(t *testing.T) {
 			[]string{"Whitespace changes (1)"}, nil},
 		{"AA down", "", errors.New("down"),
 			[]string{"Archon Arcana could not be read now", "Review change"}, nil},
+	}
+
+	deleted := store
+	deleted.list = []rulings.Ruling{store.list[0]}
+	deleted.list[0].Status = rulings.StatusDeleted
+
+	body := getAs(New(Options{
+		Content: c, PreviewImages: blankImage, Rulings: deleted,
+		Auth: client.New(client.Config{Keys: client.StaticKeys{"k1": pub}}),
+		AASource: func(context.Context, rulings.AAPage) (string, error) {
+			return src, nil
+		},
+	}).Handler(), "/rulings/export/aa-faq", editor).Body.String()
+	if !strings.Contains(body, ">Removed</span>") {
+		t.Error("the export does not remove the block of a deleted ruling")
 	}
 
 	for _, tc := range cases {

@@ -77,6 +77,66 @@ templ verdictForm(r RulingItem, from string) {
 
 // editForm saves new wording as a new revision. A button opens it. It is
 // open after an error of the form.
+// endForms propose to withdraw or delete the ruling, or to merge it into
+// another ruling as a duplicate.
+templ endForms(r RulingItem, from string) {
+	<section class="ruling-edit">
+		<div class="queue-actions">
+			<button type="button" class="button" data-reveal="end-form" aria-controls="end-form" aria-expanded="false">
+				if r.Status == rulings.StatusWithdrawn {
+					Delete
+				} else {
+					Withdraw or delete
+				}
+			</button>
+			<button type="button" class="button" data-reveal="duplicate-form" aria-controls="duplicate-form" aria-expanded="false">Mark as a duplicate</button>
+		</div>
+		<form id="end-form" class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/end") } hidden>
+			<h2>Withdraw or delete</h2>
+			<p class="small muted">The proposal becomes a new revision. It needs { itoa(rulings.JudgeApprovals) } judge approvals and an editor, like an edit.</p>
+			<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
+			<input type="hidden" name="from" value={ from }/>
+			if r.Status != rulings.StatusWithdrawn {
+				<label class="check">
+					<input type="radio" name="change" value={ rulings.ChangeWithdraw } checked/>
+					Withdraw it: Archon Arcana keeps it, marked as archived
+				</label>
+			}
+			<label class="check">
+				<input type="radio" name="change" value={ rulings.ChangeDelete } checked?={ r.Status == rulings.StatusWithdrawn }/>
+				Delete it completely: the lists hide it, and the export removes it from Archon Arcana
+			</label>
+			<label>
+				Why
+				<input name="note" type="text" placeholder="Such as: a test ruling" autocomplete="off" required/>
+			</label>
+			<div class="queue-actions">
+				<button type="submit" class="button primary">Propose it</button>
+				<button type="button" class="button" data-reveal="end-form" aria-controls="end-form">Cancel</button>
+			</div>
+		</form>
+		<form id="duplicate-form" class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/end") } hidden>
+			<h2>Mark as a duplicate</h2>
+			<p class="small muted">The original ruling stays. When an editor publishes the proposal, this ruling goes into the history of the original. It needs { itoa(rulings.JudgeApprovals) } judge approvals and an editor.</p>
+			<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
+			<input type="hidden" name="from" value={ from }/>
+			<input type="hidden" name="change" value={ rulings.ChangeDuplicate }/>
+			<label>
+				Original ruling
+				<input name="original" type="text" placeholder="The link or the ID of the ruling to keep" autocomplete="off" required/>
+			</label>
+			<label>
+				Why
+				<input name="note" type="text" placeholder="Optional" autocomplete="off"/>
+			</label>
+			<div class="queue-actions">
+				<button type="submit" class="button primary">Propose it</button>
+				<button type="button" class="button" data-reveal="duplicate-form" aria-controls="duplicate-form">Cancel</button>
+			</div>
+		</form>
+	</section>
+}
+
 templ editForm(r RulingItem, from string, open bool) {
 	<section class="ruling-edit" id="edit">
 		<button
@@ -169,11 +229,21 @@ templ history(h []HistoryEntry) {
 	<details class="ruling-fold">
 		<summary>
 			<h2>History</h2>
-			<span class="muted small">{ countText(len(h), "revision") }, { countText(reviewCount(h), "review") }</span>
+			<span class="muted small">{ countText(revisionCount(h), "revision") }, { countText(reviewCount(h), "review") }</span>
 		</summary>
 		<ol class="revision-list">
 			for _, e := range h {
 				<li>
+					if e.Duplicate != "" {
+						<p class="small muted">
+							Duplicate merged into this ruling · <a href={ templ.SafeURL(RulingURL(e.Duplicate)) }>Open the duplicate</a>
+						</p>
+						@revisionBody(e.Rev)
+						if e.Rev.Note != "" {
+							<p class="small"><strong>Note:</strong> { e.Rev.Note }</p>
+						}
+						continue
+					}
 					<p class="small muted">
 						Revision { itoa(e.Rev.Number) } · { changeLabel(e.Rev.Change) }
 						if e.Rev.Author != "" {

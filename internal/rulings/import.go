@@ -37,6 +37,12 @@ const (
 	ChangeNew      = "new"
 	ChangeWording  = "wording"
 	ChangeMetadata = "metadata"
+	// ChangeWithdraw, ChangeDelete and ChangeDuplicate propose to end a
+	// ruling. The revision keeps the content; a withdrawal marks it as
+	// archived for Archon Arcana.
+	ChangeWithdraw  = "withdraw"
+	ChangeDelete    = "delete"
+	ChangeDuplicate = "duplicate"
 )
 
 // The Archon Arcana pages that the import reads.

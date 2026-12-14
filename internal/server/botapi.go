@@ -244,7 +244,8 @@ func (s *Server) assessments(w http.ResponseWriter, r *http.Request) {
 		out.Servers = []string{}
 	}
 
-	for _, q := range list {
+	for i := range list {
+		q := &list[i]
 		item := web.NewRulingItem(q.Ruling, snap)
 		a := Assessment{
 			ID: q.Ruling.ID, Kind: q.Ruling.Kind, Status: q.Ruling.Status, Step: q.Role,

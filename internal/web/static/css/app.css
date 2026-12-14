@@ -1841,7 +1841,8 @@ ol.steps li::before {
   font-size: 0.9rem;
 }
 
-.review-filters label.check {
+.review-filters label.check,
+.queue-form label.check {
   display: flex;
   align-items: center;
   gap: 0.4rem;

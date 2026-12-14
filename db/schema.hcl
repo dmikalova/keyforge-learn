@@ -92,7 +92,7 @@ table "rulings" {
   }
 
   check "rulings_status" {
-    expr = "status IN ('draft', 'in_review', 'published', 'withdrawn')"
+    expr = "status IN ('draft', 'in_review', 'published', 'withdrawn', 'deleted', 'duplicate')"
   }
 }
 
@@ -159,7 +159,9 @@ table "ruling_revisions" {
   }
 
   // import, new, wording (the text changed) or metadata (only the cards or
-  // the fields changed).
+  // the fields changed). withdraw, delete and duplicate propose to end the
+  // ruling: their publication sets the ruling status to withdrawn, deleted
+  // or duplicate.
   column "change" {
     type = text
     null = false
@@ -168,6 +170,12 @@ table "ruling_revisions" {
   // The login user ID of the author. NULL for an import.
   column "author_id" {
     type = text
+    null = true
+  }
+
+  // The ruling that a duplicate revision merges this ruling into.
+  column "duplicate_of" {
+    type = uuid
     null = true
   }
 
@@ -200,12 +208,18 @@ table "ruling_revisions" {
     on_delete   = CASCADE
   }
 
+  foreign_key "ruling_revisions_duplicate_fk" {
+    columns     = [column.duplicate_of]
+    ref_columns = [table.rulings.column.id]
+    on_delete   = SET_NULL
+  }
+
   unique "ruling_revisions_number_key" {
     columns = [column.ruling_id, column.number]
   }
 
   check "ruling_revisions_change" {
-    expr = "change IN ('import', 'new', 'wording', 'metadata')"
+    expr = "change IN ('import', 'new', 'wording', 'metadata', 'withdraw', 'delete', 'duplicate')"
   }
 }
 

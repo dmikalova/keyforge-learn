@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -291,7 +292,19 @@ func afterApproval(
 	role string,
 ) (string, error) {
 	if role == RoleEditor {
-		return StatusPublished, nil
+		var change string
+
+		err := tx.QueryRow(
+			ctx,
+			`SELECT change FROM keyforge_learn.ruling_revisions WHERE ruling_id = $1 AND number = $2`,
+			id,
+			revision,
+		).Scan(&change)
+		if err != nil {
+			return "", fmt.Errorf("read the change: %w", err)
+		}
+
+		return endStatus(change), nil
 	}
 
 	var n int
@@ -556,7 +569,7 @@ func (s *Store) Revise(
 			return fmt.Errorf("find the ruling: %w", err)
 		}
 
-		if status == StatusWithdrawn {
+		if status == StatusWithdrawn || Removed(status) {
 			return ErrNotYourStep
 		}
 
@@ -800,4 +813,221 @@ func (s *Store) Retract(
 	})
 
 	return next, err
+}
+
+// endStatus is the status of a ruling after an editor publishes a revision
+// with the change.
+func endStatus(change string) string {
+	switch change {
+	case ChangeWithdraw:
+		return StatusWithdrawn
+	case ChangeDelete:
+		return StatusDeleted
+	case ChangeDuplicate:
+		return StatusDuplicate
+	}
+
+	return StatusPublished
+}
+
+// Ending is a proposal to end a ruling: withdraw it, delete it, or merge it
+// into another ruling as a duplicate.
+type Ending struct {
+	// Change is ChangeWithdraw, ChangeDelete or ChangeDuplicate.
+	Change string
+	// Original is the ruling that a duplicate merges into.
+	Original string
+	Note     string
+}
+
+// ErrBadOriginal is a duplicate proposal whose original is missing, removed
+// or the ruling itself.
+var ErrBadOriginal = errors.New("the original ruling is not valid")
+
+// ProposeEnd saves a proposal to end a ruling as a new revision by the
+// reviewer. The revision keeps the content and needs its own approvals, so
+// the ruling goes back to draft. When an editor publishes it, the ruling
+// becomes withdrawn, deleted or duplicate. base is the revision that the
+// reviewer saw.
+func (s *Store) ProposeEnd(ctx context.Context, id string, base int, rv Reviewer, e Ending) error {
+	if !IsUUID(id) {
+		return ErrNotFound
+	}
+
+	if !rv.Judge && !rv.Editor {
+		return ErrNotYourStep
+	}
+
+	e, err := checkEnding(id, e)
+	if err != nil {
+		return err
+	}
+
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if err := canEnd(ctx, tx, id, e); err != nil {
+			return err
+		}
+
+		latest, err := latestRevision(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+
+		if latest.Number != base {
+			return ErrStale
+		}
+
+		return addEnding(ctx, tx, id, latest, rv, e)
+	})
+}
+
+// checkEnding checks the form of a proposal to end the ruling id.
+func checkEnding(id string, e Ending) (Ending, error) {
+	switch e.Change {
+	case ChangeWithdraw, ChangeDelete:
+		e.Original = ""
+	case ChangeDuplicate:
+		if !IsUUID(e.Original) || e.Original == id {
+			return e, ErrBadOriginal
+		}
+	default:
+		return e, ErrNotValid
+	}
+
+	return e, nil
+}
+
+// canEnd locks the ruling and checks that it and the original allow the
+// proposal.
+func canEnd(ctx context.Context, tx pgx.Tx, id string, e Ending) error {
+	status, err := lockStatus(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+
+	if Removed(status) || (status == StatusWithdrawn && e.Change == ChangeWithdraw) {
+		return ErrNotYourStep
+	}
+
+	if e.Original == "" {
+		return nil
+	}
+
+	var orig string
+
+	err = tx.QueryRow(ctx,
+		`SELECT status FROM keyforge_learn.rulings WHERE id = $1`, e.Original,
+	).Scan(&orig)
+
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return ErrBadOriginal
+	case err != nil:
+		return fmt.Errorf("find the original: %w", err)
+	case Removed(orig):
+		return ErrBadOriginal
+	}
+
+	return nil
+}
+
+// lockStatus locks a ruling for the transaction and returns its status.
+func lockStatus(ctx context.Context, tx pgx.Tx, id string) (string, error) {
+	var status string
+
+	err := tx.QueryRow(ctx,
+		`SELECT status FROM keyforge_learn.rulings WHERE id = $1 FOR UPDATE`, id,
+	).Scan(&status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+
+	if err != nil {
+		return "", fmt.Errorf("find the ruling: %w", err)
+	}
+
+	return status, nil
+}
+
+// addEnding adds the revision of a proposal to end a ruling after latest,
+// and puts the ruling back to draft for its review.
+func addEnding(
+	ctx context.Context,
+	tx pgx.Tx,
+	id string,
+	latest Revision,
+	rv Reviewer,
+	e Ending,
+) error {
+	n := latest.Number + 1
+
+	c := latest.Content
+	if e.Change == ChangeWithdraw {
+		c.AAType = archivedType(c.AAType)
+	}
+
+	if err := addRevision(ctx, tx, id, n, e.Change, e.Note, c); err != nil {
+		return err
+	}
+
+	if err := setAuthor(ctx, tx, id, n, rv); err != nil {
+		return err
+	}
+
+	if e.Original != "" {
+		_, err := tx.Exec(ctx,
+			`UPDATE keyforge_learn.ruling_revisions SET duplicate_of = $3
+			 WHERE ruling_id = $1 AND number = $2`, id, n, e.Original)
+		if err != nil {
+			return fmt.Errorf("set the original: %w", err)
+		}
+	}
+
+	_, err := tx.Exec(ctx,
+		`UPDATE keyforge_learn.rulings SET status = 'draft', updated_at = now() WHERE id = $1`, id)
+	if err != nil {
+		return fmt.Errorf("update the ruling: %w", err)
+	}
+
+	return nil
+}
+
+// archivedType is the Archon Arcana RulesType of a withdrawn ruling, such as
+// ArchivedCommentary for Commentary. The FFG page uses ArchivedRulings.
+func archivedType(t string) string {
+	switch {
+	case strings.HasPrefix(t, "Archived"):
+		return t
+	case t == "FFGRuling":
+		return "ArchivedRulings"
+	case t == "":
+		return ""
+	}
+
+	return "Archived" + t
+}
+
+// Duplicates returns the rulings that the review merged into the ruling.
+func (s *Store) Duplicates(ctx context.Context, id string) ([]Ruling, error) {
+	if !IsUUID(id) {
+		return nil, ErrNotFound
+	}
+
+	rows, err := s.db.Query(
+		ctx,
+		rulingQuery+` WHERE r.status = 'duplicate' AND v.duplicate_of = $1 ORDER BY r.updated_at`,
+		id,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("read the duplicates: %w", err)
+	}
+
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Ruling, error) {
+		return scanRuling(row)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read the duplicates: %w", err)
+	}
+
+	return out, nil
 }

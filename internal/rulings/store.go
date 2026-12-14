@@ -60,6 +60,9 @@ type Revision struct {
 	AuthorName string
 	Note       string
 	CreatedAt  time.Time
+	// DuplicateOf is the ruling that a ChangeDuplicate revision merges this
+	// ruling into.
+	DuplicateOf string
 	Content
 }
 
@@ -76,6 +79,9 @@ type Filter struct {
 	// Reviews is ReviewsNoted for the rulings with a review note, or
 	// ReviewsChanges for the rulings with an open ask for changes.
 	Reviews string
+	// Removed adds the deleted and duplicate rulings, which a list without
+	// a Status hides.
+	Removed bool
 }
 
 // The values of Filter.Reviews.
@@ -305,7 +311,7 @@ func addRevision(
 const revisionColumns = `v.number, v.change, coalesce(v.author_id, ''), ` + authorName + `,
 	v.note, v.created_at,
 	v.question, v.answer, v.ruled_on, v.date_raw, v.aa_type, v.aa_source, v.aa_pages,
-	v.aa_option1,
+	v.aa_option1, coalesce(v.duplicate_of::text, ''),
 	coalesce((SELECT array_agg(c.card_id ORDER BY c.card_id)
 	          FROM keyforge_learn.revision_cards c WHERE c.revision_id = v.id), '{}')`
 
@@ -316,7 +322,7 @@ const authorName = `coalesce(nullif(v.author_name, ''),
 	 WHERE w.reviewer_id = v.author_id ORDER BY w.created_at DESC LIMIT 1), '')`
 
 // revisionFields is the number of columns in revisionColumns.
-const revisionFields = 15
+const revisionFields = 16
 
 // scanRevision reads the revisionColumns of a row. before and after are the
 // columns of the row around them.
@@ -331,7 +337,7 @@ func scanRevision(row pgx.Row, before []any, after ...any) (Revision, error) {
 	dest = append(dest,
 		&v.Number, &v.Change, &v.AuthorID, &v.AuthorName, &v.Note, &v.CreatedAt,
 		&v.Question, &v.Answer, &ruledOn, &v.DateRaw, &v.AAType, &v.AASource, &v.AAPages,
-		&v.AAOption1, &v.Cards)
+		&v.AAOption1, &v.DuplicateOf, &v.Cards)
 	dest = append(dest, after...)
 
 	if err := row.Scan(dest...); err != nil {
@@ -424,8 +430,11 @@ func (s *Store) List(ctx context.Context, f Filter) ([]Ruling, error) {
 		where = append(where, "r.kind = "+arg(f.Kind))
 	}
 
-	if f.Status != "" {
+	switch {
+	case f.Status != "":
 		where = append(where, "r.status = "+arg(f.Status))
+	case !f.Removed:
+		where = append(where, "r.status NOT IN ('deleted', 'duplicate')")
 	}
 
 	if len(f.Cards) > 0 {

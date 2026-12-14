@@ -58,10 +58,11 @@ type QueueView struct {
 
 // QueueErrors are the messages of the error codes of a failed verdict.
 var QueueErrors = map[string]string{
-	"stale": "The ruling changed after you opened it. Read the new revision.",
-	"step":  "The ruling does not wait for you now. Somebody may have reviewed it first.",
-	"same":  "The edit does not change the text.",
-	"empty": "Write the text of the ruling.",
+	"stale":    "The ruling changed after you opened it. Read the new revision.",
+	"step":     "The ruling does not wait for you now. Somebody may have reviewed it first.",
+	"same":     "The edit does not change the text.",
+	"empty":    "Write the text of the ruling.",
+	"original": "The original ruling was not found. Paste its link or its ID, and not a deleted ruling or this ruling.",
 }
 
 // QueueDone are the messages of a verdict that worked.
@@ -73,6 +74,7 @@ var QueueDone = map[string]string{
 	"edited":                "Saved. Your edit is a new revision, and it needs new judge approvals.",
 	"created":               "Saved. The ruling is a draft and waits for the judges.",
 	"retracted":             "Saved. Your verdict is taken back, and you can review the ruling again.",
+	"ended":                 "Saved. The proposal is a new revision, and it needs judge approvals and an editor.",
 	"dismissed":             "Saved. The request for changes is dismissed, and the ruling waits for the review again.",
 }
 

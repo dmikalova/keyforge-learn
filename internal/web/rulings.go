@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -247,11 +248,46 @@ func (r RulingItem) Label() string {
 		return kind
 	}
 
+	switch r.Latest.Change {
+	case rulings.ChangeWithdraw:
+		return "Withdraw " + kind
+	case rulings.ChangeDelete:
+		return "Delete " + kind
+	case rulings.ChangeDuplicate:
+		return "Duplicate " + kind
+	}
+
 	if r.Proposal == "new" {
 		return "New " + kind
 	}
 
 	return "Edit " + kind
+}
+
+// EndNotice says what a proposal to end the ruling does, or what its end
+// did. It is "" for any other ruling.
+func (r RulingItem) EndNotice() string {
+	waiting := r.Status == rulings.StatusDraft || r.Status == rulings.StatusInReview
+
+	switch {
+	case waiting && r.Latest.Change == rulings.ChangeWithdraw:
+		return "This revision proposes to withdraw the ruling. When an editor publishes it, " +
+			"the export marks it as archived on Archon Arcana."
+	case waiting && r.Latest.Change == rulings.ChangeDelete:
+		return "This revision proposes to delete the ruling. When an editor publishes it, " +
+			"the lists hide it and the export removes it from Archon Arcana."
+	case waiting && r.Latest.Change == rulings.ChangeDuplicate:
+		return "This revision proposes to merge the ruling into the original ruling as a " +
+			"duplicate. When an editor publishes it, the ruling shows in the history of the " +
+			"original, and the export removes it from Archon Arcana."
+	case r.Status == rulings.StatusDeleted:
+		return "The review deleted this ruling. The lists hide it, and the export removes it " +
+			"from Archon Arcana."
+	case r.Status == rulings.StatusDuplicate:
+		return "The review merged this ruling into the original ruling as a duplicate."
+	}
+
+	return ""
 }
 
 // Changes reports whether the diffs from Base change the text.
@@ -291,8 +327,11 @@ type RulingView struct {
 	Progress rulings.Progress
 	// Editable is true while the ruling is in the review.
 	Editable bool
-	Error    string
-	Done     string
+	// Endable is true while a reviewer can propose to withdraw or delete
+	// the ruling, or to merge it into another one.
+	Endable bool
+	Error   string
+	Done    string
 	// EditOpen shows the edit form open, after an error of the form.
 	EditOpen bool
 	Tabs     Tabs
@@ -322,6 +361,10 @@ func waitText(r RulingView) string {
 		return "It waits for an editor who did not write it."
 	case rulings.StatusWithdrawn:
 		return "It is withdrawn."
+	case rulings.StatusDeleted:
+		return "It is deleted."
+	case rulings.StatusDuplicate:
+		return "It is a duplicate of another ruling."
 	}
 
 	return "It is published. Propose a change to start a new revision."
@@ -416,6 +459,12 @@ func changeLabel(c string) string {
 		return "wording change"
 	case rulings.ChangeMetadata:
 		return "cards, date or source change"
+	case rulings.ChangeWithdraw:
+		return "withdrawal proposal"
+	case rulings.ChangeDelete:
+		return "deletion proposal"
+	case rulings.ChangeDuplicate:
+		return "duplicate proposal"
 	}
 
 	return c
@@ -467,6 +516,8 @@ type RevisionItem struct {
 	// RawQuestion and RawAnswer are the wikitext, for the edit form.
 	RawQuestion string
 	RawAnswer   string
+	// DuplicateOf is the original ruling of a duplicate proposal.
+	DuplicateOf string
 }
 
 // ReviewList is the list page of the review.
@@ -488,7 +539,7 @@ var (
 	ReviewKinds    = []string{rulings.KindFAQ, rulings.KindRuling, rulings.KindCommentary}
 	ReviewStatuses = []string{
 		rulings.StatusDraft, rulings.StatusInReview, rulings.StatusPublished,
-		rulings.StatusWithdrawn,
+		rulings.StatusWithdrawn, rulings.StatusDeleted, rulings.StatusDuplicate,
 	}
 )
 
@@ -557,6 +608,10 @@ type HistoryEntry struct {
 	// Origin is the source text of the first revision of a proposal.
 	Origin  OriginItem
 	Reviews []ReviewItem
+	// Duplicate is the ID of a ruling that the review merged into this one.
+	// Rev is then its newest revision.
+	Duplicate string
+	at        time.Time
 }
 
 // NewHistory makes the history of a ruling from its revisions and reviews,
@@ -565,12 +620,13 @@ func NewHistory(
 	ru rulings.Ruling,
 	revs []rulings.Revision,
 	reviews []rulings.Review,
+	dups []rulings.Ruling,
 	snap *cards.Snapshot,
 ) []HistoryEntry {
-	out := make([]HistoryEntry, 0, len(revs))
+	out := make([]HistoryEntry, 0, len(revs)+len(dups))
 
 	for i, v := range revs {
-		e := HistoryEntry{Rev: NewRevisionItem(v, snap)}
+		e := HistoryEntry{Rev: NewRevisionItem(v, snap), at: v.CreatedAt}
 
 		if i+1 < len(revs) {
 			prev := revs[i+1]
@@ -596,7 +652,29 @@ func NewHistory(
 		out = append(out, e)
 	}
 
+	for _, d := range dups {
+		out = append(out, HistoryEntry{
+			Rev: NewRevisionItem(d.Latest, snap), Duplicate: d.ID, at: d.UpdatedAt,
+		})
+	}
+
+	slices.SortStableFunc(out, func(a, b HistoryEntry) int { return b.at.Compare(a.at) })
+
 	return out
+}
+
+// revisionCount returns the number of revisions in the history, without
+// the merged duplicates.
+func revisionCount(h []HistoryEntry) int {
+	n := 0
+
+	for _, e := range h {
+		if e.Duplicate == "" {
+			n++
+		}
+	}
+
+	return n
 }
 
 // reviewCount returns the number of reviews in the history.
@@ -639,6 +717,7 @@ func NewRevisionItem(v rulings.Revision, snap *cards.Snapshot) RevisionItem {
 
 		RawQuestion: v.Question,
 		RawAnswer:   v.Answer,
+		DuplicateOf: v.DuplicateOf,
 	}
 
 	if v.RuledOn != nil {
@@ -703,6 +782,10 @@ func statusLabel(s string) string {
 		return "Published"
 	case rulings.StatusWithdrawn:
 		return "Withdrawn"
+	case rulings.StatusDeleted:
+		return "Deleted"
+	case rulings.StatusDuplicate:
+		return "Duplicate"
 	}
 
 	return s

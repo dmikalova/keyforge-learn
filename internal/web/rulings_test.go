@@ -5,6 +5,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
@@ -29,7 +30,19 @@ func TestRulingItemEdit(t *testing.T) {
 	}, []rulings.Review{
 		{Revision: 2, ReviewerName: "Judge One", Role: rulings.RoleJudge,
 			Verdict: rulings.VerdictChanges, Note: "Say who steals."},
+	}, []rulings.Ruling{
+		{
+			ID:        "d1",
+			Status:    rulings.StatusDuplicate,
+			UpdatedAt: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+			Latest: rulings.Revision{Change: rulings.ChangeDuplicate, Note: "Same as this one.",
+				Content: rulings.Content{Answer: "It takes 2 Æmber."}},
+		},
 	}, nil)
+
+	if len(h) != 3 || h[0].Duplicate != "d1" {
+		t.Fatalf("the duplicate is not first: %+v", h)
+	}
 
 	var b bytes.Buffer
 	if err := history(h).Render(context.Background(), &b); err != nil {
@@ -42,6 +55,9 @@ func TestRulingItemEdit(t *testing.T) {
 		"<strong>Note:</strong> Clearer.",
 		"Say who steals.",
 		"2 revisions, 1 review",
+		"Duplicate merged into this ruling",
+		"It takes 2 Æmber.",
+		"Same as this one.",
 	} {
 		if !bytes.Contains(b.Bytes(), []byte(want)) {
 			t.Errorf("history has no %q", want)

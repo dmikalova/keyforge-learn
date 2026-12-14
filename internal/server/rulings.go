@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -42,6 +43,14 @@ type Rulings interface {
 	Servers(ctx context.Context) ([]rulings.Server, error)
 	SetAssessments(ctx context.Context, guildID string, on bool, by string) error
 	Import(ctx context.Context, ims []rulings.Imported) (rulings.ImportStats, error)
+	ProposeEnd(
+		ctx context.Context,
+		id string,
+		base int,
+		rv rulings.Reviewer,
+		e rulings.Ending,
+	) error
+	Duplicates(ctx context.Context, id string) ([]rulings.Ruling, error)
 }
 
 // reviewRoles are the login roles that open the review.
@@ -71,6 +80,7 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("POST "+web.ReviewPath+"/{id}/edit", sameSite(guard(s.reviewEdit)))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/dismiss", sameSite(guard(s.reviewDismiss)))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/retract", sameSite(guard(s.reviewRetract)))
+	mux.Handle("POST "+web.ReviewPath+"/{id}/end", sameSite(guard(s.reviewEnd)))
 
 	admin := func(h http.HandlerFunc) http.Handler {
 		if s.rulings == nil {
@@ -214,11 +224,17 @@ func (s *Server) rulingView(
 		Related:  related,
 		Step:     rulings.StepFor(ru, reviews, reviewer(r)),
 		Progress: rulings.ProgressOf(ru, reviews),
-		Editable: ru.Status != rulings.StatusWithdrawn,
+		Editable: ru.Status != rulings.StatusWithdrawn && !rulings.Removed(ru.Status),
+		Endable:  !rulings.Removed(ru.Status),
 		EditOpen: web.EditErrors[q.Get("error")],
 	}
 
-	out.History = web.NewHistory(ru, revs, reviews, snap)
+	dups, err := s.rulings.Duplicates(ctx, ru.ID)
+	if err != nil {
+		return web.RulingView{}, err
+	}
+
+	out.History = web.NewHistory(ru, revs, reviews, dups, snap)
 
 	return out, nil
 }
@@ -326,6 +342,56 @@ func (s *Server) reviewEdit(w http.ResponseWriter, r *http.Request) {
 		// The edit is a new draft: the ruling page shows its new step.
 		http.Redirect(w, r, web.RulingURL(r.PathValue("id"))+"?done=edited", http.StatusSeeOther)
 	}
+}
+
+// reviewEnd saves a proposal to withdraw or delete a ruling, or to merge it
+// into another ruling as a duplicate.
+func (s *Server) reviewEnd(w http.ResponseWriter, r *http.Request) {
+	base, err := strconv.Atoi(r.PostFormValue("revision"))
+	if err != nil {
+		http.Error(w, "the form is not valid", http.StatusBadRequest)
+
+		return
+	}
+
+	err = s.rulings.ProposeEnd(r.Context(), r.PathValue("id"), base, reviewer(r), rulings.Ending{
+		Change:   r.PostFormValue("change"),
+		Original: uuidIn(r.PostFormValue("original")),
+		Note:     strings.TrimSpace(r.PostFormValue("note")),
+	})
+
+	switch {
+	case errors.Is(err, rulings.ErrNotFound):
+		http.Error(w, "no ruling has this ID", http.StatusNotFound)
+	case errors.Is(err, rulings.ErrNotValid):
+		http.Error(w, "the form is not valid", http.StatusBadRequest)
+	case errors.Is(err, rulings.ErrBadOriginal):
+		backTo(w, r, "error", "original")
+	case errors.Is(err, rulings.ErrStale):
+		backTo(w, r, "error", "stale")
+	case errors.Is(err, rulings.ErrNotYourStep):
+		backTo(w, r, "error", "step")
+	case err != nil:
+		s.log.Error("save a proposal to end a ruling", "error", err)
+		http.Error(w, "the proposal could not be saved", http.StatusInternalServerError)
+	default:
+		http.Redirect(w, r, web.RulingURL(r.PathValue("id"))+"?done=ended", http.StatusSeeOther)
+	}
+}
+
+// uuidRe finds a ruling ID in a pasted link.
+var uuidRe = regexp.MustCompile(
+	`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`,
+)
+
+// uuidIn returns the last ruling ID in a pasted ID or link, or the text.
+func uuidIn(s string) string {
+	all := uuidRe.FindAllString(s, -1)
+	if len(all) == 0 {
+		return strings.TrimSpace(s)
+	}
+
+	return strings.ToLower(all[len(all)-1])
 }
 
 // reviewDismiss dismisses the requests for changes of the newest revision.
@@ -501,7 +567,7 @@ func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
 
 	var list []rulings.Ruling
 	if err == nil && !e.Missing {
-		list, err = s.rulings.List(ctx, rulings.Filter{Kind: p.Kind})
+		list, err = s.rulings.List(ctx, rulings.Filter{Kind: p.Kind, Removed: true})
 	}
 
 	if err != nil {

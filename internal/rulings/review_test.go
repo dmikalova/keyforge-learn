@@ -570,3 +570,133 @@ func TestCreate(t *testing.T) {
 		t.Fatalf("dismissed changes still match: %d, %v", len(list), err)
 	}
 }
+
+func TestProposeEnd(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+
+	im := imported("aa-faq:0", "Yes.")
+	im.Revision.AAType = "FAQ"
+
+	if _, err := s.Import(
+		ctx,
+		[]Imported{im, imported("aa-faq:1", "No."), draft("sheet:2")},
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	byKey := func() map[string]Ruling {
+		t.Helper()
+
+		list, err := s.List(ctx, Filter{Removed: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		out := map[string]Ruling{}
+		for _, r := range list {
+			out[r.ImportKey] = r
+		}
+
+		return out
+	}
+
+	j1 := Reviewer{ID: "j1", Name: "Judge One", Judge: true}
+	j2 := Reviewer{ID: "j2", Name: "Judge Two", Judge: true}
+	ed := Reviewer{ID: "e1", Name: "Editor", Editor: true}
+
+	publish := func(id string, rev int) string {
+		t.Helper()
+
+		var status string
+
+		for _, rv := range []Reviewer{j1, j2, ed} {
+			st, err := s.AddReview(ctx, id, rev, rv, VerdictApprove, "")
+			if err != nil {
+				t.Fatalf("approve %s as %s: %v", id, rv.ID, err)
+			}
+
+			status = st
+		}
+
+		return status
+	}
+
+	rs := byKey()
+	faq, other, sheet := rs["aa-faq:0"], rs["aa-faq:1"], rs["sheet:2"]
+
+	if err := s.ProposeEnd(
+		ctx,
+		faq.ID,
+		1,
+		j1,
+		Ending{Change: ChangeWithdraw, Note: "Old."},
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	if st := publish(faq.ID, 2); st != StatusWithdrawn {
+		t.Errorf("withdraw: status = %s", st)
+	}
+
+	if r := byKey()["aa-faq:0"]; r.Latest.AAType != "ArchivedFAQ" ||
+		r.Latest.Change != ChangeWithdraw {
+		t.Errorf("withdrawn revision = %+v", r.Latest)
+	}
+
+	if err := s.ProposeEnd(
+		ctx,
+		faq.ID,
+		2,
+		j1,
+		Ending{Change: ChangeWithdraw},
+	); !errors.Is(
+		err,
+		ErrNotYourStep,
+	) {
+		t.Errorf("withdraw twice: %v", err)
+	}
+
+	if err := s.ProposeEnd(ctx, faq.ID, 2, j1, Ending{Change: ChangeDelete}); err != nil {
+		t.Fatal(err)
+	}
+
+	if st := publish(faq.ID, 3); st != StatusDeleted {
+		t.Errorf("delete: status = %s", st)
+	}
+
+	if list, _ := s.List(ctx, Filter{}); len(list) != 2 {
+		t.Errorf("a list shows a deleted ruling: %d rulings", len(list))
+	}
+
+	for _, orig := range []string{sheet.ID, faq.ID, "nope"} {
+		err := s.ProposeEnd(ctx, sheet.ID, 1, j1, Ending{Change: ChangeDuplicate, Original: orig})
+		if !errors.Is(err, ErrBadOriginal) {
+			t.Errorf("duplicate of %s: %v", orig, err)
+		}
+	}
+
+	if err := s.ProposeEnd(
+		ctx,
+		sheet.ID,
+		1,
+		j1,
+		Ending{Change: ChangeDuplicate, Original: other.ID},
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	if st := publish(sheet.ID, 2); st != StatusDuplicate {
+		t.Errorf("duplicate: status = %s", st)
+	}
+
+	dups, err := s.Duplicates(ctx, other.ID)
+	if err != nil || len(dups) != 1 || dups[0].ID != sheet.ID ||
+		dups[0].Latest.DuplicateOf != other.ID {
+		t.Errorf("duplicates = %+v, %v", dups, err)
+	}
+
+	if err := s.Revise(ctx, sheet.ID, 2, j1, "Q", "A", ""); !errors.Is(err, ErrNotYourStep) {
+		t.Errorf("revise a duplicate: %v", err)
+	}
+}

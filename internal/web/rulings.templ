@@ -111,6 +111,9 @@ templ rulingDetail(r RulingView, from string) {
 		if r.Editable {
 			@editForm(r.Item, from, r.EditOpen)
 		}
+		if r.Endable {
+			@endForms(r.Item, from)
+		}
 	</section>
 	@history(r.History)
 	@relatedList(r.Related)
@@ -137,6 +140,14 @@ templ rulingCard(r RulingItem, link bool) {
 				<a class="ruling-open" href={ templ.SafeURL(RulingURL(r.ID)) }>Open</a>
 			}
 		</p>
+		if n := r.EndNotice(); n != "" {
+			<p class="review-notice">
+				{ n }
+				if r.Latest.DuplicateOf != "" {
+					<a href={ templ.SafeURL(RulingURL(r.Latest.DuplicateOf)) }>Open the original ruling</a>
+				}
+			</p>
+		}
 		@revisionBody(r.Latest)
 	</article>
 }
