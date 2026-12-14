@@ -282,13 +282,14 @@ templ ExportPage(v PageView, e ExportView) {
 					<p class="review-notice" role="status">Archon Arcana could not be read now, so the export starts from the import of { e.Imported }. Reload the page to try again.</p>
 				}
 				if e.Unimported > 0 {
-					<p class="review-notice" role="status">Archon Arcana has { countText(e.Unimported, "ruling") } after the import of { e.Imported }. The export keeps them. Run the import again to review them.</p>
+					<p class="review-notice" role="status">Archon Arcana has { countText(e.Unimported, "ruling") } that the import of { e.Imported } does not have. The export keeps them. Import each one below.</p>
 				}
 				<p class="small" role="status">
 					{ countText(e.Count(rulings.BlockOurs), "review change") },
 					{ countText(e.Count(rulings.BlockNew), "new ruling") },
 					{ countText(e.Count(rulings.BlockAA), "Archon Arcana change") },
-					{ countText(e.Count(rulings.BlockBoth), "conflict") }.
+					{ countText(e.Count(rulings.BlockBoth), "conflict") },
+					{ countText(e.Count(rulings.BlockAANew), "new Archon Arcana ruling") }.
 				</p>
 				<ol class="small">
 					<li>Review each change below.</li>
@@ -338,17 +339,19 @@ templ exportBlocks(e ExportView) {
 					if b.Index >= 0 {
 						<span class="small muted">Block { itoa(b.Index + 1) }</span>
 					}
-					<a class="small" href={ templ.SafeURL(ReviewPath + "/" + b.RulingID) }>Open the ruling</a>
+					if b.RulingID != "" {
+						<a class="small" href={ templ.SafeURL(ReviewPath + "/" + b.RulingID) }>Open the ruling</a>
+					}
 				</header>
 				<p class="small">{ blockNote(b.State) }</p>
 				<div class="block-panes">
 					if b.State != rulings.BlockNew {
-						<div class="block-pane pane-del">
+						<div class={ "block-pane", templ.KV("pane-del", b.State != rulings.BlockAANew) }>
 							<h3 class="small">Archon Arcana now</h3>
 							<pre>@diffSide(b.Diff, rulings.DiffDelete)</pre>
 						</div>
 					}
-					if b.State != rulings.BlockRemoved {
+					if b.State != rulings.BlockRemoved && b.State != rulings.BlockAANew {
 						<div class="block-pane pane-ins">
 							<h3 class="small">Review</h3>
 							<pre>@diffSide(b.Diff, rulings.DiffInsert)</pre>
@@ -358,7 +361,7 @@ templ exportBlocks(e ExportView) {
 				if canTake(b.State) {
 					<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + e.Page.Key + "/take") }>
 						<input type="hidden" name="index" value={ itoa(b.Index) }/>
-						<button type="submit" class="button">Take the Archon Arcana text</button>
+						<button type="submit" class="button">{ takeLabel(b.State) }</button>
 					</form>
 				}
 			</article>

@@ -1,6 +1,7 @@
 package rulings
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -86,7 +87,8 @@ func TestBuildNewAndUnimported(t *testing.T) {
 	live := page + "\n==FAQ==\n{{RuleData\n|RulesText=Later?//No.\n}}"
 
 	b := Build(live, page, p, list)
-	if len(b.Changes) != 1 || b.Changes[0].State != BlockNew || b.Changes[0].Index != -1 {
+	if len(b.Changes) != 2 || b.Changes[0].State != BlockAANew || b.Changes[0].Index != 2 ||
+		b.Changes[1].State != BlockNew || b.Changes[1].Index != -1 {
 		t.Fatalf("changes = %+v", b.Changes)
 	}
 
@@ -152,12 +154,33 @@ func TestBuildShifted(t *testing.T) {
 		t.Errorf("unimported = %d", b.Unimported)
 	}
 
-	if len(b.Changes) != 1 || b.Changes[0].RulingID != "r1" || b.Changes[0].Index != 2 {
+	if len(b.Changes) != 2 || b.Changes[0].State != BlockAANew || b.Changes[1].RulingID != "r1" ||
+		b.Changes[1].Index != 2 {
 		t.Fatalf("changes = %+v", b.Changes)
 	}
 
 	if !strings.Contains(b.Text, "|RulesText=A changed comment.") ||
 		!strings.Contains(b.Text, "First?//Yes.") {
 		t.Errorf("text =\n%s", b.Text)
+	}
+}
+
+func TestInsertBlock(t *testing.T) {
+	saved := "==FAQ==\n{{RuleData\n|RulesText=A?//1.\n}}\n==FAQ==\n{{RuleData\n|RulesText=C?//3.\n}}\n"
+	live := "==FAQ==\n{{RuleData\n|RulesText=A?//1.\n}}\n==FAQ==\n{{RuleData\n|RulesText=B?//2.\n}}\n" +
+		"==FAQ==\n{{RuleData\n|RulesText=C?//3.\n}}\n"
+
+	out, n, err := InsertBlock(saved, live, 1)
+	if err != nil || n != 1 || out != live {
+		t.Fatalf("insert = %q, %d, %v", out, n, err)
+	}
+
+	if _, _, err := InsertBlock(saved, live, 0); !errors.Is(err, ErrNotFound) {
+		t.Errorf("an imported block: %v", err)
+	}
+
+	first := "==FAQ==\n{{RuleData\n|RulesText=Z?//0.\n}}\n" + saved
+	if _, _, err := InsertBlock(saved, first, 0); !errors.Is(err, ErrNoPlace) {
+		t.Errorf("a first block: %v", err)
 	}
 }

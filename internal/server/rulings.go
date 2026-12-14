@@ -51,6 +51,7 @@ type Rulings interface {
 		e rulings.Ending,
 	) error
 	Duplicates(ctx context.Context, id string) ([]rulings.Ruling, error)
+	SyncPage(ctx context.Context, page, source string) error
 }
 
 // reviewRoles are the login roles that open the review.
@@ -641,17 +642,33 @@ func (s *Server) exportTake(w http.ResponseWriter, r *http.Request) {
 	}
 
 	align := rulings.AlignBlocks(rulings.ParseRuleData(source), rulings.ParseRuleData(live))
-	if align[i] < 0 {
-		http.Error(
-			w,
-			"the import does not have this block yet: run the import",
-			http.StatusConflict,
-		)
 
-		return
+	j := align[i]
+	if j < 0 {
+		// A ruling that is new on Archon Arcana goes into the saved import
+		// first, so that it has an import key.
+		saved, n, err := rulings.InsertBlock(source, live, i)
+		if err != nil {
+			http.Error(
+				w,
+				"the import has no place for this block: run the import",
+				http.StatusConflict,
+			)
+
+			return
+		}
+
+		if err := s.rulings.SyncPage(ctx, p.Key, saved); err != nil {
+			s.log.Error("save the page with a new block", "page", p.Key, "error", err)
+			http.Error(w, "the change could not be saved", http.StatusInternalServerError)
+
+			return
+		}
+
+		j = n
 	}
 
-	rd.Index = align[i]
+	rd.Index = j
 
 	ims := rulings.FromRuleData(p.Key, []rulings.RuleData{rd}, s.matcher())
 	if _, err := s.rulings.Import(ctx, ims); err != nil {

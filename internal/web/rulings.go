@@ -54,10 +54,12 @@ type ExportBlock struct {
 func NewExportBlocks(cs []rulings.BlockChange) []ExportBlock {
 	out := make([]ExportBlock, 0, len(cs))
 	for _, c := range cs {
-		out = append(out, ExportBlock{
-			BlockChange: c,
-			Diff:        exactChars(rulings.Diff(trimLines(c.Live), trimLines(c.Ours))),
-		})
+		diff := exactChars(rulings.Diff(trimLines(c.Live), trimLines(c.Ours)))
+		if c.State == rulings.BlockAANew {
+			diff = []rulings.DiffPart{{Op: rulings.DiffSame, Text: trimLines(c.Live)}}
+		}
+
+		out = append(out, ExportBlock{BlockChange: c, Diff: diff})
 	}
 
 	return out
@@ -152,6 +154,9 @@ func blockNote(state string) string {
 		return "Both the review and Archon Arcana changed this ruling. " +
 			"The export writes the review text, which removes the Archon Arcana edit. " +
 			"Take the Archon Arcana text to publish their edit here instead, with no review."
+	case rulings.BlockAANew:
+		return "Archon Arcana has this ruling, and the import does not. The export keeps it. " +
+			"Import it to add it here as a published ruling, with no review."
 	case rulings.BlockRemoved:
 		return "The review deleted this ruling or merged it into another. " +
 			"The export removes its block from the page."
@@ -171,6 +176,8 @@ func blockStateTag(state string) string {
 		return "Archon Arcana change"
 	case rulings.BlockBoth:
 		return "Conflict"
+	case rulings.BlockAANew:
+		return "New on Archon Arcana"
 	case rulings.BlockRemoved:
 		return "Removed"
 	case rulings.BlockNew:
@@ -183,7 +190,17 @@ func blockStateTag(state string) string {
 // canTake reports whether a reviewer can take the Archon Arcana text of a
 // block of the state.
 func canTake(state string) bool {
-	return state == rulings.BlockAA || state == rulings.BlockBoth
+	return state == rulings.BlockAA || state == rulings.BlockBoth || state == rulings.BlockAANew
+}
+
+// takeLabel is the text of the button that takes the Archon Arcana text of
+// a block.
+func takeLabel(state string) string {
+	if state == rulings.BlockAANew {
+		return "Import this ruling"
+	}
+
+	return "Take the Archon Arcana text"
 }
 
 // ExportPages are the pages of the export links.

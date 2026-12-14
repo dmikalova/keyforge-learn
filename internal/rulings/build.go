@@ -1,6 +1,9 @@
 package rulings
 
-import "strings"
+import (
+	"errors"
+	"strings"
+)
 
 // The states of a BlockChange: who changed the block since the import.
 const (
@@ -16,6 +19,9 @@ const (
 	// BlockNew is a published ruling that the page does not have yet. The
 	// export adds it at the end.
 	BlockNew = "new"
+	// BlockAANew is a block that Archon Arcana has and the import does not.
+	// The export keeps it.
+	BlockAANew = "aa-new"
 	// BlockRemoved is a block of a ruling that the review deleted or merged
 	// into another. The export removes the block.
 	BlockRemoved = "removed"
@@ -70,6 +76,9 @@ func Build(live, imported string, p AAPage, list []Ruling) Built {
 
 		if j < 0 {
 			out.Unimported++
+			out.Changes = append(out.Changes, BlockChange{
+				State: BlockAANew, Index: i, Live: live[sp[0]:sp[1]], Export: live[sp[0]:sp[1]],
+			})
 
 			continue
 		}
@@ -238,4 +247,34 @@ func LiveBlock(source string, i int) (RuleData, bool) {
 	}
 
 	return RuleData{}, false
+}
+
+// ErrNoPlace is a new live block with no imported block before it, so the
+// saved import has no place for it.
+var ErrNoPlace = errors.New("the block has no imported block before it")
+
+// InsertBlock adds the live block i, which the saved import does not have,
+// to the saved source after the imported block of the live block before it.
+// It returns the new saved source and the index of the block in it.
+func InsertBlock(saved, live string, i int) (string, int, error) {
+	align := AlignBlocks(ParseRuleData(saved), ParseRuleData(live))
+	liveSpans, savedSpans := ruleDataSpans(live), ruleDataSpans(saved)
+
+	if i < 0 || i >= len(align) || i >= len(liveSpans) || align[i] >= 0 {
+		return "", 0, ErrNotFound
+	}
+
+	k := i - 1
+	for k >= 0 && align[k] < 0 {
+		k--
+	}
+
+	if k < 0 {
+		return "", 0, ErrNoPlace
+	}
+
+	at := savedSpans[align[k]][1]
+	text := live[liveSpans[k][1]:liveSpans[i][1]]
+
+	return saved[:at] + text + saved[at:], align[k] + 1, nil
 }

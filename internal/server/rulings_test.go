@@ -37,6 +37,8 @@ type fakeRulings struct {
 	imports *[]rulings.Imported
 	// ends records each ProposeEnd as "id base change original note".
 	ends *[]string
+	// synced records each SyncPage as "page source".
+	synced *[]string
 }
 
 func (f fakeRulings) ProposeEnd(
@@ -62,6 +64,14 @@ func (f fakeRulings) ProposeEnd(
 			*f.ends,
 			fmt.Sprintf("%s %d %s %s %s", id, base, e.Change, e.Original, e.Note),
 		)
+	}
+
+	return nil
+}
+
+func (f fakeRulings) SyncPage(_ context.Context, page, source string) error {
+	if f.synced != nil {
+		*f.synced = append(*f.synced, page+" "+source)
 	}
 
 	return nil
@@ -1026,8 +1036,17 @@ func TestExportDiff(t *testing.T) {
 			},
 			nil,
 		},
-		{"new on AA", more, nil,
-			[]string{"Archon Arcana has 1 ruling after the import"}, nil},
+		{
+			"new on AA",
+			more,
+			nil,
+			[]string{
+				"Archon Arcana has 1 ruling that the import",
+				"New on Archon Arcana",
+				"Import this ruling",
+			},
+			nil,
+		},
 		{"no blank line", tight, nil,
 			[]string{"Whitespace changes (1)"}, nil},
 		{"AA down", "", errors.New("down"),
@@ -1119,6 +1138,7 @@ func TestExportTake(t *testing.T) {
 		t.Errorf("missing block: %d", rec.Code)
 	}
 
+	// Block 0 is new on Archon Arcana with no imported block before it.
 	form := url.Values{"index": {"0"}}
 	if rec := postAs(
 		h,
@@ -1128,5 +1148,54 @@ func TestExportTake(t *testing.T) {
 		"same-origin",
 	); rec.Code != http.StatusConflict {
 		t.Errorf("block not in the import: %d", rec.Code)
+	}
+}
+
+func TestExportImportNew(t *testing.T) {
+	c, err := content.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var (
+		ims    []rulings.Imported
+		synced []string
+	)
+
+	store := fakeRulings{imports: &ims, synced: &synced}
+	src, _, _ := store.Page(context.Background(), rulings.PageFAQ)
+	live := src + "==FAQ==\n{{RuleData\n|RulesText=Later?//Yes.\n|RulesType=FAQ\n}}\n"
+	h := New(Options{
+		Content: c, PreviewImages: blankImage, Rulings: store,
+		Auth: client.New(client.Config{Keys: client.StaticKeys{"k1": pub}}),
+		AASource: func(context.Context, rulings.AAPage) (string, error) {
+			return live, nil
+		},
+	}).Handler()
+	editor := token(t, priv, client.RoleRulingsEditor)
+
+	form := url.Values{"index": {"1"}}
+	if rec := postAs(
+		h,
+		"/rulings/export/aa-faq/take",
+		editor,
+		form,
+		"same-origin",
+	); rec.Code != http.StatusSeeOther {
+		t.Fatalf("import: %d", rec.Code)
+	}
+
+	if len(synced) != 1 || synced[0] != "aa-faq "+live {
+		t.Errorf("synced = %q", synced)
+	}
+
+	if len(ims) != 1 || ims[0].ImportKey != "aa-faq:1" || ims[0].Revision.Answer != "Yes." ||
+		ims[0].Status != rulings.StatusPublished {
+		t.Errorf("imports = %+v", ims)
 	}
 }

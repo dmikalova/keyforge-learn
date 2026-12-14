@@ -2127,6 +2127,10 @@ ol.steps li::before {
   overflow-wrap: anywhere;
 }
 
+.block-pane pre {
+  background: var(--card-high);
+}
+
 .pane-del pre {
   background: color-mix(in srgb, var(--error-container) 35%, transparent);
 }
