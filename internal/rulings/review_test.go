@@ -76,6 +76,11 @@ func TestReviewFlow(t *testing.T) {
 		t.Fatalf("an editor got a draft: %v", err)
 	}
 
+	if w, err := s.Waiting(ctx); err != nil || len(w) != 2 || w[0].Ruling.ImportKey != "sheet:2" ||
+		w[0].Role != RoleJudge || w[1].Ruling.Latest.Answer != "A note on sheet:3" {
+		t.Fatalf("waiting %+v, %v", w, err)
+	}
+
 	q := next(j1)
 	if q.Ruling.ImportKey != "sheet:2" || q.Role != RoleJudge || q.Waiting != 2 ||
 		q.Approvals != 0 {
@@ -151,6 +156,12 @@ func TestReviewFlow(t *testing.T) {
 
 	if _, err := s.Next(ctx, j1); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("a ruling with changes asked stays in the queue: %v", err)
+	}
+
+	// The published ruling and the ruling with changes asked wait for
+	// nothing.
+	if w, err := s.Waiting(ctx); err != nil || len(w) != 0 {
+		t.Fatalf("waiting %+v, %v", w, err)
 	}
 
 	revs, err := s.Reviews(ctx, id)

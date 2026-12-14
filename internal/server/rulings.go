@@ -28,6 +28,7 @@ type Rulings interface {
 		ctx context.Context, id string, revision int, rv rulings.Reviewer, verdict, note string,
 	) (string, error)
 	Reviews(ctx context.Context, id string) ([]rulings.Review, error)
+	Waiting(ctx context.Context) ([]rulings.Queued, error)
 }
 
 // reviewRoles are the login roles that open the review.

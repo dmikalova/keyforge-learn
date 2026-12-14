@@ -46,6 +46,9 @@ type Options struct {
 	// Auth checks the login token and the roles of the review. Nil is the
 	// production login service.
 	Auth *client.Client
+	// BotSecret is the bearer secret of the Discord bot for the bot API.
+	// Empty turns the API off.
+	BotSecret string
 	// PreviewImages loads the images of the chapter previews. Nil gets them
 	// from the public bucket; tests set it.
 	PreviewImages kfpreview.Images
@@ -53,32 +56,34 @@ type Options struct {
 
 // Server serves the guide and the glossary.
 type Server struct {
-	content  *content.Content
-	feedback *feedback.Handler
-	submit   *feedback.Handler
-	groups   Groups
-	log      *slog.Logger
-	kinds    []web.KindCount
-	cards    Cards
-	pages    atomic.Pointer[pages]
-	og       *chapterPreviews
-	rulings  Rulings
-	auth     *client.Client
+	content   *content.Content
+	feedback  *feedback.Handler
+	submit    *feedback.Handler
+	groups    Groups
+	log       *slog.Logger
+	kinds     []web.KindCount
+	cards     Cards
+	pages     atomic.Pointer[pages]
+	og        *chapterPreviews
+	rulings   Rulings
+	auth      *client.Client
+	botSecret string
 }
 
 // New returns a Server.
 func New(o Options) *Server {
 	s := &Server{
-		content:  o.Content,
-		feedback: o.Feedback,
-		submit:   o.Submissions,
-		groups:   o.Groups,
-		log:      o.Logger,
-		kinds:    web.KindCounts(o.Content.Entries),
-		cards:    o.Cards,
-		og:       newChapterPreviews(o.PreviewImages),
-		rulings:  o.Rulings,
-		auth:     o.Auth,
+		content:   o.Content,
+		feedback:  o.Feedback,
+		submit:    o.Submissions,
+		groups:    o.Groups,
+		log:       o.Logger,
+		kinds:     web.KindCounts(o.Content.Entries),
+		cards:     o.Cards,
+		og:        newChapterPreviews(o.PreviewImages),
+		rulings:   o.Rulings,
+		botSecret: o.BotSecret,
+		auth:      o.Auth,
 	}
 
 	if s.auth == nil {
@@ -155,6 +160,7 @@ func (s *Server) Handler() http.Handler {
 	}
 
 	s.reviewRoutes(mux)
+	s.botRoutes(mux)
 
 	// Every other path gets the 404 page: the home page with a notice.
 	mux.Handle("GET /", s.notFound())

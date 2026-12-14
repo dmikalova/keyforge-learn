@@ -281,3 +281,98 @@ func (s *Store) Reviews(ctx context.Context, id string) ([]Review, error) {
 
 	return out, nil
 }
+
+// waitingQuery lists every ruling that waits for a review step, in queue
+// order. A ruling with a "changes" verdict on its newest revision waits for
+// a new revision, not for a review.
+const waitingQuery = `SELECT r.id,
+	(SELECT count(*) FROM keyforge_learn.ruling_reviews a
+	 WHERE a.ruling_id = r.id AND a.revision = v.number
+	   AND a.role = 'judge' AND a.verdict = 'approve') AS approvals
+FROM keyforge_learn.rulings r
+JOIN LATERAL (SELECT number FROM keyforge_learn.ruling_revisions x
+              WHERE x.ruling_id = r.id ORDER BY x.number DESC LIMIT 1) v ON true
+WHERE r.status IN ('draft', 'in_review')
+  AND NOT EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews d
+                  WHERE d.ruling_id = r.id AND d.revision = v.number AND d.verdict = 'changes')
+ORDER BY CASE WHEN r.status = 'in_review' THEN 0 ELSE 1 END, approvals DESC, r.created_at,
+	nullif(split_part(r.import_key, ':', 2), '')::int`
+
+// Waiting returns every ruling that waits for a review step, in the order
+// of the queue.
+func (s *Store) Waiting(ctx context.Context) ([]Queued, error) {
+	rows, err := s.db.Query(ctx, waitingQuery)
+	if err != nil {
+		return nil, fmt.Errorf("list the waiting rulings: %w", err)
+	}
+
+	type idApprovals struct {
+		id string
+		n  int
+	}
+
+	ids, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (idApprovals, error) {
+		var x idApprovals
+		err := row.Scan(&x.id, &x.n)
+
+		return x, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list the waiting rulings: %w", err)
+	}
+
+	list, err := byIDs(ctx, s, ids, func(x idApprovals) string { return x.id })
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]Queued, 0, len(ids))
+
+	for _, x := range ids {
+		r, ok := list[x.id]
+		if !ok {
+			continue
+		}
+
+		q := Queued{Ruling: r, Role: RoleJudge, Approvals: x.n, Waiting: len(ids)}
+		if r.Status == StatusInReview {
+			q.Role = RoleEditor
+		}
+
+		out = append(out, q)
+	}
+
+	return out, nil
+}
+
+// byIDs reads the rulings of a list of IDs.
+func byIDs[T any](
+	ctx context.Context,
+	s *Store,
+	items []T,
+	id func(T) string,
+) (map[string]Ruling, error) {
+	ids := make([]string, 0, len(items))
+	for _, it := range items {
+		ids = append(ids, id(it))
+	}
+
+	rows, err := s.db.Query(ctx, rulingQuery+` WHERE r.id = ANY($1::uuid[])`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("read the rulings: %w", err)
+	}
+	defer rows.Close()
+
+	out := make(map[string]Ruling, len(ids))
+
+	for rows.Next() {
+		r, err := scanRuling(rows)
+		if err != nil {
+			return nil, fmt.Errorf("read a ruling: %w", err)
+		}
+
+		out[r.ID] = r
+	}
+
+	return out, rows.Err()
+}

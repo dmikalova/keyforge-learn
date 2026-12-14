@@ -103,13 +103,13 @@ func run() error {
 	// answers 503 and the rest of the site works.
 	var store server.Rulings
 
-	dbURL, err := databaseURL(feedback.DefaultSecretsPath)
+	sec, err := readSecrets(feedback.DefaultSecretsPath)
 	if err != nil {
 		return err
 	}
 
-	if dbURL != "" {
-		rs, err := rulings.Open(ctx, dbURL)
+	if sec.DatabaseURL != "" {
+		rs, err := rulings.Open(ctx, sec.DatabaseURL)
 		if err != nil {
 			return err
 		}
@@ -128,6 +128,7 @@ func run() error {
 			Feedback:    server.Feedback(webhook, log),
 			Groups:      groupList,
 			Rulings:     store,
+			BotSecret:   sec.BotSecret,
 			Submissions: server.Submissions(webhook, log),
 			Logger:      log,
 		}).Handler(),

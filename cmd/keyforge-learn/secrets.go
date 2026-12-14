@@ -9,31 +9,44 @@ import (
 	"strings"
 )
 
-// databaseURL reads DATABASE_URL_TRANSACTION from the mounted secrets
-// file. LEARN_DATABASE_URL wins, for local work. No file means no
-// database: the rulings review is off. The URL is a credential, so no
-// error names it.
-func databaseURL(path string) (string, error) {
-	if u := os.Getenv("LEARN_DATABASE_URL"); u != "" {
-		return u, nil
-	}
+// secrets are the values of the mounted secrets file that the server uses.
+// Each one is a credential, so no error or log names it.
+type secrets struct {
+	// DatabaseURL is the transaction pooler URL. Empty turns the rulings
+	// review off.
+	DatabaseURL string `json:"DATABASE_URL_TRANSACTION"`
+	// BotSecret is the bearer secret of the Discord bot. Empty turns the
+	// bot API off.
+	BotSecret string `json:"LEARN_BOT_SECRET"`
+}
+
+// readSecrets reads the mounted secrets file. LEARN_DATABASE_URL and
+// LEARN_BOT_SECRET win, for local work. No file means no secrets.
+func readSecrets(path string) (secrets, error) {
+	var s secrets
 
 	raw, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
+
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return secrets{}, fmt.Errorf("read the secrets file: %w", err)
+	default:
+		if err := json.Unmarshal(raw, &s); err != nil {
+			return secrets{}, errors.New("parse the secrets file")
+		}
 	}
 
-	if err != nil {
-		return "", fmt.Errorf("read the secrets file: %w", err)
+	if u := os.Getenv("LEARN_DATABASE_URL"); u != "" {
+		s.DatabaseURL = u
 	}
 
-	var s struct {
-		URL string `json:"DATABASE_URL_TRANSACTION"`
+	if b := os.Getenv("LEARN_BOT_SECRET"); b != "" {
+		s.BotSecret = b
 	}
 
-	if err := json.Unmarshal(raw, &s); err != nil {
-		return "", errors.New("parse the secrets file")
-	}
+	s.DatabaseURL = strings.TrimSpace(s.DatabaseURL)
+	s.BotSecret = strings.TrimSpace(s.BotSecret)
 
-	return strings.TrimSpace(s.URL), nil
+	return s, nil
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -52,6 +53,18 @@ func (f fakeRulings) AddReview(
 	}
 
 	return rulings.StatusInReview, nil
+}
+
+func (f fakeRulings) Waiting(context.Context) ([]rulings.Queued, error) {
+	var out []rulings.Queued
+
+	for _, r := range f.list {
+		if r.Status == rulings.StatusDraft {
+			out = append(out, rulings.Queued{Ruling: r, Role: rulings.RoleJudge, Approvals: 1})
+		}
+	}
+
+	return out, nil
 }
 
 func (f fakeRulings) Reviews(context.Context, string) ([]rulings.Review, error) {
@@ -386,5 +399,64 @@ func TestReviewQueue(t *testing.T) {
 		[]byte("waits for an editor"),
 	) {
 		t.Error("the queue shows no result of the verdict")
+	}
+}
+
+func TestBotAssessments(t *testing.T) {
+	c, err := content.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	store := fakeRulings{list: []rulings.Ruling{{
+		ID: rulingID, Kind: "commentary", Status: "draft", Revisions: 1,
+		Latest: rulings.Revision{Number: 1, Content: rulings.Content{
+			Question: "Does [[Anger]] ready?", Answer: "Yes.",
+		}},
+	}}}
+
+	get := func(o Options, auth string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, "/api/bot/assessments", http.NoBody)
+		if auth != "" {
+			r.Header.Set("Authorization", auth)
+		}
+
+		rec := httptest.NewRecorder()
+		New(o).Handler().ServeHTTP(rec, r)
+
+		return rec
+	}
+
+	on := Options{Content: c, PreviewImages: blankImage, Rulings: store, BotSecret: "s3cret"}
+
+	if rec := get(
+		Options{Content: c, PreviewImages: blankImage, Rulings: store},
+		"Bearer ",
+	); rec.Code !=
+		http.StatusServiceUnavailable {
+		t.Errorf("no secret: %d", rec.Code)
+	}
+
+	for _, bad := range []string{"", "Bearer nope", "s3cret"} {
+		if rec := get(on, bad); rec.Code != http.StatusUnauthorized {
+			t.Errorf("auth %q: %d", bad, rec.Code)
+		}
+	}
+
+	rec := get(on, "Bearer s3cret")
+	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("assessments: %d %v", rec.Code, rec.Header())
+	}
+
+	var out struct{ Items []Assessment }
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(out.Items) != 1 || out.Items[0].Question != "Does Anger ready?" ||
+		out.Items[0].Step != "judge" ||
+		out.Items[0].Needed != 2 ||
+		out.Items[0].URL != "https://learn.keyforge.cards/rulings/review/"+rulingID {
+		t.Errorf("items %+v", out.Items)
 	}
 }
