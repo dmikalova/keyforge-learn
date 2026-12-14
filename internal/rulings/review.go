@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -141,7 +142,7 @@ func (s *Store) AddReview(
 	rv Reviewer,
 	verdict, note string,
 ) (string, error) {
-	if !isUUID(id) {
+	if !IsUUID(id) {
 		return "", ErrNotFound
 	}
 
@@ -312,7 +313,7 @@ func afterApproval(
 
 // Reviews returns the verdicts on a ruling, the newest first.
 func (s *Store) Reviews(ctx context.Context, id string) ([]Review, error) {
-	if !isUUID(id) {
+	if !IsUUID(id) {
 		return nil, ErrNotFound
 	}
 
@@ -459,10 +460,15 @@ type Step struct {
 type Progress struct {
 	// Approvers are the judges who approved.
 	Approvers []string
-	// Askers are the reviewers who asked for changes, without dismissed asks.
-	Askers []string
+	// Asks are the open asks for changes, without dismissed asks.
+	Asks []Ask
 	// Publisher is the editor who published the revision, or "".
 	Publisher string
+}
+
+// Ask is an open ask for changes: who asked and their note.
+type Ask struct {
+	Name, Note string
 }
 
 // ProgressOf collects the verdicts on the newest revision of a ruling.
@@ -476,7 +482,7 @@ func ProgressOf(r Ruling, reviews []Review) Progress {
 
 		switch {
 		case v.Verdict == VerdictChanges && v.DismissedAt == nil:
-			p.Askers = append(p.Askers, v.ReviewerName)
+			p.Asks = append(p.Asks, Ask{Name: v.ReviewerName, Note: v.Note})
 		case v.Verdict == VerdictApprove && v.Role == RoleJudge:
 			p.Approvers = append(p.Approvers, v.ReviewerName)
 		case v.Verdict == VerdictApprove && v.Role == RoleEditor:
@@ -532,7 +538,7 @@ func (s *Store) Revise(
 	rv Reviewer,
 	question, answer, note string,
 ) error {
-	if !isUUID(id) {
+	if !IsUUID(id) {
 		return ErrNotFound
 	}
 
@@ -575,11 +581,8 @@ func (s *Store) Revise(
 			return err
 		}
 
-		_, err = tx.Exec(ctx,
-			`UPDATE keyforge_learn.ruling_revisions SET author_id = $3
-			 WHERE ruling_id = $1 AND number = $2`, id, base+1, rv.ID)
-		if err != nil {
-			return fmt.Errorf("set the author: %w", err)
+		if err := setAuthor(ctx, tx, id, base+1, rv); err != nil {
+			return err
 		}
 
 		_, err = tx.Exec(ctx,
@@ -593,11 +596,87 @@ func (s *Store) Revise(
 	})
 }
 
+func setAuthor(ctx context.Context, tx pgx.Tx, id string, number int, rv Reviewer) error {
+	_, err := tx.Exec(ctx,
+		`UPDATE keyforge_learn.ruling_revisions SET author_id = $3, author_name = $4
+		 WHERE ruling_id = $1 AND number = $2`, id, number, rv.ID, rv.Name)
+	if err != nil {
+		return fmt.Errorf("set the author: %w", err)
+	}
+
+	return nil
+}
+
+// Proposed is a new ruling that a reviewer proposes.
+type Proposed struct {
+	Kind     string
+	Question string
+	Answer   string
+	Note     string
+	// Cards are dataset card IDs.
+	Cards []string
+}
+
+// kindAuthority is the authority of a new ruling of a kind, as the Archon
+// Arcana page of the kind has it.
+func kindAuthority(kind string) (string, bool) {
+	switch kind {
+	case KindFAQ:
+		return AuthorityMBR, true
+	case KindRuling:
+		return AuthorityFFG, true
+	case KindCommentary:
+		return AuthorityCommunity, true
+	}
+
+	return "", false
+}
+
+// ErrNotValid is a proposal without a known kind or an answer.
+var ErrNotValid = errors.New("the proposal is not valid")
+
+// Create saves a new ruling from a reviewer as a draft. It returns the ID.
+func (s *Store) Create(ctx context.Context, p Proposed, rv Reviewer) (string, error) {
+	authority, ok := kindAuthority(p.Kind)
+	if !ok || p.Answer == "" || (!rv.Judge && !rv.Editor) {
+		return "", ErrNotValid
+	}
+
+	c := Content{
+		Question: p.Question,
+		Answer:   p.Answer,
+		Cards:    slices.Sorted(slices.Values(p.Cards)),
+	}
+	if p.Kind == KindCommentary {
+		c.Question = ""
+	}
+
+	var id string
+
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx,
+			`INSERT INTO keyforge_learn.rulings (kind, authority, status)
+			 VALUES ($1, $2, 'draft') RETURNING id`,
+			p.Kind, authority).Scan(&id)
+		if err != nil {
+			return fmt.Errorf("insert the ruling: %w", err)
+		}
+
+		if err := addRevision(ctx, tx, id, 1, ChangeNew, p.Note, c); err != nil {
+			return err
+		}
+
+		return setAuthor(ctx, tx, id, 1, rv)
+	})
+
+	return id, err
+}
+
 // DismissChanges dismisses the "changes" verdicts on the newest revision of
 // a ruling, so that it waits for the review again. Each judge and editor can
 // dismiss them.
 func (s *Store) DismissChanges(ctx context.Context, id string, revision int, rv Reviewer) error {
-	if !isUUID(id) {
+	if !IsUUID(id) {
 		return ErrNotFound
 	}
 
@@ -658,7 +737,7 @@ func (s *Store) Retract(
 	rv Reviewer,
 	verdict, role string,
 ) (string, error) {
-	if !isUUID(id) {
+	if !IsUUID(id) {
 		return "", ErrNotFound
 	}
 

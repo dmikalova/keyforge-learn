@@ -69,9 +69,13 @@ type RulingItem struct {
 	Authority string
 	Status    string
 	ImportKey string
+	// AAURL is the Archon Arcana page of an imported ruling, or "".
+	AAURL     string
 	Revisions int
-	Latest    RevisionItem
-	Origin    OriginItem
+	// Editors are the reviewers who wrote a revision.
+	Editors []string
+	Latest  RevisionItem
+	Origin  OriginItem
 	// Proposal is "new" or "edit": see rulings.Ruling.Proposal.
 	Proposal string
 	// Base is the revision that the diffs start from, or 0.
@@ -120,12 +124,12 @@ type OriginItem struct {
 	Paragraphs []string
 }
 
-// RulingView is the page of one ruling: why it exists, the step it waits
-// for from the signed-in reviewer, the forms and the history.
+// RulingView is the page of one ruling: the step it waits for from the
+// signed-in reviewer, the forms and the history.
 type RulingView struct {
-	Item      RulingItem
-	Revisions []RevisionItem
-	Reviews   []ReviewItem
+	Item RulingItem
+	// History is each revision with its reviews, the newest first.
+	History []HistoryEntry
 	// Related are other rulings on the cards of the ruling.
 	Related []RulingItem
 	Step    rulings.Step
@@ -189,11 +193,25 @@ func progressLines(r RulingView) []string {
 		out = append(out, line+".")
 	}
 
-	if len(p.Askers) > 0 {
-		out = append(out, "Asked for changes: "+strings.Join(p.Askers, ", ")+".")
+	return out
+}
+
+// askNote is the note of an ask for changes after the name of who asked.
+func askNote(note string) string {
+	if note == "" {
+		return "."
 	}
 
-	return out
+	return ": " + note
+}
+
+// countText is "1 revision" or "3 revisions".
+func countText(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+
+	return itoa(n) + " " + noun + "s"
 }
 
 // mineText says what the reviewer did on the newest revision.
@@ -259,6 +277,7 @@ func (r RulingItem) Why() string {
 type RevisionItem struct {
 	Number   int
 	Change   string
+	Author   string
 	Note     string
 	Created  string
 	Question string
@@ -277,7 +296,9 @@ type RevisionItem struct {
 // ReviewList is the list page of the review.
 type ReviewList struct {
 	Kind, Status, Card, Text string
-	Unmatched                bool
+	// Reviews is a rulings.Filter Reviews value.
+	Reviews   string
+	Unmatched bool
 	// CardMissing is true when Card names no card of the dataset.
 	CardMissing bool
 	Items       []RulingItem
@@ -321,7 +342,9 @@ func NewRulingItem(r rulings.Ruling, snap *cards.Snapshot) RulingItem {
 		Authority: r.Authority,
 		Status:    r.Status,
 		ImportKey: r.ImportKey,
+		AAURL:     aaURL(r.ImportKey),
 		Revisions: r.Revisions,
+		Editors:   r.Editors,
 		Latest:    NewRevisionItem(r.Latest, snap),
 		Origin: OriginItem{
 			Title:      r.Origin.Title,
@@ -335,6 +358,79 @@ func NewRulingItem(r rulings.Ruling, snap *cards.Snapshot) RulingItem {
 		),
 		AnswerDiff: rulings.Diff(rulings.Plain(r.BaseAnswer), rulings.Plain(r.Latest.Answer)),
 	}
+}
+
+func aaURL(key string) string {
+	prefix, _, _ := strings.Cut(key, ":")
+	if p, ok := rulings.PageByKey(prefix); ok {
+		return p.URL()
+	}
+
+	return ""
+}
+
+// HistoryEntry is one revision in the history of a ruling: its change from
+// the revision before, its note, its source and its reviews.
+type HistoryEntry struct {
+	Rev RevisionItem
+	// QuestionDiff and AnswerDiff are the word changes from the revision
+	// before. Diffed is true if the text changed.
+	QuestionDiff []rulings.DiffPart
+	AnswerDiff   []rulings.DiffPart
+	Diffed       bool
+	// Origin is the source text of the first revision of a proposal.
+	Origin  OriginItem
+	Reviews []ReviewItem
+}
+
+// NewHistory makes the history of a ruling from its revisions and reviews,
+// the newest first, as Get and Reviews give them.
+func NewHistory(
+	ru rulings.Ruling,
+	revs []rulings.Revision,
+	reviews []rulings.Review,
+	snap *cards.Snapshot,
+) []HistoryEntry {
+	out := make([]HistoryEntry, 0, len(revs))
+
+	for i, v := range revs {
+		e := HistoryEntry{Rev: NewRevisionItem(v, snap)}
+
+		if i+1 < len(revs) {
+			prev := revs[i+1]
+			e.QuestionDiff = rulings.Diff(rulings.Plain(prev.Question), rulings.Plain(v.Question))
+			e.AnswerDiff = rulings.Diff(rulings.Plain(prev.Answer), rulings.Plain(v.Answer))
+			e.Diffed = rulings.Changed(e.QuestionDiff) || rulings.Changed(e.AnswerDiff)
+		}
+
+		if v.Number == 1 {
+			e.Origin = OriginItem{
+				Title:      ru.Origin.Title,
+				URL:        ru.Origin.URL,
+				Paragraphs: lines(ru.Origin.Text),
+			}
+		}
+
+		for _, rv := range reviews {
+			if rv.Revision == v.Number {
+				e.Reviews = append(e.Reviews, NewReviewItem(rv))
+			}
+		}
+
+		out = append(out, e)
+	}
+
+	return out
+}
+
+// reviewCount returns the number of reviews in the history.
+func reviewCount(h []HistoryEntry) int {
+	n := 0
+	for _, e := range h {
+		n += len(e.Reviews)
+	}
+
+	return n
 }
 
 func lines(s string) []string {
@@ -355,6 +451,7 @@ func NewRevisionItem(v rulings.Revision, snap *cards.Snapshot) RevisionItem {
 	out := RevisionItem{
 		Number:   v.Number,
 		Change:   v.Change,
+		Author:   v.AuthorName,
 		Note:     v.Note,
 		Created:  v.CreatedAt.UTC().Format(time.DateOnly),
 		Question: rulings.Plain(v.Question),

@@ -592,3 +592,15 @@
     });
   }
 })();
+
+// The rulings filters apply on a change of a choice. The text fields apply
+// on Enter or the Search button.
+(() => {
+  "use strict";
+
+  for (const form of document.querySelectorAll("form[data-auto-filter]")) {
+    for (const el of form.querySelectorAll("select, input[type=checkbox]")) {
+      el.addEventListener("change", () => form.requestSubmit());
+    }
+  }
+})();

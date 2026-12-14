@@ -26,8 +26,10 @@ type Ruling struct {
 	UpdatedAt time.Time
 	// Revisions is the number of revisions.
 	Revisions int
-	Latest    Revision
-	Origin    Origin
+	// Editors are the names of the reviewers who wrote a revision.
+	Editors []string
+	Latest  Revision
+	Origin  Origin
 	// First is the change of the first revision: ChangeNew for a proposal,
 	// ChangeImport for a ruling from Archon Arcana.
 	First string
@@ -51,11 +53,13 @@ func (r Ruling) Proposal() string {
 
 // Revision is one version of a ruling.
 type Revision struct {
-	Number    int
-	Change    string
-	AuthorID  string
-	Note      string
-	CreatedAt time.Time
+	Number   int
+	Change   string
+	AuthorID string
+	// AuthorName is the name of the author, or "" for an import.
+	AuthorName string
+	Note       string
+	CreatedAt  time.Time
 	Content
 }
 
@@ -69,7 +73,16 @@ type Filter struct {
 	Text string
 	// Unmatched picks only the rulings without a card.
 	Unmatched bool
+	// Reviews is ReviewsNoted for the rulings with a review note, or
+	// ReviewsChanges for the rulings with an open ask for changes.
+	Reviews string
 }
+
+// The values of Filter.Reviews.
+const (
+	ReviewsNoted   = "noted"
+	ReviewsChanges = "changes"
+)
 
 // ImportStats counts the result of an import.
 type ImportStats struct {
@@ -273,14 +286,21 @@ func addRevision(
 
 // revisionColumns are the columns that scanRevision reads, with the cards
 // of the revision as an array.
-const revisionColumns = `v.number, v.change, coalesce(v.author_id, ''), v.note, v.created_at,
+const revisionColumns = `v.number, v.change, coalesce(v.author_id, ''), ` + authorName + `,
+	v.note, v.created_at,
 	v.question, v.answer, v.ruled_on, v.date_raw, v.aa_type, v.aa_source, v.aa_pages,
 	v.aa_option1,
 	coalesce((SELECT array_agg(c.card_id ORDER BY c.card_id)
 	          FROM keyforge_learn.revision_cards c WHERE c.revision_id = v.id), '{}')`
 
+// authorName is the name of the author of the revision v. A revision from
+// before the author_name column takes the name of a review of the author.
+const authorName = `coalesce(nullif(v.author_name, ''),
+	(SELECT w.reviewer_name FROM keyforge_learn.ruling_reviews w
+	 WHERE w.reviewer_id = v.author_id ORDER BY w.created_at DESC LIMIT 1), '')`
+
 // revisionFields is the number of columns in revisionColumns.
-const revisionFields = 14
+const revisionFields = 15
 
 // scanRevision reads the revisionColumns of a row. before and after are the
 // columns of the row around them.
@@ -293,7 +313,7 @@ func scanRevision(row pgx.Row, before []any, after ...any) (Revision, error) {
 	dest := make([]any, 0, len(before)+revisionFields+len(after))
 	dest = append(dest, before...)
 	dest = append(dest,
-		&v.Number, &v.Change, &v.AuthorID, &v.Note, &v.CreatedAt,
+		&v.Number, &v.Change, &v.AuthorID, &v.AuthorName, &v.Note, &v.CreatedAt,
 		&v.Question, &v.Answer, &ruledOn, &v.DateRaw, &v.AAType, &v.AASource, &v.AAPages,
 		&v.AAOption1, &v.Cards)
 	dest = append(dest, after...)
@@ -339,6 +359,9 @@ func lastImported(ctx context.Context, tx pgx.Tx, rulingID string) (Revision, er
 const rulingQuery = `SELECT r.id, r.kind, r.authority, r.status, coalesce(r.import_key, ''),
 	r.updated_at, r.origin_title, r.origin_url, r.origin_text,
 	(SELECT count(*) FROM keyforge_learn.ruling_revisions n WHERE n.ruling_id = r.id),
+	ARRAY(SELECT DISTINCT ` + authorName + `
+	      FROM keyforge_learn.ruling_revisions v
+	      WHERE v.ruling_id = r.id AND v.author_id IS NOT NULL),
 	` + revisionColumns + `
 	, f.change, coalesce(b.number, 0), coalesce(b.question, ''), coalesce(b.answer, '')
 	FROM keyforge_learn.rulings r
@@ -356,7 +379,7 @@ func scanRuling(row pgx.Row) (Ruling, error) {
 	v, err := scanRevision(row,
 		[]any{
 			&r.ID, &r.Kind, &r.Authority, &r.Status, &r.ImportKey, &r.UpdatedAt,
-			&r.Origin.Title, &r.Origin.URL, &r.Origin.Text, &r.Revisions,
+			&r.Origin.Title, &r.Origin.URL, &r.Origin.Text, &r.Revisions, &r.Editors,
 		},
 		&r.First, &r.Base, &r.BaseQuestion, &r.BaseAnswer)
 	if err != nil {
@@ -399,6 +422,16 @@ func (s *Store) List(ctx context.Context, f Filter) ([]Ruling, error) {
 			WHERE c.revision_id = v.id)`)
 	}
 
+	switch f.Reviews {
+	case ReviewsNoted:
+		where = append(where, `EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews w
+			WHERE w.ruling_id = r.id AND w.note <> '')`)
+	case ReviewsChanges:
+		where = append(where, `EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews w
+			WHERE w.ruling_id = r.id AND w.revision = v.number AND w.verdict = 'changes'
+			  AND w.dismissed_at IS NULL)`)
+	}
+
 	if t := strings.TrimSpace(f.Text); t != "" {
 		p := arg("%" + likeEscape(t) + "%")
 		where = append(where, "(v.question ILIKE "+p+" OR v.answer ILIKE "+p+")")
@@ -438,7 +471,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]Ruling, error) {
 
 // Get returns a ruling and every revision of it, the newest first.
 func (s *Store) Get(ctx context.Context, id string) (Ruling, []Revision, error) {
-	if !isUUID(id) {
+	if !IsUUID(id) {
 		return Ruling{}, nil, ErrNotFound
 	}
 
@@ -508,9 +541,9 @@ func likeEscape(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
-// isUUID reports whether s has the form of a UUID, so a bad URL does not
+// IsUUID reports whether s has the form of a UUID, so a bad URL does not
 // reach Postgres as a type error.
-func isUUID(s string) bool {
+func IsUUID(s string) bool {
 	if len(s) != 36 {
 		return false
 	}

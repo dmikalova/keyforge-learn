@@ -37,5 +37,6 @@ const (
 	TabRulings = "rulings"
 	TabQueue   = "queue"
 	TabExport  = "export"
+	TabNew     = "new"
 	TabServers = "servers"
 )

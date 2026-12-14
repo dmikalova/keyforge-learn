@@ -171,6 +171,13 @@ table "ruling_revisions" {
     null = true
   }
 
+  // The name of the author when they wrote the revision.
+  column "author_name" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
   column "note" {
     type    = text
     null    = false

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -31,6 +32,7 @@ type Rulings interface {
 		ctx context.Context, id string, base int, rv rulings.Reviewer, question, answer, note string,
 	) error
 	DismissChanges(ctx context.Context, id string, revision int, rv rulings.Reviewer) error
+	Create(ctx context.Context, p rulings.Proposed, rv rulings.Reviewer) (string, error)
 	Retract(
 		ctx context.Context, id string, revision int, rv rulings.Reviewer, verdict, role string,
 	) (string, error)
@@ -61,6 +63,8 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("GET "+web.ReviewPath+"/{id}", guard(s.reviewRuling))
 	mux.Handle("GET "+web.ExportPath+"/{page}", guard(s.reviewExport))
 	mux.Handle("GET "+web.QueuePath, guard(s.reviewQueue))
+	mux.Handle("GET "+web.NewRulingPath, guard(s.newRuling))
+	mux.Handle("POST "+web.NewRulingPath, sameSite(guard(s.createRuling)))
 	mux.Handle("POST "+web.QueuePath+"/{id}", sameSite(guard(s.reviewVerdict)))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/edit", sameSite(guard(s.reviewEdit)))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/dismiss", sameSite(guard(s.reviewDismiss)))
@@ -150,6 +154,7 @@ func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 	q := web.QueueView{
 		Error: web.QueueErrors[r.URL.Query().Get("error")],
 		Done:  web.QueueDone[r.URL.Query().Get("done")],
+		Last:  r.URL.Query().Get("last"),
 		Tabs:  tabs(r, web.TabQueue),
 	}
 
@@ -160,7 +165,13 @@ func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 
 	if err == nil && !q.Empty {
 		q.Waiting = next.Waiting
-		q.Ruling, err = s.rulingView(r, next.Ruling, nil)
+
+		var revs []rulings.Revision
+
+		_, revs, err = s.rulings.Get(ctx, next.Ruling.ID)
+		if err == nil {
+			q.Ruling, err = s.rulingView(r, next.Ruling, revs)
+		}
 	}
 
 	if err != nil {
@@ -205,13 +216,7 @@ func (s *Server) rulingView(
 		EditOpen: web.EditErrors[q.Get("error")],
 	}
 
-	for _, v := range revs {
-		out.Revisions = append(out.Revisions, web.NewRevisionItem(v, snap))
-	}
-
-	for _, v := range reviews {
-		out.Reviews = append(out.Reviews, web.NewReviewItem(v))
-	}
+	out.History = web.NewHistory(ru, revs, reviews, snap)
 
 	return out, nil
 }
@@ -264,12 +269,17 @@ func (s *Server) reviewVerdict(w http.ResponseWriter, r *http.Request) {
 // backTo goes back to the page of the form, the queue or the ruling, with a
 // result code.
 func backTo(w http.ResponseWriter, r *http.Request, key, code string) {
+	q := url.Values{key: {code}}
 	to := web.QueuePath
+
 	if r.PostFormValue("from") == "ruling" {
 		to = web.RulingURL(r.PathValue("id"))
+	} else if key == "done" {
+		// The ruling leaves the queue, so the notice links back to it.
+		q.Set("last", r.PathValue("id"))
 	}
 
-	http.Redirect(w, r, to+"?"+key+"="+code, http.StatusSeeOther)
+	http.Redirect(w, r, to+"?"+q.Encode(), http.StatusSeeOther)
 }
 
 // reviewEdit saves new wording from a reviewer as a new revision.
@@ -369,6 +379,75 @@ func (s *Server) reviewRetract(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (s *Server) newRuling(w http.ResponseWriter, r *http.Request) {
+	s.renderNewRuling(w, r, web.NewRulingView{})
+}
+
+func (s *Server) renderNewRuling(w http.ResponseWriter, r *http.Request, n web.NewRulingView) {
+	n.Tabs = tabs(r, web.TabNew)
+	v := s.view(r, "Propose a new ruling", "Propose a new KeyForge ruling.", "")
+	s.renderPrivate(w, r, web.NewRulingPage(v, n))
+}
+
+// createRuling saves a new ruling proposal as a draft. A card title that
+// names no card shows the form again with the values.
+func (s *Server) createRuling(w http.ResponseWriter, r *http.Request) {
+	n := web.NewRulingView{
+		Kind:     r.PostFormValue("kind"),
+		Question: strings.TrimSpace(r.PostFormValue("question")),
+		Answer:   strings.TrimSpace(r.PostFormValue("answer")),
+		Cards:    strings.TrimSpace(r.PostFormValue("cards")),
+		Note:     strings.TrimSpace(r.PostFormValue("note")),
+	}
+
+	p := rulings.Proposed{Kind: n.Kind, Question: n.Question, Answer: n.Answer, Note: n.Note}
+	snap := s.snapshot()
+
+	var missing []string
+
+	for t := range strings.SplitSeq(n.Cards, ",") {
+		if t = strings.TrimSpace(t); t == "" {
+			continue
+		}
+
+		ids := snap.IDsByTitle(t)
+		if len(ids) == 0 {
+			missing = append(missing, t)
+		}
+
+		p.Cards = append(p.Cards, ids...)
+	}
+
+	switch {
+	case len(missing) > 0:
+		n.Error = "No card has the title " + strings.Join(missing, ", ") + "."
+	case !slices.Contains(web.ReviewKinds, n.Kind):
+		n.Error = web.NewRulingErrors["kind"]
+	case n.Answer == "":
+		n.Error = web.NewRulingErrors["empty"]
+	}
+
+	if n.Error != "" {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		s.renderNewRuling(w, r, n)
+
+		return
+	}
+
+	slices.Sort(p.Cards)
+	p.Cards = slices.Compact(p.Cards)
+
+	id, err := s.rulings.Create(r.Context(), p, reviewer(r))
+	if err != nil {
+		s.log.Error("create a ruling", "error", err)
+		http.Error(w, "the ruling could not be saved", http.StatusInternalServerError)
+
+		return
+	}
+
+	http.Redirect(w, r, web.RulingURL(id)+"?done=created", http.StatusSeeOther)
+}
+
 // relatedLimit is the most other rulings that a ruling page shows.
 const relatedLimit = 10
 
@@ -456,11 +535,14 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		Status:    q.Get("status"),
 		Card:      strings.TrimSpace(q.Get("card")),
 		Text:      strings.TrimSpace(q.Get("q")),
+		Reviews:   q.Get("reviews"),
 		Unmatched: q.Get("unmatched") != "",
 		Tabs:      tabs(r, web.TabRulings),
 	}
 
-	f := rulings.Filter{Kind: l.Kind, Status: l.Status, Text: l.Text, Unmatched: l.Unmatched}
+	f := rulings.Filter{
+		Kind: l.Kind, Status: l.Status, Text: l.Text, Unmatched: l.Unmatched, Reviews: l.Reviews,
+	}
 	snap := s.snapshot()
 
 	if l.Card != "" {

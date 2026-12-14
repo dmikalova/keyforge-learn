@@ -22,13 +22,30 @@ func TestRulingItemEdit(t *testing.T) {
 		t.Fatalf("item %q %v %q", r.Label(), r.Changes(), r.Why())
 	}
 
+	h := NewHistory(rulings.Ruling{}, []rulings.Revision{
+		{Number: 2, Change: rulings.ChangeWording, AuthorName: "Judge Two", Note: "Clearer.",
+			Answer: "It steals 2 Æmber."},
+		{Number: 1, Change: rulings.ChangeImport, Answer: "It steals 1 Æmber."},
+	}, []rulings.Review{
+		{Revision: 2, ReviewerName: "Judge One", Role: rulings.RoleJudge,
+			Verdict: rulings.VerdictChanges, Note: "Say who steals."},
+	}, nil)
+
 	var b bytes.Buffer
-	if err := diffBox(r).Render(context.Background(), &b); err != nil {
+	if err := history(h).Render(context.Background(), &b); err != nil {
 		t.Fatal(err)
 	}
 
-	if !bytes.Contains(b.Bytes(), []byte("It steals <del>1 </del><ins>2 </ins>Æmber.")) {
-		t.Errorf("diff %s", b.String())
+	for _, want := range []string{
+		"It steals <del>1 </del><ins>2 </ins>Æmber.",
+		"wording change by Judge Two",
+		"<strong>Note:</strong> Clearer.",
+		"Say who steals.",
+		"2 revisions, 1 review",
+	} {
+		if !bytes.Contains(b.Bytes(), []byte(want)) {
+			t.Errorf("history has no %q", want)
+		}
 	}
 
 	r.Status = rulings.StatusPublished

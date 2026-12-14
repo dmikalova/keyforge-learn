@@ -51,6 +51,8 @@ type QueueView struct {
 	Error string
 	// Done tells what the last verdict did.
 	Done string
+	// Last is the ID of the ruling of the last verdict, or "".
+	Last string
 	Tabs Tabs
 }
 
@@ -69,6 +71,7 @@ var QueueDone = map[string]string{
 	rulings.StatusPublished: "Saved. The ruling is published.",
 	"later":                 "Saved. The ruling moved to the back of your queue.",
 	"edited":                "Saved. Your edit is a new revision, and it needs new judge approvals.",
+	"created":               "Saved. The ruling is a draft and waits for the judges.",
 	"retracted":             "Saved. Your verdict is taken back, and you can review the ruling again.",
 	"dismissed":             "Saved. The request for changes is dismissed, and the ruling waits for the review again.",
 }

@@ -1,0 +1,44 @@
+package web
+
+// NewRulingPage is the form of a new ruling proposal.
+templ NewRulingPage(v PageView, n NewRulingView) {
+	@page(v) {
+		<div class="review">
+			@reviewTabs(n.Tabs)
+			<h1>Propose a new ruling</h1>
+			<p class="muted small">The ruling starts as a draft. It needs 2 judge approvals, then an editor who did not write it publishes it. The KF Cards bot posts it in the Discord assessments forum.</p>
+			@notices(n.Error, "")
+			<form class="queue-form new-ruling" method="post" action={ templ.SafeURL(NewRulingPath) }>
+				<label>
+					Kind
+					<select name="kind">
+						for _, k := range ReviewKinds {
+							<option value={ k } selected?={ n.kind() == k }>{ rulingKindLabel(k) }</option>
+						}
+					</select>
+				</label>
+				<label>
+					Cards
+					<input name="cards" type="text" value={ n.Cards } placeholder="Anger, Bumpsy" autocomplete="off"/>
+					<span class="small muted">Card titles, with a comma between them. Leave it empty for a ruling on no card.</span>
+				</label>
+				<label>
+					Question
+					<textarea name="question" rows="2" placeholder="Only for an FAQ or an FFG ruling.">{ n.Question }</textarea>
+				</label>
+				<label>
+					Ruling
+					<textarea name="answer" rows="4" required>{ n.Answer }</textarea>
+					<span class="small muted">Wikitext: [[Card title]] links a card.</span>
+				</label>
+				<label>
+					Note
+					<textarea name="note" rows="2" placeholder="Optional. Say where the ruling comes from.">{ n.Note }</textarea>
+				</label>
+				<div class="queue-actions">
+					<button type="submit" class="button primary">Save the draft</button>
+				</div>
+			</form>
+		</div>
+	}
+}

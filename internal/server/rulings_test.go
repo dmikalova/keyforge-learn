@@ -72,6 +72,17 @@ func (f fakeRulings) Retract(
 	return rulings.StatusDraft, nil
 }
 
+func (f fakeRulings) Create(
+	_ context.Context, p rulings.Proposed, rv rulings.Reviewer,
+) (string, error) {
+	if f.edits != nil {
+		*f.edits = append(*f.edits, fmt.Sprintf("create %s %q %q %v %s", p.Kind, p.Question,
+			p.Answer, p.Cards, rv.ID))
+	}
+
+	return rulingID, nil
+}
+
 func (f fakeRulings) Revise(
 	_ context.Context, id string, base int, rv rulings.Reviewer, question, answer, note string,
 ) error {
@@ -316,7 +327,7 @@ func TestReviewAccess(t *testing.T) {
 			"/rulings/review/" + rulingID,
 			token(t, priv, client.RoleRulingsJudge),
 			http.StatusOK,
-			"Imported from Archon Arcana without a change.",
+			"Revision 1 · imported",
 		},
 		{
 			"export",
@@ -433,7 +444,7 @@ func TestReviewQueue(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(body, "Anger readies.") ||
 		!strings.Contains(body, "Your approval as a judge is approval 2 of 2.") ||
 		!strings.Contains(body, `action="/rulings/queue/`+rulingID+`"`) ||
-		!strings.Contains(body, "Judge One (judge) approved revision 1") {
+		!strings.Contains(body, "<strong>Judge One</strong> (judge) approved") {
 		t.Fatalf("queue page %d:\n%s", rec.Code, body)
 	}
 
@@ -457,16 +468,16 @@ func TestReviewQueue(t *testing.T) {
 		location string
 	}{
 		{"approve", url.Values{"verdict": {"approve"}, "revision": {"1"}}, "same-origin",
-			http.StatusSeeOther, "/rulings/queue?done=in_review"},
+			http.StatusSeeOther, "/rulings/queue?done=in_review&last=" + rulingID},
 		{
 			"changes without a note",
 			url.Values{"verdict": {"changes"}, "revision": {"1"}},
 			"same-origin",
 			http.StatusSeeOther,
-			"/rulings/queue?done=in_review",
+			"/rulings/queue?done=in_review&last=" + rulingID,
 		},
 		{"changes", url.Values{"verdict": {"changes"}, "revision": {"1"}, "note": {" Name it. "}},
-			"same-origin", http.StatusSeeOther, "/rulings/queue?done=in_review"},
+			"same-origin", http.StatusSeeOther, "/rulings/queue?done=in_review&last=" + rulingID},
 		{"stale", url.Values{"verdict": {"skip"}, "revision": {"2"}}, "same-origin",
 			http.StatusSeeOther, "/rulings/queue?error=stale"},
 		{"bad verdict", url.Values{"verdict": {"publish"}, "revision": {"1"}}, "same-origin",
@@ -489,12 +500,12 @@ func TestReviewQueue(t *testing.T) {
 
 	if rec := getAs(
 		h,
-		"/rulings/queue?done=in_review",
+		"/rulings/queue?done=in_review&last="+rulingID,
 		judge,
 	); !bytes.Contains(
 		rec.Body.Bytes(),
 		[]byte("waits for an editor"),
-	) {
+	) || !bytes.Contains(rec.Body.Bytes(), []byte(`href="/rulings/review/`+rulingID+`"`)) {
 		t.Error("the queue shows no result of the verdict")
 	}
 }
@@ -522,7 +533,6 @@ func TestRulingPageReview(t *testing.T) {
 	body := getAs(h, page, judge).Body.String()
 	for _, want := range []string{
 		"<h1>New Commentary</h1>",
-		"New ruling proposal. Archon Arcana does not have it yet",
 		`href="https://example.com/9"`,
 		"<p>A: Yes.</p>",
 		"Your approval as a judge is approval 2 of 2.",
@@ -538,8 +548,9 @@ func TestRulingPageReview(t *testing.T) {
 		}
 	}
 
-	if strings.Contains(body, "<h2>History</h2>") {
-		t.Error("a ruling with one revision shows a history")
+	if !strings.Contains(body, "1 revision, 1 review") ||
+		strings.Contains(body, "Why this ruling") {
+		t.Error("the history does not hold the revision and its review")
 	}
 
 	if !strings.Contains(
@@ -571,7 +582,7 @@ func TestRulingPageReview(t *testing.T) {
 			page + "?done=in_review"},
 		{"later", "/rulings/queue/" + rulingID,
 			url.Values{"verdict": {"skip"}, "revision": {"1"}},
-			"/rulings/queue?done=later"},
+			"/rulings/queue?done=later&last=" + rulingID},
 		{"edit", page + "/edit",
 			url.Values{"revision": {"1"}, "answer": {" Anger readies a creature. "},
 				"note": {"Clearer."}, "from": {"ruling"}},
@@ -777,5 +788,57 @@ func TestServersPage(t *testing.T) {
 
 	if len(switched) != 1 || switched[0] != "g2 true admin1" {
 		t.Errorf("switched %v", switched)
+	}
+}
+
+func TestNewRuling(t *testing.T) {
+	var edits []string
+
+	store := fakeRulings{edits: &edits}
+	h, priv := reviewHandler(t, store)
+	judge := token(t, priv, client.RoleRulingsJudge)
+
+	if rec := getAs(h, "/rulings/new", judge); rec.Code != http.StatusOK ||
+		!bytes.Contains(rec.Body.Bytes(), []byte("Propose a new ruling")) ||
+		!bytes.Contains(rec.Body.Bytes(), []byte(`aria-current="page">Propose a ruling`)) {
+		t.Fatalf("form %d", rec.Code)
+	}
+
+	if rec := getAs(h, "/rulings/new", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("signed out: %d", rec.Code)
+	}
+
+	cases := []struct {
+		name string
+		form url.Values
+		code int
+		want string
+	}{
+		{
+			"no answer",
+			url.Values{"kind": {"commentary"}, "answer": {" "}},
+			422,
+			"Write the ruling.",
+		},
+		{"bad kind", url.Values{"kind": {"x"}, "answer": {"A"}}, 422, "Pick the kind"},
+		{"unknown card", url.Values{"kind": {"faq"}, "answer": {"Kept."}, "cards": {"Nope Card"}},
+			422, "No card has the title Nope Card."},
+		{"saved", url.Values{"kind": {"faq"}, "question": {" Q? "}, "answer": {" A. "}}, 303, ""},
+	}
+
+	for _, tc := range cases {
+		rec := postAs(h, "/rulings/new", judge, tc.form, "same-origin")
+		if rec.Code != tc.code || !bytes.Contains(rec.Body.Bytes(), []byte(tc.want)) {
+			t.Errorf("%s: %d %s", tc.name, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+
+	if len(edits) != 1 || edits[0] != `create faq "Q?" "A." [] u1` {
+		t.Errorf("creates %q", edits)
+	}
+
+	if rec := postAs(h, "/rulings/new", judge, url.Values{"kind": {"faq"}, "answer": {"A"}},
+		"cross-site"); rec.Code != http.StatusForbidden {
+		t.Errorf("cross-site: %d", rec.Code)
 	}
 }

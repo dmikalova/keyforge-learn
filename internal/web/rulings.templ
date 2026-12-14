@@ -1,5 +1,11 @@
 package web
 
+import (
+	"strings"
+
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
+)
+
 // ReviewPage is the list of the rulings review: the filters, the counts and
 // every matching ruling with its full text, on one page.
 templ ReviewPage(v PageView, l ReviewList) {
@@ -10,7 +16,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 			<p class="muted small">
 				{ itoa(l.Total("")) } rulings: { itoa(l.Total("faq")) } FAQ, { itoa(l.Total("ruling")) } FFG rulings and { itoa(l.Total("commentary")) } commentary. Only judges and editors see these pages.
 			</p>
-			<form class="review-filters" method="get" action={ templ.SafeURL(ReviewPath) }>
+			<form class="review-filters" method="get" action={ templ.SafeURL(ReviewPath) } data-auto-filter>
 				<label>
 					Kind
 					<select name="kind">
@@ -30,6 +36,14 @@ templ ReviewPage(v PageView, l ReviewList) {
 					</select>
 				</label>
 				<label>
+					Reviews
+					<select name="reviews">
+						<option value="">Any</option>
+						<option value={ rulings.ReviewsNoted } selected?={ l.Reviews == rulings.ReviewsNoted }>With a review note</option>
+						<option value={ rulings.ReviewsChanges } selected?={ l.Reviews == rulings.ReviewsChanges }>Changes asked</option>
+					</select>
+				</label>
+				<label>
 					Card
 					<input name="card" type="search" value={ l.Card } placeholder="Card title" autocomplete="off"/>
 				</label>
@@ -41,7 +55,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 					<input name="unmatched" type="checkbox" value="1" checked?={ l.Unmatched }/>
 					No card
 				</label>
-				<button type="submit" class="button primary">Filter</button>
+				<button type="submit" class="button primary">Search</button>
 				<a class="button" href={ templ.SafeURL(ReviewPath) }>Clear</a>
 			</form>
 			if l.CardMissing {
@@ -76,12 +90,13 @@ templ RulingPage(v PageView, r RulingView) {
 // from is the page that the forms come back to.
 templ rulingDetail(r RulingView, from string) {
 	@rulingCard(r.Item, from != "ruling")
-	@whyBox(r.Item)
-	@diffBox(r.Item)
 	<section class="ruling-act" aria-label="Your review">
 		<h2>Your review</h2>
 		for _, line := range progressLines(r) {
 			<p class="ruling-progress">{ line }</p>
+		}
+		for _, a := range r.Progress.Asks {
+			<p class="ruling-ask"><strong>{ a.Name } asked for changes</strong>{ askNote(a.Note) }</p>
 		}
 		if r.Step.Mine != "" {
 			@retractForm(r, from)
@@ -97,24 +112,8 @@ templ rulingDetail(r RulingView, from string) {
 			@editForm(r.Item, from, r.EditOpen)
 		}
 	</section>
-	@reviewList(r.Reviews)
+	@history(r.History)
 	@relatedList(r.Related)
-	if len(r.Revisions) > 1 {
-		<h2>History</h2>
-		<ol class="revision-list">
-			for _, rev := range r.Revisions {
-				<li>
-					<p class="small muted">
-						Revision { itoa(rev.Number) } · { changeLabel(rev.Change) } · { rev.Created }
-						if rev.Note != "" {
-							· { rev.Note }
-						}
-					</p>
-					@revisionBody(rev)
-				</li>
-			}
-		</ol>
-	}
 }
 
 templ rulingCard(r RulingItem, link bool) {
@@ -123,10 +122,17 @@ templ rulingCard(r RulingItem, link bool) {
 			<span class="tag">{ r.Label() }</span>
 			<span class={ "tag", "status-tag", "status-" + r.Status }>{ statusLabel(r.Status) }</span>
 			<span>{ authorityLabel(r.Authority) }</span>
+			if len(r.Editors) > 0 {
+				<span class="muted">Edited by { strings.Join(r.Editors, ", ") }</span>
+			}
 			if r.Revisions > 1 {
 				<span class="muted">{ itoa(r.Revisions) } revisions</span>
 			}
-			<span class="muted ruling-key">{ r.ImportKey }</span>
+			if r.AAURL != "" {
+				<a class="muted ruling-key" href={ templ.SafeURL(r.AAURL) } rel="noopener" target="_blank" title="The page on Archon Arcana">{ r.ImportKey }</a>
+			} else if r.ImportKey != "" {
+				<span class="muted ruling-key">{ r.ImportKey }</span>
+			}
 			if link {
 				<a class="ruling-open" href={ templ.SafeURL(RulingURL(r.ID)) }>Open</a>
 			}

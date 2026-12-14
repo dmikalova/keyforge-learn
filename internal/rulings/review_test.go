@@ -494,8 +494,79 @@ func TestProgressOf(t *testing.T) {
 		{Revision: 2, ReviewerName: "E", Role: RoleEditor, Verdict: VerdictApprove},
 	})
 
-	if len(got.Approvers) != 1 || got.Approvers[0] != "A" || len(got.Askers) != 1 ||
-		got.Askers[0] != "B" || got.Publisher != "E" {
+	if len(got.Approvers) != 1 || got.Approvers[0] != "A" || len(got.Asks) != 1 ||
+		got.Asks[0] != (Ask{Name: "B"}) || got.Publisher != "E" {
 		t.Fatalf("progress %+v", got)
+	}
+}
+
+func TestCreate(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	j := Reviewer{ID: "j1", Name: "Judge One", Judge: true}
+
+	if _, err := s.Create(
+		ctx,
+		Proposed{Kind: "nope", Answer: "A"},
+		j,
+	); !errors.Is(
+		err,
+		ErrNotValid,
+	) {
+		t.Fatalf("an unknown kind: %v", err)
+	}
+
+	if _, err := s.Create(ctx, Proposed{Kind: KindFAQ, Answer: "A"}, Reviewer{ID: "p"}); !errors.Is(
+		err, ErrNotValid,
+	) {
+		t.Fatalf("a player: %v", err)
+	}
+
+	id, err := s.Create(ctx, Proposed{
+		Kind: KindCommentary, Question: "dropped", Answer: "Bumpsy loses 1.", Note: "From a game.",
+		Cards: []string{"b", "a"},
+	}, j)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	r, revs, err := s.Get(ctx, id)
+	if err != nil || r.Status != StatusDraft || r.Authority != AuthorityCommunity ||
+		r.Proposal() != "new" || len(revs) != 1 || revs[0].Question != "" ||
+		revs[0].AuthorName != "Judge One" || revs[0].Note != "From a game." ||
+		len(r.Latest.Cards) != 2 || r.Latest.Cards[0] != "a" ||
+		len(r.Editors) != 1 || r.Editors[0] != "Judge One" {
+		t.Fatalf("created %+v %+v, %v", r, revs, err)
+	}
+
+	if err := s.Revise(ctx, id, 1, Reviewer{ID: "j2", Name: "Judge Two", Judge: true},
+		"", "Bumpsy loses 1 Æmber.", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.AddReview(ctx, id, 2, j, VerdictChanges, "Say which player."); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		reviews string
+		want    int
+	}{{ReviewsNoted, 1}, {ReviewsChanges, 1}, {"", 1}} {
+		list, err := s.List(ctx, Filter{Reviews: tc.reviews, Text: "Bumpsy loses"})
+		if err != nil || len(list) != tc.want {
+			t.Fatalf("filter %q: %d, %v", tc.reviews, len(list), err)
+		}
+
+		if tc.reviews == "" && (len(list[0].Editors) != 2) {
+			t.Fatalf("editors %v", list[0].Editors)
+		}
+	}
+
+	if err := s.DismissChanges(ctx, id, 2, j); err != nil {
+		t.Fatal(err)
+	}
+
+	if list, err := s.List(ctx, Filter{Reviews: ReviewsChanges}); err != nil || len(list) != 0 {
+		t.Fatalf("dismissed changes still match: %d, %v", len(list), err)
 	}
 }

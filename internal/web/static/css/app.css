@@ -1919,20 +1919,67 @@ ol.steps li::before {
   border-radius: 0.5rem;
 }
 
-.ruling-diff del {
+.revision-list del {
   background: var(--error-container);
   color: var(--on-error-container);
   text-decoration: line-through;
 }
 
-.ruling-diff ins {
+.revision-list ins {
   background: var(--primary-container);
   color: var(--on-primary-container);
   text-decoration: none;
 }
 
-.ruling-why {
-  margin: 1rem 0;
+.ruling-fold {
+  margin: 1.5rem 0;
+}
+
+.ruling-fold > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
+.ruling-fold > summary::before {
+  content: "▸";
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.ruling-fold[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.ruling-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ruling-fold > summary h2 {
+  display: inline;
+  margin: 0;
+}
+
+.ruling-fold[open] > summary {
+  margin-bottom: 1rem;
+}
+
+.ruling-progress,
+.ruling-ask {
+  margin: 0.25rem 0;
+}
+
+.revision-list .review-verdicts {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.new-ruling label > span {
+  display: block;
+  margin-top: 0.25rem;
 }
 
 .ruling-origin {

@@ -10,6 +10,9 @@ templ QueuePage(v PageView, q QueueView) {
 			@reviewTabs(q.Tabs)
 			<h1>Review draft rulings</h1>
 			@notices(q.Error, q.Done)
+			if q.Done != "" && rulings.IsUUID(q.Last) {
+				<p class="small"><a href={ templ.SafeURL(RulingURL(q.Last)) }>Open the ruling that you reviewed</a></p>
+			}
 			if q.Empty {
 				<p>No ruling waits for you. Thank you!</p>
 			} else {
@@ -39,53 +42,6 @@ templ stepLine(role string, approvals int) {
 			Your approval as a judge is approval { itoa(approvals + 1) } of { itoa(rulings.JudgeApprovals) }.
 		}
 	</p>
-}
-
-// whyBox says why the ruling is in the review and shows the text that it
-// rewrites.
-templ whyBox(r RulingItem) {
-	<section class="ruling-why">
-		<h2>Why this ruling</h2>
-		<p>{ r.Why() }</p>
-		if r.Latest.Note != "" {
-			<p class="small">Note of revision { itoa(r.Latest.Number) }: { r.Latest.Note }</p>
-		}
-		if r.Origin.Title != "" {
-			<p class="small">
-				It rewrites this judge answer from
-				if r.Origin.URL != "" {
-					<a href={ templ.SafeURL(r.Origin.URL) } rel="noopener" target="_blank">{ r.Origin.Title }</a>.
-				} else {
-					{ r.Origin.Title }.
-				}
-			</p>
-			<blockquote class="ruling-origin">
-				for _, p := range r.Origin.Paragraphs {
-					<p>{ p }</p>
-				}
-			</blockquote>
-		}
-	</section>
-}
-
-// diffBox shows the word changes of the newest revision from its base.
-templ diffBox(r RulingItem) {
-	if r.Changes() {
-		<section class="ruling-diff">
-			<h2>What changes</h2>
-			if rulings.Changed(r.QuestionDiff) {
-				<p class="ruling-q"><strong>Q:</strong> @diffText(r.QuestionDiff)</p>
-			}
-			if rulings.Changed(r.AnswerDiff) {
-				<p class="ruling-a">
-					if r.Latest.Question != "" {
-						<strong>A:</strong>
-					}
-					@diffText(r.AnswerDiff)
-				</p>
-			}
-		</section>
-	}
 }
 
 templ diffText(parts []rulings.DiffPart) {
@@ -181,7 +137,7 @@ templ dismissForm(r RulingItem, from string) {
 	<form class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/dismiss") }>
 		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
 		<input type="hidden" name="from" value={ from }/>
-		<p class="queue-step">A reviewer asked for changes, so the ruling waits. Propose a change, or dismiss the request if the ruling is fine as it is.</p>
+		<p class="queue-step">The ruling waits until somebody proposes a change, or dismisses the ask if the ruling is fine as it is.</p>
 		<div class="queue-actions">
 			<button type="submit" class="button">Dismiss the request for changes</button>
 		</div>
@@ -191,34 +147,96 @@ templ dismissForm(r RulingItem, from string) {
 // relatedList shows the other rulings on the cards of a ruling.
 templ relatedList(items []RulingItem) {
 	if len(items) > 0 {
-		<h2>Other rulings on these cards</h2>
-		<ol class="ruling-list">
-			for _, r := range items {
-				<li>
-					@rulingCard(r, true)
-				</li>
-			}
-		</ol>
+		<details class="ruling-fold">
+			<summary>
+				<h2>Other rulings on these cards</h2>
+				<span class="muted small">{ itoa(len(items)) }</span>
+			</summary>
+			<ol class="ruling-list">
+				for _, r := range items {
+					<li>
+						@rulingCard(r, true)
+					</li>
+				}
+			</ol>
+		</details>
 	}
 }
 
-// reviewList shows the verdicts on a ruling, the newest first.
-templ reviewList(reviews []ReviewItem) {
-	if len(reviews) > 0 {
-		<h2>Reviews</h2>
-		<ol class="review-verdicts small">
-			for _, r := range reviews {
+// history is each revision of a ruling with its change, its note, its
+// source and its reviews, the newest first. It starts folded.
+templ history(h []HistoryEntry) {
+	<details class="ruling-fold">
+		<summary>
+			<h2>History</h2>
+			<span class="muted small">{ countText(len(h), "revision") }, { countText(reviewCount(h), "review") }</span>
+		</summary>
+		<ol class="revision-list">
+			for _, e := range h {
 				<li>
-					{ r.Reviewer } ({ r.Role }) { r.Verdict } revision { itoa(r.Revision) } · { r.Created }
-					if r.Dismissed != "" {
-						· dismissed by { r.Dismissed }
+					<p class="small muted">
+						Revision { itoa(e.Rev.Number) } · { changeLabel(e.Rev.Change) }
+						if e.Rev.Author != "" {
+							by { e.Rev.Author }
+						}
+						· { e.Rev.Created }
+					</p>
+					if e.Diffed {
+						@historyDiff(e)
+					} else {
+						@revisionBody(e.Rev)
 					}
-					if r.Note != "" {
-						<br/>
-						{ r.Note }
+					if e.Rev.Note != "" {
+						<p class="small"><strong>Note:</strong> { e.Rev.Note }</p>
+					}
+					if e.Origin.Title != "" {
+						@originBlock(e.Origin)
+					}
+					if len(e.Reviews) > 0 {
+						<ul class="review-verdicts small">
+							for _, r := range e.Reviews {
+								<li>
+									<strong>{ r.Reviewer }</strong> ({ r.Role }) { r.Verdict } · { r.Created }
+									if r.Dismissed != "" {
+										· dismissed by { r.Dismissed }
+									}
+									if r.Note != "" {
+										<br/>
+										{ r.Note }
+									}
+								</li>
+							}
+						</ul>
 					}
 				</li>
 			}
 		</ol>
+	</details>
+}
+
+// historyDiff shows the word changes of a revision from the one before.
+templ historyDiff(e HistoryEntry) {
+	if rulings.Changed(e.QuestionDiff) || e.Rev.Question != "" {
+		<p class="ruling-q"><strong>Q:</strong> @diffText(e.QuestionDiff)</p>
+		<p class="ruling-a"><strong>A:</strong> @diffText(e.AnswerDiff)</p>
+	} else {
+		<p class="ruling-a">@diffText(e.AnswerDiff)</p>
 	}
+}
+
+// originBlock is the judge answer that a proposal rewrites.
+templ originBlock(o OriginItem) {
+	<p class="small">
+		It rewrites this judge answer from
+		if o.URL != "" {
+			<a href={ templ.SafeURL(o.URL) } rel="noopener" target="_blank">{ o.Title }</a>.
+		} else {
+			{ o.Title }.
+		}
+	</p>
+	<blockquote class="ruling-origin">
+		for _, p := range o.Paragraphs {
+			<p>{ p }</p>
+		}
+	</blockquote>
 }
