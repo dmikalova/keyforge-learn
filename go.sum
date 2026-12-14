@@ -19,8 +19,8 @@ github.com/dmikalova/keyforge-data v1.184.1 h1:qyqFEZpex1ZP0jAWK1or3GOvHjzgLq8bM
 github.com/dmikalova/keyforge-data v1.184.1/go.mod h1:M6FqqmabHmV+xK3dfTURT49JBxmF6RB0ic/elsgyzEU=
 github.com/dmikalova/keyforge-ui v0.75.0 h1:9WbKOsvQ3epdEGMQNAz0lMq9axsjA1ZotSpwly/yHYE=
 github.com/dmikalova/keyforge-ui v0.75.0/go.mod h1:t0S59WZjy6WP35sjwVxPc45srC5r9x/WUcOpDg0Dj/g=
-github.com/dmikalova/login v1.38.0 h1:alBcsmzuv7mu7RBFGyqaP4RNwNmyb1zn6lpo/rfa14M=
-github.com/dmikalova/login v1.38.0/go.mod h1:+12D1LC8tgsmPKGqZINOBZM9lXBVJqNFKVWY42mSKyA=
+github.com/dmikalova/login v1.39.0 h1:xDeRIzp0DvAko3+7sH2ybGs/Xhfv26dozocB8Xp53tI=
+github.com/dmikalova/login v1.39.0/go.mod h1:dtrbmU7EXixMb61xa3nUBA7d2fnUntwbhbYPfCvlZF4=
 github.com/dmikalova/mklv-ui v0.67.0 h1:7VGlXBXvBZ682fdGxzdqFxzy/z75WGcVgyl9ZoFEXYs=
 github.com/dmikalova/mklv-ui v0.67.0/go.mod h1:ciNg+T6FsMTxRZ3+fpfEOab9x8/bcizSMb5fGtlC5Ic=
 github.com/dmikalova/project-standards v1.50.0 h1:OrGc/750qBnldLhrnjHzdgiz47CGJ+147pwlbJdlNH4=
