@@ -67,8 +67,10 @@ type Queued struct {
 // queueQuery picks the rulings that wait for a reviewer, the step furthest
 // down the process first, then the oldest. $1 is the reviewer ID, $2 and $3
 // are true for a judge and an editor. A ruling with a "changes" verdict on
-// its newest revision waits for a new revision. A ruling that the reviewer
-// put off with a skip goes to the back of their queue, the oldest skip first.
+// its newest revision waits for a new revision. An edit of a ruling on
+// Archon Arcana comes before a new proposal: an edit is quicker to review.
+// A ruling that the reviewer put off with a skip goes to the back of their
+// queue, the oldest skip first.
 const queueQuery = `WITH q AS (
 	SELECT r.id,
 		(SELECT count(*) FROM keyforge_learn.ruling_reviews a
@@ -77,7 +79,9 @@ const queueQuery = `WITH q AS (
 		CASE WHEN r.status = 'in_review' THEN 0 ELSE 1 END AS stage,
 		(SELECT s.created_at FROM keyforge_learn.ruling_reviews s
 		 WHERE s.ruling_id = r.id AND s.revision = v.number
-		   AND s.reviewer_id = $1 AND s.verdict = 'skip') AS skipped
+		   AND s.reviewer_id = $1 AND s.verdict = 'skip') AS skipped,
+		(SELECT f.change = 'new' FROM keyforge_learn.ruling_revisions f
+		 WHERE f.ruling_id = r.id AND f.number = 1) AS proposal
 	FROM keyforge_learn.rulings r
 	JOIN LATERAL (SELECT number, author_id FROM keyforge_learn.ruling_revisions x
 	              WHERE x.ruling_id = r.id ORDER BY x.number DESC LIMIT 1) v ON true
@@ -90,7 +94,7 @@ const queueQuery = `WITH q AS (
 )
 SELECT q.id, q.approvals, count(*) OVER () FROM q
 JOIN keyforge_learn.rulings r ON r.id = q.id
-ORDER BY q.skipped NULLS FIRST, q.stage, q.approvals DESC, r.created_at,
+ORDER BY q.skipped NULLS FIRST, q.stage, q.proposal, q.approvals DESC, r.created_at,
 	nullif(split_part(r.import_key, ':', 2), '')::int
 LIMIT 1`
 
@@ -308,7 +312,10 @@ WHERE r.status IN ('draft', 'in_review')
   AND NOT EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews d
                   WHERE d.ruling_id = r.id AND d.revision = v.number
                     AND d.verdict = 'changes' AND d.dismissed_at IS NULL)
-ORDER BY CASE WHEN r.status = 'in_review' THEN 0 ELSE 1 END, approvals DESC, r.created_at,
+ORDER BY CASE WHEN r.status = 'in_review' THEN 0 ELSE 1 END,
+	(SELECT f.change = 'new' FROM keyforge_learn.ruling_revisions f
+	 WHERE f.ruling_id = r.id AND f.number = 1),
+	approvals DESC, r.created_at,
 	nullif(split_part(r.import_key, ':', 2), '')::int`
 
 // Waiting returns every ruling that waits for a review step, in the order

@@ -209,12 +209,6 @@ func (s *Server) reviewVerdict(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if verdict == rulings.VerdictChanges && note == "" {
-		back("error", "note")
-
-		return
-	}
-
 	status, err := s.rulings.AddReview(
 		r.Context(),
 		r.PathValue("id"),

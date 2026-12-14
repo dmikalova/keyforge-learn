@@ -442,7 +442,7 @@ func TestReviewQueue(t *testing.T) {
 			url.Values{"verdict": {"changes"}, "revision": {"1"}},
 			"same-origin",
 			http.StatusSeeOther,
-			"/rulings/queue?error=note",
+			"/rulings/queue?done=in_review",
 		},
 		{"changes", url.Values{"verdict": {"changes"}, "revision": {"1"}, "note": {" Name it. "}},
 			"same-origin", http.StatusSeeOther, "/rulings/queue?done=in_review"},
@@ -461,8 +461,8 @@ func TestReviewQueue(t *testing.T) {
 		}
 	}
 
-	if len(verdicts) != 2 || verdicts[0] != rulingID+" 1 approve  u1" ||
-		verdicts[1] != rulingID+" 1 changes Name it. u1" {
+	if len(verdicts) != 3 || verdicts[0] != rulingID+" 1 approve  u1" ||
+		verdicts[1] != rulingID+" 1 changes  u1" || verdicts[2] != rulingID+" 1 changes Name it. u1" {
 		t.Errorf("verdicts %q", verdicts)
 	}
 

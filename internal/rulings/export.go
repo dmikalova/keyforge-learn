@@ -27,7 +27,7 @@ var AAPages = []AAPage{
 	{PageFAQ, "CardData:FAQ", "FAQ", KindFAQ, "FAQ", "archon-arcana-faqs.wiki"},
 	{
 		PageFFG,
-		"CardData:FFGRulings",
+		"CardData:FFGRuling",
 		"FFG rulings",
 		KindRuling,
 		"Ruling",

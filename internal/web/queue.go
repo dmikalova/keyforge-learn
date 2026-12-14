@@ -77,7 +77,6 @@ func (QueueView) Needed() int { return rulings.JudgeApprovals }
 
 // QueueErrors are the messages of the error codes of a failed verdict.
 var QueueErrors = map[string]string{
-	"note":  "Write a note that says what to change.",
 	"stale": "The ruling changed after you opened it. Read the new revision.",
 	"step":  "The ruling does not wait for you now. Somebody may have reviewed it first.",
 	"same":  "The edit does not change the text.",

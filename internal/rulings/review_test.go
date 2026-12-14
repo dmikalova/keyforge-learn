@@ -332,6 +332,10 @@ func TestReviseImported(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
 
+	if _, err := s.Import(ctx, []Imported{draft("sheet:9")}); err != nil {
+		t.Fatal(err)
+	}
+
 	if _, err := s.Import(ctx, []Imported{imported("aa-commentary:1", "Old text.")}); err != nil {
 		t.Fatal(err)
 	}
@@ -357,6 +361,16 @@ func TestReviseImported(t *testing.T) {
 	if err != nil || r.Status != StatusDraft || r.Proposal() != "edit" || r.Base != 1 ||
 		r.BaseAnswer != "Old text." || r.Latest.Answer != "Newer text." {
 		t.Fatalf("after the edits %+v, %v", r, err)
+	}
+
+	// The edit comes before the older new proposal.
+	q, err := s.Next(ctx, Reviewer{ID: "j1", Judge: true})
+	if err != nil || q.Ruling.ID != id || q.Waiting != 2 {
+		t.Fatalf("next %+v, %v", q, err)
+	}
+
+	if w, err := s.Waiting(ctx); err != nil || len(w) != 2 || w[0].Ruling.ID != id {
+		t.Fatalf("waiting %+v, %v", w, err)
 	}
 }
 
