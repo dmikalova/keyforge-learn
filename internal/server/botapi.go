@@ -70,6 +70,8 @@ type BotVerdict struct {
 	Verdict string `json:"verdict"`
 	// Role is the role of the reaction: "judge" or "editor".
 	Role string `json:"role"`
+	// Retract takes back the verdict, as a removed reaction does.
+	Retract bool `json:"retract,omitempty"`
 }
 
 // The error codes of a refused bot verdict.
@@ -80,7 +82,7 @@ const (
 	VerdictStep      = "step"
 )
 
-// botVerdict records a verdict from a Discord reaction as the login user of
+// botVerdict records or takes back a verdict from a Discord reaction as the login user of
 // the Discord account. The reaction names the role: a judge approval of an
 // editor who is also a judge counts as a judge approval only.
 func (s *Server) botVerdict(w http.ResponseWriter, r *http.Request) {
@@ -132,7 +134,12 @@ func (s *Server) botVerdict(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	status, err := s.rulings.AddReview(ctx, in.RulingID, in.Revision, rv, in.Verdict, "")
+	var status string
+	if in.Retract {
+		status, err = s.rulings.Retract(ctx, in.RulingID, in.Revision, rv, in.Verdict, in.Role)
+	} else {
+		status, err = s.rulings.AddReview(ctx, in.RulingID, in.Revision, rv, in.Verdict, "")
+	}
 
 	switch {
 	case errors.Is(err, rulings.ErrNotFound):

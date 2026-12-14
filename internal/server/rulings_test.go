@@ -51,6 +51,27 @@ func (f fakeRulings) DismissChanges(
 	return nil
 }
 
+func (f fakeRulings) Retract(
+	_ context.Context, id string, revision int, rv rulings.Reviewer, verdict, role string,
+) (string, error) {
+	if id != rulingID {
+		return "", rulings.ErrNotFound
+	}
+
+	if revision != 1 {
+		return "", rulings.ErrStale
+	}
+
+	if f.edits != nil {
+		*f.edits = append(
+			*f.edits,
+			fmt.Sprintf("retract %s %d %s %s %s", id, revision, rv.ID, verdict, role),
+		)
+	}
+
+	return rulings.StatusDraft, nil
+}
+
 func (f fakeRulings) Revise(
 	_ context.Context, id string, base int, rv rulings.Reviewer, question, answer, note string,
 ) error {
@@ -410,7 +431,7 @@ func TestReviewQueue(t *testing.T) {
 	body := rec.Body.String()
 
 	if rec.Code != http.StatusOK || !strings.Contains(body, "Anger readies.") ||
-		!strings.Contains(body, "Judge approval 2 of 2.") ||
+		!strings.Contains(body, "Your approval as a judge is approval 2 of 2.") ||
 		!strings.Contains(body, `action="/rulings/queue/`+rulingID+`"`) ||
 		!strings.Contains(body, "Judge One (judge) approved revision 1") {
 		t.Fatalf("queue page %d:\n%s", rec.Code, body)
@@ -504,7 +525,8 @@ func TestRulingPageReview(t *testing.T) {
 		"New ruling proposal. Archon Arcana does not have it yet",
 		`href="https://example.com/9"`,
 		"<p>A: Yes.</p>",
-		"Judge approval 2 of 2.",
+		"Your approval as a judge is approval 2 of 2.",
+		"Judge approvals: 1 of 2 (Judge One).",
 		`action="/rulings/queue/` + rulingID + `"`,
 		`name="from" value="ruling"`,
 		">Later</button>",
@@ -569,6 +591,12 @@ func TestRulingPageReview(t *testing.T) {
 		{"stale dismiss", page + "/dismiss",
 			url.Values{"revision": {"2"}, "from": {"queue"}},
 			"/rulings/queue?error=stale"},
+		{"retract", page + "/retract",
+			url.Values{"revision": {"1"}, "from": {"ruling"}},
+			page + "?done=retracted"},
+		{"stale retract", page + "/retract",
+			url.Values{"revision": {"2"}, "from": {"ruling"}},
+			page + "?error=stale"},
 	}
 
 	for _, tc := range cases {
@@ -578,8 +606,8 @@ func TestRulingPageReview(t *testing.T) {
 		}
 	}
 
-	if len(edits) != 2 || edits[0] != rulingID+" 1 |Anger readies a creature.|Clearer. u1" ||
-		edits[1] != "dismiss "+rulingID+" 1 u1" {
+	if len(edits) != 3 || edits[0] != rulingID+" 1 |Anger readies a creature.|Clearer. u1" ||
+		edits[1] != "dismiss "+rulingID+" 1 u1" || edits[2] != "retract "+rulingID+" 1 u1  " {
 		t.Errorf("edits %q", edits)
 	}
 

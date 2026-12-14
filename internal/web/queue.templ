@@ -36,7 +36,7 @@ templ stepLine(role string, approvals int) {
 		if role == rulings.RoleEditor {
 			Editor approval: approve to publish this ruling.
 		} else {
-			Judge approval { itoa(approvals + 1) } of { itoa(rulings.JudgeApprovals) }.
+			Your approval as a judge is approval { itoa(approvals + 1) } of { itoa(rulings.JudgeApprovals) }.
 		}
 	</p>
 }
@@ -163,6 +163,20 @@ templ editForm(r RulingItem, from string, open bool) {
 }
 
 // dismissForm dismisses the requests for changes of the newest revision.
+// retractForm says what the reviewer did and lets them take it back.
+templ retractForm(r RulingView, from string) {
+	<form class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/retract") }>
+		<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
+		<input type="hidden" name="from" value={ from }/>
+		<p class="queue-step">{ mineText(r) }</p>
+		if r.Retractable() {
+			<div class="queue-actions">
+				<button type="submit" class="button" title="Remove your verdict so that you can review again">Take back</button>
+			</div>
+		}
+	</form>
+}
+
 templ dismissForm(r RulingItem, from string) {
 	<form class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/dismiss") }>
 		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>

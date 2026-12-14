@@ -37,9 +37,9 @@ func TestBotVerdict(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var verdicts []string
+	var verdicts, edits []string
 
-	store := fakeRulings{verdicts: &verdicts}
+	store := fakeRulings{verdicts: &verdicts, edits: &edits}
 	users := fakeDiscordUsers{
 		"d-judge": {ID: "u-j", Username: "judge", Roles: []string{client.RoleRulingsJudge}},
 		"d-both": {ID: "u-b", Name: "Both", Roles: []string{
@@ -88,6 +88,9 @@ func TestBotVerdict(t *testing.T) {
 		{"bad verdict", verdict("d-judge", "skip", "judge", 1), 400, ""},
 		{"bad role", verdict("d-judge", "approve", "admin", 1), 400, ""},
 		{"not JSON", "{", 400, ""},
+		{"removed reaction", `{"ruling_id":"` + rulingID +
+			`","revision":1,"discord_id":"d-judge","verdict":"approve","role":"judge","retract":true}`,
+			200, rulings.StatusDraft},
 	}
 
 	for _, tc := range cases {
@@ -101,6 +104,10 @@ func TestBotVerdict(t *testing.T) {
 	if len(verdicts) != 2 || verdicts[0] != rulingID+" 1 approve  u-j" ||
 		verdicts[1] != rulingID+" 1 changes  u-b" {
 		t.Errorf("verdicts %q", verdicts)
+	}
+
+	if len(edits) != 1 || edits[0] != "retract "+rulingID+" 1 u-j approve judge" {
+		t.Errorf("retracts %q", edits)
 	}
 
 	off := New(Options{Content: c, PreviewImages: blankImage, Rulings: store, BotSecret: "s3cret",

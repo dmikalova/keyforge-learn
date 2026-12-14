@@ -129,6 +129,8 @@ type RulingView struct {
 	// Related are other rulings on the cards of the ruling.
 	Related []RulingItem
 	Step    rulings.Step
+	// Progress names the reviewers of the newest revision.
+	Progress rulings.Progress
 	// Editable is true while the ruling is in the review.
 	Editable bool
 	Error    string
@@ -155,18 +157,58 @@ func (r RulingItem) Heading() string {
 
 // waitText says why the review form is not there for the signed-in user.
 func waitText(r RulingView) string {
-	switch {
-	case r.Step.Done:
-		return "You gave your verdict on this revision."
-	case r.Item.Status == rulings.StatusDraft:
+	switch r.Item.Status {
+	case rulings.StatusDraft:
 		return "It waits for judge approvals."
-	case r.Item.Status == rulings.StatusInReview:
+	case rulings.StatusInReview:
 		return "It waits for an editor who did not write it."
-	case r.Item.Status == rulings.StatusWithdrawn:
+	case rulings.StatusWithdrawn:
 		return "It is withdrawn."
 	}
 
 	return "It is published. Propose a change to start a new revision."
+}
+
+// progressLines say how far the newest revision got and who reviewed it.
+func progressLines(r RulingView) []string {
+	p := r.Progress
+
+	var out []string
+
+	switch r.Item.Status {
+	case rulings.StatusPublished:
+		if p.Publisher != "" {
+			out = append(out, "Published by "+p.Publisher+".")
+		}
+	case rulings.StatusDraft, rulings.StatusInReview:
+		line := "Judge approvals: " + itoa(len(p.Approvers)) + " of " + itoa(rulings.JudgeApprovals)
+		if len(p.Approvers) > 0 {
+			line += " (" + strings.Join(p.Approvers, ", ") + ")"
+		}
+
+		out = append(out, line+".")
+	}
+
+	if len(p.Askers) > 0 {
+		out = append(out, "Asked for changes: "+strings.Join(p.Askers, ", ")+".")
+	}
+
+	return out
+}
+
+// mineText says what the reviewer did on the newest revision.
+func mineText(r RulingView) string {
+	if r.Step.Mine == rulings.VerdictChanges {
+		return "You asked for changes to this revision."
+	}
+
+	return "You approved this revision."
+}
+
+// Retractable is true if the reviewer can take back their verdict.
+func (r RulingView) Retractable() bool {
+	return r.Step.Mine != "" &&
+		(r.Item.Status == rulings.StatusDraft || r.Item.Status == rulings.StatusInReview)
 }
 
 // changeLabel is the name of a revision change for people.

@@ -239,7 +239,7 @@ func TestStepFor(t *testing.T) {
 		}, Step{Role: RoleJudge}},
 		{"own approval", []Review{
 			{Revision: 2, ReviewerID: "j", Role: RoleJudge, Verdict: VerdictApprove},
-		}, Step{Approvals: 1, Done: true}},
+		}, Step{Approvals: 1, Done: true, Mine: VerdictApprove}},
 		{"changes asked", []Review{
 			{Revision: 2, ReviewerID: "x", Role: RoleJudge, Verdict: VerdictChanges},
 		}, Step{Changes: true}},
@@ -415,5 +415,79 @@ func TestServers(t *testing.T) {
 		if sv.ID == "test-1" && (sv.Name != "MKLV private" || !sv.Assessments) {
 			t.Errorf("test-1 = %+v", sv)
 		}
+	}
+}
+
+func TestRetract(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+
+	if _, err := s.Import(ctx, []Imported{draft("sheet:5")}); err != nil {
+		t.Fatal(err)
+	}
+
+	j1 := Reviewer{ID: "j1", Name: "Judge One", Judge: true}
+	j2 := Reviewer{ID: "j2", Name: "Judge Two", Judge: true}
+	ed := Reviewer{ID: "e1", Name: "Editor", Editor: true}
+
+	q, err := s.Next(ctx, j1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	id := q.Ruling.ID
+
+	for _, rv := range []Reviewer{j1, j2} {
+		if _, err := s.AddReview(ctx, id, 1, rv, VerdictApprove, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := s.Retract(ctx, id, 1, j1, VerdictChanges, ""); !errors.Is(err, ErrNotYourStep) {
+		t.Fatalf("retract of a verdict that j1 did not give: %v", err)
+	}
+
+	if _, err := s.Retract(ctx, id, 2, j1, "", ""); !errors.Is(err, ErrStale) {
+		t.Fatalf("retract on a stale revision: %v", err)
+	}
+
+	if st, err := s.Retract(ctx, id, 1, j1, VerdictApprove, RoleJudge); err != nil ||
+		st != StatusDraft {
+		t.Fatalf("retract of the second approval: %s, %v", st, err)
+	}
+
+	if _, err := s.Retract(ctx, id, 1, j1, "", ""); !errors.Is(err, ErrNotYourStep) {
+		t.Fatalf("a second retract: %v", err)
+	}
+
+	if st, err := s.AddReview(ctx, id, 1, j1, VerdictApprove, ""); err != nil ||
+		st != StatusInReview {
+		t.Fatalf("approval after the retract: %s, %v", st, err)
+	}
+
+	if _, err := s.AddReview(ctx, id, 1, ed, VerdictApprove, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.Retract(ctx, id, 1, j2, "", ""); !errors.Is(err, ErrNotYourStep) {
+		t.Fatalf("retract on a published ruling: %v", err)
+	}
+}
+
+func TestProgressOf(t *testing.T) {
+	r := Ruling{Latest: Revision{Number: 2}}
+	got := ProgressOf(r, []Review{
+		{Revision: 2, ReviewerName: "A", Role: RoleJudge, Verdict: VerdictApprove},
+		{Revision: 1, ReviewerName: "Old", Role: RoleJudge, Verdict: VerdictApprove},
+		{Revision: 2, ReviewerName: "B", Role: RoleJudge, Verdict: VerdictChanges},
+		{Revision: 2, ReviewerName: "C", Role: RoleJudge, Verdict: VerdictChanges,
+			DismissedAt: &time.Time{}},
+		{Revision: 2, ReviewerName: "D", Role: RoleJudge, Verdict: VerdictSkip},
+		{Revision: 2, ReviewerName: "E", Role: RoleEditor, Verdict: VerdictApprove},
+	})
+
+	if len(got.Approvers) != 1 || got.Approvers[0] != "A" || len(got.Askers) != 1 ||
+		got.Askers[0] != "B" || got.Publisher != "E" {
+		t.Fatalf("progress %+v", got)
 	}
 }

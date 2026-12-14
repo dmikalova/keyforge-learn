@@ -409,6 +409,40 @@ type Step struct {
 	// Done is true if the reviewer gave a verdict other than a skip on the
 	// newest revision.
 	Done bool
+	// Mine is the verdict of the reviewer on the newest revision, or "".
+	Mine string
+}
+
+// Progress names the people who reviewed the newest revision.
+type Progress struct {
+	// Approvers are the judges who approved.
+	Approvers []string
+	// Askers are the reviewers who asked for changes, without dismissed asks.
+	Askers []string
+	// Publisher is the editor who published the revision, or "".
+	Publisher string
+}
+
+// ProgressOf collects the verdicts on the newest revision of a ruling.
+func ProgressOf(r Ruling, reviews []Review) Progress {
+	var p Progress
+
+	for _, v := range reviews {
+		if v.Revision != r.Latest.Number {
+			continue
+		}
+
+		switch {
+		case v.Verdict == VerdictChanges && v.DismissedAt == nil:
+			p.Askers = append(p.Askers, v.ReviewerName)
+		case v.Verdict == VerdictApprove && v.Role == RoleJudge:
+			p.Approvers = append(p.Approvers, v.ReviewerName)
+		case v.Verdict == VerdictApprove && v.Role == RoleEditor:
+			p.Publisher = v.ReviewerName
+		}
+	}
+
+	return p
 }
 
 // StepFor returns the step that a ruling waits for from a reviewer. reviews
@@ -432,6 +466,7 @@ func StepFor(r Ruling, reviews []Review, rv Reviewer) Step {
 
 		if v.ReviewerID == rv.ID && v.Verdict != VerdictSkip {
 			done = true
+			st.Mine = v.Verdict
 		}
 	}
 
@@ -567,4 +602,81 @@ func (s *Store) DismissChanges(ctx context.Context, id string, revision int, rv 
 
 		return nil
 	})
+}
+
+// Retract takes back the verdict of a reviewer on the newest revision of a
+// ruling, so that they can review it again. verdict and role limit the
+// verdict that it takes back; "" matches each one. A judge approval that
+// drops a ruling under JudgeApprovals moves it back to draft. A published
+// ruling keeps its verdicts. It returns the new status.
+func (s *Store) Retract(
+	ctx context.Context,
+	id string,
+	revision int,
+	rv Reviewer,
+	verdict, role string,
+) (string, error) {
+	if !isUUID(id) {
+		return "", ErrNotFound
+	}
+
+	var next string
+
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var status string
+
+		err := tx.QueryRow(ctx,
+			`SELECT status FROM keyforge_learn.rulings WHERE id = $1 FOR UPDATE`, id,
+		).Scan(&status)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+
+		if err != nil {
+			return fmt.Errorf("find the ruling: %w", err)
+		}
+
+		latest, err := latestRevision(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+
+		if latest.Number != revision {
+			return ErrStale
+		}
+
+		if status != StatusDraft && status != StatusInReview {
+			return ErrNotYourStep
+		}
+
+		tag, err := tx.Exec(ctx,
+			`DELETE FROM keyforge_learn.ruling_reviews
+			 WHERE ruling_id = $1 AND revision = $2 AND reviewer_id = $3
+			   AND verdict <> 'skip'
+			   AND ($4 = '' OR verdict = $4) AND ($5 = '' OR role = $5)`,
+			id, revision, rv.ID, verdict, role)
+		if err != nil {
+			return fmt.Errorf("delete the review: %w", err)
+		}
+
+		if tag.RowsAffected() == 0 {
+			return ErrNotYourStep
+		}
+
+		next, err = afterApproval(ctx, tx, id, revision, RoleJudge)
+		if err != nil {
+			return err
+		}
+
+		_, err = tx.Exec(ctx,
+			`UPDATE keyforge_learn.rulings SET status = $2, updated_at = now() WHERE id = $1`,
+			id, next)
+		if err != nil {
+			return fmt.Errorf("update the ruling: %w", err)
+		}
+
+		return nil
+	})
+
+	return next, err
 }

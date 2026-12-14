@@ -80,7 +80,12 @@ templ rulingDetail(r RulingView, from string) {
 	@diffBox(r.Item)
 	<section class="ruling-act" aria-label="Your review">
 		<h2>Your review</h2>
-		if r.Step.Role != "" {
+		for _, line := range progressLines(r) {
+			<p class="ruling-progress">{ line }</p>
+		}
+		if r.Step.Mine != "" {
+			@retractForm(r, from)
+		} else if r.Step.Role != "" {
 			@stepLine(r.Step.Role, r.Step.Approvals)
 			@verdictForm(r.Item, from)
 		} else if r.Step.Changes && r.Editable {

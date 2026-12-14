@@ -31,6 +31,9 @@ type Rulings interface {
 		ctx context.Context, id string, base int, rv rulings.Reviewer, question, answer, note string,
 	) error
 	DismissChanges(ctx context.Context, id string, revision int, rv rulings.Reviewer) error
+	Retract(
+		ctx context.Context, id string, revision int, rv rulings.Reviewer, verdict, role string,
+	) (string, error)
 	Reviews(ctx context.Context, id string) ([]rulings.Review, error)
 	Waiting(ctx context.Context) ([]rulings.Queued, error)
 	ReportServers(ctx context.Context, servers []rulings.Server) ([]string, error)
@@ -61,6 +64,7 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("POST "+web.QueuePath+"/{id}", sameSite(guard(s.reviewVerdict)))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/edit", sameSite(guard(s.reviewEdit)))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/dismiss", sameSite(guard(s.reviewDismiss)))
+	mux.Handle("POST "+web.ReviewPath+"/{id}/retract", sameSite(guard(s.reviewRetract)))
 
 	admin := func(h http.HandlerFunc) http.Handler {
 		if s.rulings == nil {
@@ -196,6 +200,7 @@ func (s *Server) rulingView(
 		Item:     web.NewRulingItem(ru, snap),
 		Related:  related,
 		Step:     rulings.StepFor(ru, reviews, reviewer(r)),
+		Progress: rulings.ProgressOf(ru, reviews),
 		Editable: ru.Status != rulings.StatusWithdrawn,
 		EditOpen: web.EditErrors[q.Get("error")],
 	}
@@ -334,6 +339,33 @@ func (s *Server) reviewDismiss(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the dismissal could not be saved", http.StatusInternalServerError)
 	default:
 		backTo(w, r, "done", "dismissed")
+	}
+}
+
+// reviewRetract takes back the verdict of the reviewer on the newest
+// revision.
+func (s *Server) reviewRetract(w http.ResponseWriter, r *http.Request) {
+	revision, err := strconv.Atoi(r.PostFormValue("revision"))
+	if err != nil {
+		http.Error(w, "the form is not valid", http.StatusBadRequest)
+
+		return
+	}
+
+	_, err = s.rulings.Retract(r.Context(), r.PathValue("id"), revision, reviewer(r), "", "")
+
+	switch {
+	case errors.Is(err, rulings.ErrNotFound):
+		http.Error(w, "no ruling has this ID", http.StatusNotFound)
+	case errors.Is(err, rulings.ErrStale):
+		backTo(w, r, "error", "stale")
+	case errors.Is(err, rulings.ErrNotYourStep):
+		backTo(w, r, "error", "step")
+	case err != nil:
+		s.log.Error("retract a verdict", "error", err)
+		http.Error(w, "the verdict could not be taken back", http.StatusInternalServerError)
+	default:
+		backTo(w, r, "done", "retracted")
 	}
 }
 
