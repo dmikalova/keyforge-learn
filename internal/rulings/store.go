@@ -1,6 +1,7 @@
 package rulings
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -136,7 +137,15 @@ func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error
 			return 0, fmt.Errorf("insert the ruling: %w", err)
 		}
 
-		return importAdded, addRevision(ctx, tx, id, 1, ChangeImport, im.Revision)
+		return importAdded, addRevision(
+			ctx,
+			tx,
+			id,
+			1,
+			cmp.Or(im.Change, ChangeImport),
+			im.Note,
+			im.Revision,
+		)
 	}
 
 	if err != nil {
@@ -166,7 +175,7 @@ func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error
 		change = ChangeWording
 	}
 
-	return importChanged, addRevision(ctx, tx, id, latest.Number+1, change, im.Revision)
+	return importChanged, addRevision(ctx, tx, id, latest.Number+1, change, im.Note, im.Revision)
 }
 
 // importOwned reports whether the import may set a status. The review owns
@@ -181,6 +190,7 @@ func addRevision(
 	rulingID string,
 	number int,
 	change string,
+	note string,
 	c Content,
 ) error {
 	var revID string
@@ -188,10 +198,10 @@ func addRevision(
 	err := tx.QueryRow(ctx,
 		`INSERT INTO keyforge_learn.ruling_revisions
 		 (ruling_id, number, question, answer, ruled_on, date_raw, aa_type, aa_source,
-		  aa_pages, aa_option1, change)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+		  aa_pages, aa_option1, change, note)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
 		rulingID, number, c.Question, c.Answer, c.RuledOn, c.DateRaw, c.AAType, c.AASource,
-		c.AAPages, c.AAOption1, change,
+		c.AAPages, c.AAOption1, change, note,
 	).Scan(&revID)
 	if err != nil {
 		return fmt.Errorf("insert the revision: %w", err)

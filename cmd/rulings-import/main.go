@@ -9,6 +9,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -92,6 +93,21 @@ func run(args []string, out io.Writer) error {
 
 		all = append(all, ims...)
 	}
+
+	sheet, err := os.ReadFile(*sources + "/unofficial-rulings.tsv")
+	if err != nil {
+		return fmt.Errorf("read the unofficial rulings sheet: %w", err)
+	}
+
+	proposals, sst, err := rulings.FromSheet(bytes.NewReader(sheet), m)
+	if err != nil {
+		return err
+	}
+
+	_, _ = fmt.Fprintf(out, "%s: %d rows, %d drafts, %d on AA already, %d without text\n",
+		rulings.PageSheet, sst.Rows, len(proposals), sst.Uploaded, sst.Empty)
+
+	all = append(all, proposals...)
 
 	if !*write {
 		_, _ = fmt.Fprintln(out, "dry run: add -write to write them")

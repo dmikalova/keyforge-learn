@@ -47,7 +47,11 @@ type Imported struct {
 	Kind      string
 	Authority string
 	Status    string
-	Revision  Content
+	// Change is the change of the first revision. Empty is ChangeImport.
+	Change string
+	// Note is the note of each revision that the import adds.
+	Note     string
+	Revision Content
 }
 
 // Content is the content of one revision.

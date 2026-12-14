@@ -65,7 +65,8 @@ func (p AAPage) EditURL() string {
 // ExportParts splits the rulings of a page kind for Export. A published or
 // withdrawn ruling of the page replaces its block. A draft or a ruling in
 // review keeps the block of the import, because its newest revision is not
-// published. A published ruling without an import key is new on the page.
+// published. A published ruling from outside the AA pages, such as the
+// unofficial rulings sheet, is new on the page.
 func ExportParts(p AAPage, list []Ruling) (byIndex map[int]Content, added []Content) {
 	byIndex = map[int]Content{}
 
@@ -74,7 +75,8 @@ func ExportParts(p AAPage, list []Ruling) (byIndex map[int]Content, added []Cont
 			continue
 		}
 
-		if r.ImportKey == "" {
+		prefix, n, _ := strings.Cut(r.ImportKey, ":")
+		if _, onPage := PageByKey(prefix); !onPage {
 			if r.Status == StatusPublished {
 				added = append(added, r.Latest.Content)
 			}
@@ -82,8 +84,7 @@ func ExportParts(p AAPage, list []Ruling) (byIndex map[int]Content, added []Cont
 			continue
 		}
 
-		prefix, n, ok := strings.Cut(r.ImportKey, ":")
-		if !ok || prefix != p.Key || !importOwned(r.Status) {
+		if prefix != p.Key || !importOwned(r.Status) {
 			continue
 		}
 
