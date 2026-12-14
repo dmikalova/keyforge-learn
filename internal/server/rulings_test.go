@@ -886,7 +886,8 @@ func TestExportDiff(t *testing.T) {
 		want, not  []string
 	}{
 		{"same as the import", src, nil,
-			[]string{`line-del`, `|RulesText=Does [[Anger]] ready?//No.`, `line-ins`, "1 change."},
+			[]string{`line-del`, `|RulesText=Does [[Anger]] ready?//No.`, `line-ins`, "1 change.",
+				`data-copy="export-text"`, `id="export-text"`},
 			[]string{"edited the page on Archon Arcana"}},
 		{"edited on AA", src + "|Extra\n", nil,
 			[]string{"edited the page on Archon Arcana", "|Extra"}, nil},

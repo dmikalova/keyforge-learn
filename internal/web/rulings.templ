@@ -266,16 +266,20 @@ templ ExportPage(v PageView, e ExportView) {
 				</p>
 				<p class="small" role="status">{ itoa(e.Changed) } changed blocks, { itoa(e.Added) } new rulings.</p>
 				<ol class="small">
-					<li>Open the <a href={ templ.SafeURL(e.Page.EditURL()) }>editor of { e.Page.Title }</a>.</li>
-					<li>Check the changes against the live page below.</li>
-					<li>Select all of the wikitext at the end, then copy it into the editor.</li>
+					<li>Review each change against the live page below.</li>
+					<li>Press "Copy the wikitext" at the end.</li>
+					<li>Open the <a href={ templ.SafeURL(e.Page.EditURL()) } rel="noopener" target="_blank">editor of { e.Page.Title }</a>, select all of its text, then paste.</li>
 					<li>Use "Show changes" to check the diff, then save.</li>
 				</ol>
 				@exportDiff(e)
-				<label class="export-label">
-					Wikitext
-					<textarea class="export-text" readonly rows="30" spellcheck="false">{ e.Text }</textarea>
-				</label>
+				<div class="queue-actions export-copy">
+					<button type="button" class="button primary" data-copy="export-text">Copy the wikitext</button>
+					<span class="small muted" data-copy-status role="status"></span>
+				</div>
+				<details class="ruling-fold">
+					<summary><h2>Full wikitext</h2></summary>
+					<textarea id="export-text" class="export-text" readonly rows="30" spellcheck="false" aria-label="Wikitext">{ e.Text }</textarea>
+				</details>
 			}
 		</div>
 	}

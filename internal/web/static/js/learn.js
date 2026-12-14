@@ -604,3 +604,24 @@
     }
   }
 })();
+
+// A button with data-copy="<id>" copies the value of that field, such as
+// the export wikitext, even while the field is in a closed fold.
+(() => {
+  "use strict";
+
+  for (const b of document.querySelectorAll("[data-copy]")) {
+    b.addEventListener("click", async () => {
+      const field = document.getElementById(b.dataset.copy);
+      const status = b.parentElement.querySelector("[data-copy-status]");
+      if (!field) return;
+      try {
+        await navigator.clipboard.writeText(field.value);
+        if (status) status.textContent = "Copied.";
+      } catch {
+        if (status)
+          status.textContent = "The copy failed. Open the full wikitext and copy it by hand.";
+      }
+    });
+  }
+})();
