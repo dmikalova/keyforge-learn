@@ -36,9 +36,7 @@ func TestPublished(t *testing.T) {
 		byKey["aa-faq:0"].ID,
 		1,
 		j1,
-		"Q aa-faq:0",
-		"Yes, always.",
-		"",
+		Wording{Question: "Q aa-faq:0", Answer: "Yes, always.", Note: ""},
 	); err != nil {
 		t.Fatal(err)
 	}

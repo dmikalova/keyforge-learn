@@ -540,6 +540,31 @@ func StepFor(r Ruling, reviews []Review, rv Reviewer) Step {
 	return st
 }
 
+// Wording is the new text of a ruling in an edit, and its new cards.
+type Wording struct {
+	Question, Answer, Note string
+	// Cards, if not nil, are the new dataset card IDs.
+	Cards *Cards
+}
+
+// Cards are the cards of a ruling: the dataset card IDs, and the Archon
+// Arcana RulesPages that attach the ruling to their pages, such as
+// "•Anger•Bumpsy•".
+type Cards struct {
+	IDs   []string
+	Pages string
+}
+
+// apply puts the cards into a content. The IDs are sorted.
+func (c *Cards) apply(to *Content) {
+	if c == nil {
+		return
+	}
+
+	to.Cards = slices.Sorted(slices.Values(c.IDs))
+	to.AAPages = c.Pages
+}
+
 // Revise saves new wording for a ruling as a new revision by the reviewer.
 // The new revision needs its own approvals, so the ruling goes back to
 // draft. The Archon Arcana export keeps the old block of a published ruling
@@ -550,7 +575,7 @@ func (s *Store) Revise(
 	id string,
 	base int,
 	rv Reviewer,
-	question, answer, note string,
+	w Wording,
 ) error {
 	if !IsUUID(id) {
 		return ErrNotFound
@@ -584,13 +609,14 @@ func (s *Store) Revise(
 		}
 
 		c := latest.Content
-		c.Question, c.Answer = question, answer
+		c.Question, c.Answer = w.Question, w.Answer
+		w.Cards.apply(&c)
 
 		if c.Same(latest.Content) {
 			return ErrNoChange
 		}
 
-		err = addRevision(ctx, tx, id, base+1, ChangeWording, note, c)
+		err = addRevision(ctx, tx, id, base+1, ChangeWording, w.Note, c)
 		if err != nil {
 			return err
 		}
@@ -629,6 +655,8 @@ type Proposed struct {
 	Note     string
 	// Cards are dataset card IDs.
 	Cards []string
+	// Pages is the Archon Arcana RulesPages of the cards.
+	Pages string
 }
 
 // kindAuthority is the authority of a new ruling of a kind, as the Archon
@@ -660,6 +688,7 @@ func (s *Store) Create(ctx context.Context, p Proposed, rv Reviewer) (string, er
 		Question: p.Question,
 		Answer:   p.Answer,
 		Cards:    slices.Sorted(slices.Values(p.Cards)),
+		AAPages:  p.Pages,
 	}
 	if p.Kind == KindCommentary {
 		c.Question = ""
@@ -842,6 +871,8 @@ type Ending struct {
 	// Edit also proposes the text of the duplicate as an edit of the
 	// original.
 	Edit bool
+	// Cards, if not nil, are the cards of the original after the edit.
+	Cards *Cards
 }
 
 // ErrBadOriginal is a duplicate proposal whose original is missing, removed
@@ -884,7 +915,7 @@ func (s *Store) ProposeEnd(ctx context.Context, id string, base int, rv Reviewer
 		}
 
 		if e.Edit {
-			if err := addMergeEdit(ctx, tx, e.Original, latest.Content, rv, e.Note); err != nil {
+			if err := addMergeEdit(ctx, tx, e, latest.Content, rv); err != nil {
 				return err
 			}
 		}
@@ -934,6 +965,12 @@ func canEnd(ctx context.Context, tx pgx.Tx, id string, e Ending) (string, error)
 		return "", ErrNotYourStep
 	}
 
+	if e.Change == ChangeWithdraw {
+		if ok, err := withdrawable(ctx, tx, id); err != nil || !ok {
+			return "", cmp.Or(err, ErrNotValid)
+		}
+	}
+
 	if e.Original == "" {
 		return status, nil
 	}
@@ -954,6 +991,24 @@ func canEnd(ctx context.Context, tx pgx.Tx, id string, e Ending) (string, error)
 	}
 
 	return status, nil
+}
+
+// withdrawable reports whether a ruling can be withdrawn.
+func withdrawable(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
+	var kind string
+
+	err := tx.QueryRow(ctx, `SELECT kind FROM keyforge_learn.rulings WHERE id = $1`, id).Scan(&kind)
+	if err != nil {
+		return false, fmt.Errorf("read the kind: %w", err)
+	}
+
+	return Withdrawable(kind), nil
+}
+
+// Withdrawable reports whether a ruling of the kind can be withdrawn.
+// Archon Arcana archives no FAQ of the rulebook: it edits or removes them.
+func Withdrawable(kind string) bool {
+	return kind != KindFAQ
 }
 
 // openProposal reports whether the ruling is a proposal in the review that
@@ -983,11 +1038,12 @@ func openProposal(ctx context.Context, tx pgx.Tx, id, status string) (bool, erro
 func addMergeEdit(
 	ctx context.Context,
 	tx pgx.Tx,
-	orig string,
+	e Ending,
 	from Content,
 	rv Reviewer,
-	note string,
 ) error {
+	orig := e.Original
+
 	status, err := lockStatus(ctx, tx, orig)
 	if err != nil {
 		return err
@@ -1010,6 +1066,8 @@ func addMergeEdit(
 		c.Question = from.Question
 	}
 
+	e.Cards.apply(&c)
+
 	if c.Same(latest.Content) {
 		return nil
 	}
@@ -1021,7 +1079,7 @@ func addMergeEdit(
 		orig,
 		n,
 		ChangeWording,
-		cmp.Or(note, "Merged from a duplicate"),
+		cmp.Or(e.Note, "Merged from a duplicate"),
 		c,
 	); err != nil {
 		return err
@@ -1111,13 +1169,14 @@ func addEnding(
 }
 
 // archivedType is the Archon Arcana RulesType of a withdrawn ruling, such as
-// ArchivedCommentary for Commentary. The FFG page uses ArchivedRulings.
+// ArchivedCommentary for Commentary. Archived FFG rulings use
+// ArchivedRuling. The card pages show no archived type.
 func archivedType(t string) string {
 	switch {
 	case strings.HasPrefix(t, "Archived"):
 		return t
 	case t == "FFGRuling":
-		return "ArchivedRulings"
+		return "ArchivedRuling"
 	case t == "":
 		return ""
 	}

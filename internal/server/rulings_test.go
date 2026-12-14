@@ -63,7 +63,18 @@ func (f fakeRulings) ProposeEnd(
 	if f.ends != nil {
 		*f.ends = append(
 			*f.ends,
-			fmt.Sprintf("%s %d %s %s %s", id, base, e.Change, e.Original, e.Note)+editMark(e.Edit),
+			fmt.Sprintf(
+				"%s %d %s %s %s",
+				id,
+				base,
+				e.Change,
+				e.Original,
+				e.Note,
+			)+editMark(
+				e,
+			)+cardsMark(
+				e.Cards,
+			),
 		)
 	}
 
@@ -144,8 +155,10 @@ func (f fakeRulings) Create(
 }
 
 func (f fakeRulings) Revise(
-	_ context.Context, id string, base int, rv rulings.Reviewer, question, answer, note string,
+	_ context.Context, id string, base int, rv rulings.Reviewer, w rulings.Wording,
 ) error {
+	question, answer, note := w.Question, w.Answer, w.Note
+
 	if id != rulingID {
 		return rulings.ErrNotFound
 	}
@@ -159,8 +172,12 @@ func (f fakeRulings) Revise(
 	}
 
 	if f.edits != nil {
-		*f.edits = append(*f.edits, fmt.Sprintf("%s %d %s|%s|%s %s",
-			id, base, question, answer, note, rv.ID))
+		edit := fmt.Sprintf("%s %d %s|%s|%s %s", id, base, question, answer, note, rv.ID)
+		if w.Cards != nil {
+			edit += fmt.Sprintf(" cards=%s %s", strings.Join(w.Cards.IDs, ","), w.Cards.Pages)
+		}
+
+		*f.edits = append(*f.edits, edit)
 	}
 
 	return nil
@@ -254,8 +271,16 @@ func (f fakeRulings) List(_ context.Context, fl rulings.Filter) ([]rulings.Rulin
 	return out, nil
 }
 
-func editMark(edit bool) string {
-	if edit {
+func cardsMark(c *rulings.Cards) string {
+	if c == nil {
+		return ""
+	}
+
+	return " cards=" + strings.Join(c.IDs, ",") + " " + c.Pages
+}
+
+func editMark(e rulings.Ending) string {
+	if e.Edit {
 		return " edit"
 	}
 
@@ -725,13 +750,23 @@ func TestRulingPageReview(t *testing.T) {
 func TestRulingEnd(t *testing.T) {
 	var ends []string
 
-	store := fakeRulings{ends: &ends, list: []rulings.Ruling{{
-		ID: rulingID, Kind: "faq", Status: "published", ImportKey: "aa-faq:0", Revisions: 1,
-		First: rulings.ChangeImport,
-		Latest: rulings.Revision{Number: 1, Change: rulings.ChangeImport, Content: rulings.Content{
-			Answer: "Anger readies.",
-		}},
-	}}}
+	store := fakeRulings{ends: &ends, list: []rulings.Ruling{
+		{
+			ID:        rulingID,
+			Kind:      rulings.KindRuling,
+			Status:    "published",
+			ImportKey: "aa-ffg:0",
+			Revisions: 1,
+			First:     rulings.ChangeImport,
+			Latest: rulings.Revision{
+				Number: 1,
+				Change: rulings.ChangeImport,
+				Content: rulings.Content{
+					Answer: "Anger readies.",
+				},
+			},
+		},
+	}}
 	h, priv := reviewHandler(t, store)
 	judge := token(t, priv, client.RoleRulingsJudge)
 	page := "/rulings/review/" + rulingID
@@ -786,6 +821,13 @@ func TestRulingEnd(t *testing.T) {
 	}
 	if !slices.Equal(ends, want) {
 		t.Errorf("ends = %q", ends)
+	}
+
+	// Archon Arcana archives no rulebook FAQ, so a FAQ offers only a delete.
+	store.list[0].Kind = rulings.KindFAQ
+	if body := getAs(h, page, judge).Body.String(); strings.Contains(body, `value="withdraw"`) ||
+		!strings.Contains(body, `value="delete" checked`) {
+		t.Error("a FAQ offers a withdraw")
 	}
 
 	if rec := postAs(h, page+"/end", judge, url.Values{"revision": {"1"}, "change": {"x"}},

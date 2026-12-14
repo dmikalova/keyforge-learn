@@ -30,9 +30,7 @@ type Rulings interface {
 	AddReview(
 		ctx context.Context, id string, revision int, rv rulings.Reviewer, verdict, note string,
 	) (string, error)
-	Revise(
-		ctx context.Context, id string, base int, rv rulings.Reviewer, question, answer, note string,
-	) error
+	Revise(ctx context.Context, id string, base int, rv rulings.Reviewer, w rulings.Wording) error
 	DismissChanges(ctx context.Context, id string, revision int, rv rulings.Reviewer) error
 	Create(ctx context.Context, p rulings.Proposed, rv rulings.Reviewer) (string, error)
 	Retract(
@@ -322,15 +320,24 @@ func (s *Server) reviewEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = s.rulings.Revise(
-		r.Context(),
-		r.PathValue("id"),
-		base,
-		reviewer(r),
-		strings.TrimSpace(r.PostFormValue("question")),
-		answer,
-		strings.TrimSpace(r.PostFormValue("note")),
-	)
+	edit := rulings.Wording{
+		Question: strings.TrimSpace(r.PostFormValue("question")),
+		Answer:   answer,
+		Note:     strings.TrimSpace(r.PostFormValue("note")),
+	}
+
+	if r.PostForm.Has("cards") {
+		edit.Cards, err = s.changedCards(r.Context(), r.PathValue("id"), r.PostFormValue("cards"))
+		if errors.Is(err, errNoCard) {
+			backTo(w, r, "error", "cards")
+
+			return
+		}
+	}
+
+	if err == nil {
+		err = s.rulings.Revise(r.Context(), r.PathValue("id"), base, reviewer(r), edit)
+	}
 
 	switch {
 	case errors.Is(err, rulings.ErrNotFound):
@@ -360,20 +367,22 @@ func (s *Server) reviewEnd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	orig, err := s.originalIn(r.Context(), r.PostFormValue("original"))
+	e := rulings.Ending{
+		Change: r.PostFormValue("change"),
+		Note:   strings.TrimSpace(r.PostFormValue("note")),
+		Edit:   r.PostFormValue("edit") == "1",
+	}
+
+	e.Original, err = s.originalIn(r.Context(), r.PostFormValue("original"))
+	if err == nil && e.Edit && rulings.IsUUID(e.Original) {
+		e.Cards, err = s.mergedCards(r.Context(), r.PathValue("id"), e.Original)
+		if errors.Is(err, rulings.ErrNotFound) {
+			err = rulings.ErrBadOriginal
+		}
+	}
+
 	if err == nil {
-		err = s.rulings.ProposeEnd(
-			r.Context(),
-			r.PathValue("id"),
-			base,
-			reviewer(r),
-			rulings.Ending{
-				Change:   r.PostFormValue("change"),
-				Original: orig,
-				Note:     strings.TrimSpace(r.PostFormValue("note")),
-				Edit:     r.PostFormValue("edit") == "1",
-			},
-		)
+		err = s.rulings.ProposeEnd(r.Context(), r.PathValue("id"), base, reviewer(r), e)
 	}
 
 	switch {
@@ -393,6 +402,107 @@ func (s *Server) reviewEnd(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.Redirect(w, r, web.RulingURL(r.PathValue("id"))+"?done=ended", http.StatusSeeOther)
 	}
+}
+
+// errNoCard is a cards field with a title that names no card.
+var errNoCard = errors.New("no card has the title")
+
+// cardsIn reads a cards field: card titles split with commas, in their
+// Archon Arcana page form, such as "Old Egad (Evil Twin)". It finds the
+// cards the way the import reads RulesPages, and returns the titles that
+// name no card.
+func (s *Server) cardsIn(field string) (rulings.Cards, []string) {
+	m := s.matcher()
+
+	var (
+		c       rulings.Cards
+		names   []string
+		missing []string
+	)
+
+	for t := range strings.SplitSeq(field, ",") {
+		if t = strings.TrimSpace(t); t == "" || slices.Contains(names, t) {
+			continue
+		}
+
+		ids := m.Cards(rulings.RuleData{Pages: "•" + t + "•"})
+		if len(ids) == 0 {
+			missing = append(missing, t)
+
+			continue
+		}
+
+		names = append(names, t)
+		c.IDs = append(c.IDs, ids...)
+	}
+
+	slices.Sort(c.IDs)
+	c.IDs = slices.Compact(c.IDs)
+
+	if len(names) > 0 {
+		c.Pages = "•" + strings.Join(names, "•") + "•"
+	}
+
+	return c, missing
+}
+
+// changedCards reads the cards field of an edit of a ruling. It returns nil
+// when the cards stay the same, so that the edit keeps RulesPages.
+func (s *Server) changedCards(ctx context.Context, id, field string) (*rulings.Cards, error) {
+	c, missing := s.cardsIn(field)
+	if len(missing) > 0 {
+		return nil, errNoCard
+	}
+
+	ru, _, err := s.rulings.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	if slices.Equal(c.IDs, ru.Latest.Cards) {
+		return nil, nil
+	}
+
+	return &c, nil
+}
+
+// mergedCards are the cards of an original after a merge of a duplicate
+// into it: the cards of both. It returns nil when the original has them
+// all.
+func (s *Server) mergedCards(ctx context.Context, dup, orig string) (*rulings.Cards, error) {
+	d, _, err := s.rulings.Get(ctx, dup)
+	if err != nil {
+		return nil, err
+	}
+
+	o, _, err := s.rulings.Get(ctx, orig)
+	if err != nil {
+		return nil, err
+	}
+
+	ids := slices.Sorted(slices.Values(append(slices.Clone(o.Latest.Cards), d.Latest.Cards...)))
+	ids = slices.Compact(ids)
+
+	if slices.Equal(ids, o.Latest.Cards) {
+		return nil, nil
+	}
+
+	snap := s.snapshot()
+
+	var names []string
+
+	for _, id := range ids {
+		title := id
+		if c, ok := snap.Card(id); ok {
+			title = c.Title
+		}
+
+		if n := web.CardPageName(id, title); !slices.Contains(names, n) {
+			names = append(names, n)
+		}
+	}
+
+	return &rulings.Cards{IDs: ids, Pages: "•" + strings.Join(names, "•") + "•"}, nil
 }
 
 // originalIn is the ruling ID in a pasted ID, link or import key, such as
@@ -533,22 +643,8 @@ func (s *Server) createRuling(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p := rulings.Proposed{Kind: n.Kind, Question: n.Question, Answer: n.Answer, Note: n.Note}
-	snap := s.snapshot()
-
-	var missing []string
-
-	for t := range strings.SplitSeq(n.Cards, ",") {
-		if t = strings.TrimSpace(t); t == "" {
-			continue
-		}
-
-		ids := snap.IDsByTitle(t)
-		if len(ids) == 0 {
-			missing = append(missing, t)
-		}
-
-		p.Cards = append(p.Cards, ids...)
-	}
+	cards, missing := s.cardsIn(n.Cards)
+	p.Cards, p.Pages = cards.IDs, cards.Pages
 
 	switch {
 	case len(missing) > 0:

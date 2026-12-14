@@ -253,8 +253,6 @@ type RulingItem struct {
 	Authority string
 	Status    string
 	ImportKey string
-	// AAURL is the Archon Arcana page of an imported ruling, or "".
-	AAURL     string
 	Revisions int
 	// Editors are the reviewers who wrote a revision.
 	Editors []string
@@ -628,7 +626,6 @@ func NewRulingItem(r rulings.Ruling, snap *cards.Snapshot) RulingItem {
 		Authority: r.Authority,
 		Status:    r.Status,
 		ImportKey: r.ImportKey,
-		AAURL:     aaURL(r.ImportKey),
 		Revisions: r.Revisions,
 		Editors:   r.Editors,
 		Latest:    NewRevisionItem(r.Latest, snap),
@@ -646,13 +643,48 @@ func NewRulingItem(r rulings.Ruling, snap *cards.Snapshot) RulingItem {
 	}
 }
 
-func aaURL(key string) string {
-	prefix, _, _ := strings.Cut(key, ":")
-	if p, ok := rulings.PageByKey(prefix); ok {
-		return p.URL()
+// aaTypeURL is the Archon Arcana page that holds the rulings of a
+// RulesType, or "".
+func aaTypeURL(t string) string {
+	page := map[string]string{
+		"FAQ":                "CardData:FAQ",
+		"FFGRuling":          "CardData:FFGRuling",
+		"Commentary":         "CardData:Commentary",
+		"ArchivedCommentary": "CardData:Commentary",
+		"ArchivedRuling":     "CardData:ArchivedRulings",
+		"ArchivedRulings":    "CardData:ArchivedRulings",
+		"OutstandingIssues":  "CardData:OutstandingIssues",
+		"ResolvedIssues":     "CardData:ResolvedIssues",
+	}[t]
+	if page == "" {
+		return ""
 	}
 
-	return ""
+	return rulings.WikiURL(page)
+}
+
+// CardPageName is the Archon Arcana page name of a card, as RulesPages
+// names it: the title, with "(Evil Twin)" for an evil twin.
+func CardPageName(id, title string) string {
+	if strings.HasSuffix(id, "-eviltwin") {
+		return title + " (Evil Twin)"
+	}
+
+	return title
+}
+
+// cardField is the text of the cards field of the edit form: the page
+// names of the cards, split with commas.
+func cardField(cs []CardRef) string {
+	var names []string
+
+	for _, c := range cs {
+		if n := CardPageName(c.ID, c.Title); !slices.Contains(names, n) {
+			names = append(names, n)
+		}
+	}
+
+	return strings.Join(names, ", ")
 }
 
 // HistoryEntry is one revision in the history of a ruling: its change from

@@ -3,6 +3,7 @@ package rulings
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 )
@@ -293,9 +294,7 @@ func TestRevise(t *testing.T) {
 		id,
 		1,
 		j2,
-		"Q sheet:4",
-		"A note on sheet:4",
-		"",
+		Wording{Question: "Q sheet:4", Answer: "A note on sheet:4", Note: ""},
 	); !errors.Is(
 		err,
 		ErrNoChange,
@@ -303,11 +302,26 @@ func TestRevise(t *testing.T) {
 		t.Fatalf("an edit without a change: %v", err)
 	}
 
-	if err := s.Revise(ctx, id, 1, j2, "Q sheet:4", "A better note.", "Clearer."); err != nil {
+	if err := s.Revise(
+		ctx,
+		id,
+		1,
+		j2,
+		Wording{Question: "Q sheet:4", Answer: "A better note.", Note: "Clearer."},
+	); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := s.Revise(ctx, id, 1, j2, "Q sheet:4", "Old base.", ""); !errors.Is(err, ErrStale) {
+	if err := s.Revise(
+		ctx,
+		id,
+		1,
+		j2,
+		Wording{Question: "Q sheet:4", Answer: "Old base.", Note: ""},
+	); !errors.Is(
+		err,
+		ErrStale,
+	) {
 		t.Fatalf("an edit of an old revision: %v", err)
 	}
 
@@ -334,6 +348,22 @@ func TestRevise(t *testing.T) {
 	if st, err := s.Import(ctx, []Imported{im}); err != nil || st.Same != 1 {
 		t.Fatalf("import after the edit %+v, %v", st, err)
 	}
+
+	cards := &Cards{IDs: []string{"troll", "anger"}, Pages: "•Troll•Anger•"}
+	if err := s.Revise(
+		ctx,
+		id,
+		2,
+		j2,
+		Wording{Question: "Q sheet:4", Answer: "A better note.", Cards: cards},
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	if r, _, _ := s.Get(ctx, id); !slices.Equal(r.Latest.Cards, []string{"anger", "troll"}) ||
+		r.Latest.AAPages != "•Troll•Anger•" || r.Latest.Number != 3 {
+		t.Errorf("revise the cards: %+v", r.Latest)
+	}
 }
 
 func TestReviseImported(t *testing.T) {
@@ -356,11 +386,23 @@ func TestReviseImported(t *testing.T) {
 	id := list[0].ID
 	ed := Reviewer{ID: "e1", Name: "Editor", Editor: true}
 
-	if err := s.Revise(ctx, id, 1, ed, "Q aa-commentary:1", "New text.", ""); err != nil {
+	if err := s.Revise(
+		ctx,
+		id,
+		1,
+		ed,
+		Wording{Question: "Q aa-commentary:1", Answer: "New text.", Note: ""},
+	); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := s.Revise(ctx, id, 2, ed, "Q aa-commentary:1", "Newer text.", ""); err != nil {
+	if err := s.Revise(
+		ctx,
+		id,
+		2,
+		ed,
+		Wording{Question: "Q aa-commentary:1", Answer: "Newer text.", Note: ""},
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -539,8 +581,13 @@ func TestCreate(t *testing.T) {
 		t.Fatalf("created %+v %+v, %v", r, revs, err)
 	}
 
-	if err := s.Revise(ctx, id, 1, Reviewer{ID: "j2", Name: "Judge Two", Judge: true},
-		"", "Bumpsy loses 1 Æmber.", ""); err != nil {
+	if err := s.Revise(
+		ctx,
+		id,
+		1,
+		Reviewer{ID: "j2", Name: "Judge Two", Judge: true},
+		Wording{Question: "", Answer: "Bumpsy loses 1 Æmber.", Note: ""},
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -575,8 +622,8 @@ func TestProposeEnd(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
 
-	im := imported("aa-faq:0", "Yes.")
-	im.Revision.AAType = "FAQ"
+	im := imported("aa-ffg:0", "Yes.")
+	im.Kind, im.Authority, im.Revision.AAType = KindRuling, AuthorityFFG, "FFGRuling"
 
 	if _, err := s.Import(
 		ctx,
@@ -628,7 +675,7 @@ func TestProposeEnd(t *testing.T) {
 	}
 
 	rs := byKey()
-	faq, other, sheet := rs["aa-faq:0"], rs["aa-faq:1"], rs["sheet:2"]
+	faq, other, sheet := rs["aa-ffg:0"], rs["aa-faq:1"], rs["sheet:2"]
 
 	if err := s.ProposeEnd(
 		ctx,
@@ -644,7 +691,7 @@ func TestProposeEnd(t *testing.T) {
 		t.Errorf("withdraw: status = %s", st)
 	}
 
-	if r := byKey()["aa-faq:0"]; r.Latest.AAType != "ArchivedFAQ" ||
+	if r := byKey()["aa-ffg:0"]; r.Latest.AAType != "ArchivedRuling" ||
 		r.Latest.Change != ChangeWithdraw {
 		t.Errorf("withdrawn revision = %+v", r.Latest)
 	}
@@ -660,6 +707,20 @@ func TestProposeEnd(t *testing.T) {
 		ErrNotYourStep,
 	) {
 		t.Errorf("withdraw twice: %v", err)
+	}
+
+	// Archon Arcana archives no rulebook FAQ, so a FAQ cannot be withdrawn.
+	if err := s.ProposeEnd(
+		ctx,
+		other.ID,
+		1,
+		j1,
+		Ending{Change: ChangeWithdraw},
+	); !errors.Is(
+		err,
+		ErrNotValid,
+	) {
+		t.Errorf("withdraw a FAQ: %v", err)
 	}
 
 	if err := s.ProposeEnd(ctx, faq.ID, 2, j1, Ending{Change: ChangeDelete}); err != nil {
@@ -702,7 +763,16 @@ func TestProposeEnd(t *testing.T) {
 		t.Errorf("duplicates = %+v, %v", dups, err)
 	}
 
-	if err := s.Revise(ctx, sheet.ID, 2, j1, "Q", "A", ""); !errors.Is(err, ErrNotYourStep) {
+	if err := s.Revise(
+		ctx,
+		sheet.ID,
+		2,
+		j1,
+		Wording{Question: "Q", Answer: "A", Note: ""},
+	); !errors.Is(
+		err,
+		ErrNotYourStep,
+	) {
 		t.Errorf("revise a duplicate: %v", err)
 	}
 
@@ -711,6 +781,7 @@ func TestProposeEnd(t *testing.T) {
 	third := byKey()["aa-faq:3"]
 	if err := s.ProposeEnd(ctx, third.ID, 1, j1, Ending{
 		Change: ChangeDuplicate, Original: other.ID, Edit: true,
+		Cards: &Cards{IDs: []string{"bumpsy", "anger"}, Pages: "•Anger•Bumpsy•"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -721,7 +792,11 @@ func TestProposeEnd(t *testing.T) {
 	}
 
 	if r := rs["aa-faq:1"]; r.Status != StatusDraft || r.Latest.Answer != "Nope." ||
-		r.Latest.Change != ChangeWording || r.Latest.AuthorID != j1.ID {
+		r.Latest.Change != ChangeWording || r.Latest.AuthorID != j1.ID ||
+		!slices.Equal(
+			r.Latest.Cards,
+			[]string{"anger", "bumpsy"},
+		) || r.Latest.AAPages != "•Anger•Bumpsy•" {
 		t.Errorf("original after the merge = %s %+v", r.Status, r.Latest)
 	}
 

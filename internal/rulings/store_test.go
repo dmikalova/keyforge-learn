@@ -189,9 +189,7 @@ func TestStoreAAChangeWinsOverReview(t *testing.T) {
 		all[0].ID,
 		1,
 		rv,
-		all[0].Latest.Question,
-		"Yes, always.",
-		"",
+		Wording{Question: all[0].Latest.Question, Answer: "Yes, always.", Note: ""},
 	); err != nil {
 		t.Fatal(err)
 	}

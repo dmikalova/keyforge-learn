@@ -61,6 +61,7 @@ var QueueErrors = map[string]string{
 	"stale":    "The ruling changed after you opened it. Read the new revision.",
 	"step":     "The ruling does not wait for you now. Somebody may have reviewed it first.",
 	"same":     "The edit does not change the text.",
+	"cards":    "No card has one of the titles in the cards field. Check the spelling.",
 	"empty":    "Write the text of the ruling.",
 	"original": "The original ruling was not found. Paste its link or its ID, and not a deleted ruling or this ruling.",
 }
@@ -92,7 +93,7 @@ func verdictLabel(v string) string {
 }
 
 // EditErrors are the error codes of the edit form.
-var EditErrors = map[string]bool{"same": true, "empty": true}
+var EditErrors = map[string]bool{"same": true, "empty": true, "cards": true}
 
 func boolText(b bool) string {
 	if b {
@@ -108,4 +109,9 @@ func waitingText(n int) string {
 	}
 
 	return itoa(n) + " rulings wait for you."
+}
+
+// canWithdraw reports whether a reviewer can propose to withdraw the ruling.
+func canWithdraw(r RulingItem) bool {
+	return r.Status != rulings.StatusWithdrawn && rulings.Withdrawable(r.Kind)
 }

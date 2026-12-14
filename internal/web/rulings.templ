@@ -135,9 +135,7 @@ templ rulingCard(r RulingItem, link bool) {
 			if r.Revisions > 1 {
 				<span class="muted">{ itoa(r.Revisions) } revisions</span>
 			}
-			if r.AAURL != "" {
-				<a class="muted ruling-key" href={ templ.SafeURL(r.AAURL) } rel="noopener" target="_blank" title="The page on Archon Arcana">{ r.ImportKey }</a>
-			} else if r.ImportKey != "" {
+			if r.ImportKey != "" {
 				<span class="muted ruling-key">{ r.ImportKey }</span>
 			}
 			if link {
@@ -229,7 +227,13 @@ templ revisionBody(rev RevisionItem) {
 		}
 		if rev.AAType != "" {
 			<dt>AA type</dt>
-			<dd>{ rev.AAType }</dd>
+			<dd>
+				if u := aaTypeURL(rev.AAType); u != "" {
+					<a href={ templ.SafeURL(u) } rel="noopener" target="_blank" title="The Archon Arcana page of this type">{ rev.AAType }</a>
+				} else {
+					{ rev.AAType }
+				}
+			</dd>
 		}
 		if len(rev.AAPages) > 0 {
 			<dt>AA pages</dt>

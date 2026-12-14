@@ -88,10 +88,10 @@ templ rulingTools(r RulingView, from string) {
 				if r.Endable {
 					<button type="button" class="button" data-reveal="duplicate-form" aria-controls="duplicate-form" aria-expanded="false">Mark as a duplicate</button>
 					<button type="button" class="button" data-reveal="end-form" aria-controls="end-form" aria-expanded="false">
-						if r.Item.Status == rulings.StatusWithdrawn {
-							Delete
-						} else {
+						if canWithdraw(r.Item) {
 							Withdraw or delete
+						} else {
+							Delete
 						}
 					</button>
 				}
@@ -114,14 +114,16 @@ templ endForm(r RulingItem, from string) {
 		<p class="small muted">The proposal becomes a new revision. It needs { itoa(rulings.JudgeApprovals) } judge approvals and an editor, like an edit.</p>
 		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
 		<input type="hidden" name="from" value={ from }/>
-		if r.Status != rulings.StatusWithdrawn {
+		if canWithdraw(r) {
 			<label class="check">
 				<input type="radio" name="change" value={ rulings.ChangeWithdraw } checked/>
-				Withdraw it: Archon Arcana keeps it, marked as archived
+				Withdraw it: Archon Arcana keeps it, marked as archived, and the card pages hide it
 			</label>
+		} else if r.Status != rulings.StatusWithdrawn {
+			<p class="small muted">Archon Arcana archives no rulebook FAQ, so a FAQ can only be deleted.</p>
 		}
 		<label class="check">
-			<input type="radio" name="change" value={ rulings.ChangeDelete } checked?={ r.Status == rulings.StatusWithdrawn }/>
+			<input type="radio" name="change" value={ rulings.ChangeDelete } checked?={ !canWithdraw(r) }/>
 			Delete it completely: the lists hide it, and the export removes it from Archon Arcana
 		</label>
 		<label>
@@ -199,6 +201,11 @@ templ editForm(r RulingItem, from string, open bool) {
 				Text
 			}
 			<textarea name="answer" rows="5" required>{ r.Latest.RawAnswer }</textarea>
+		</label>
+		<label>
+			Cards
+			<input name="cards" type="text" value={ cardField(r.Latest.Cards) } placeholder="Anger, Old Egad (Evil Twin)" autocomplete="off"/>
+			<span class="small muted">Card titles, split with commas. Archon Arcana shows the ruling on these card pages. Leave it empty to attach the cards that the text links.</span>
 		</label>
 		<label>
 			Why
