@@ -6,6 +6,8 @@ import (
 
 	"github.com/a-h/templ"
 	kfui "github.com/dmikalova/keyforge-ui"
+	"github.com/dmikalova/login/client"
+	"github.com/dmikalova/mklv-ui/icons"
 	"github.com/dmikalova/mklv-ui/layout"
 
 	"github.com/dmikalova/keyforge-learn/internal/content"
@@ -74,7 +76,23 @@ func frame(v PageView) layout.Page {
 		Head:        v.Head,
 		Middle:      headerNav(v),
 		Wide:        true,
+		Actions:     []layout.Action{rulingsAction},
 	}
+}
+
+// rulingsAction is the Rulings item of the menu. The pages are public and
+// cached, so the browser shows it to a judge or an editor only
+// (data-mk-role). The rulings pages check the role again.
+var rulingsAction = layout.Action{
+	ItemID:   "mk-rulings",
+	Label:    "Rulings",
+	Icon:     icons.Document(icons.Size(18)),
+	Href:     ReviewPath,
+	MenuOnly: true,
+	Attrs: templ.Attributes{
+		"hidden":       true,
+		"data-mk-role": client.RoleRulingsJudge + " " + client.RoleRulingsEditor,
+	},
 }
 
 // Breadcrumbs returns the BreadcrumbList JSON-LD of a chapter: the home

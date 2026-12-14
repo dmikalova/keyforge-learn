@@ -49,7 +49,6 @@ var Site = func() *layout.Site {
 			},
 			kfui.CreditEmoji,
 		},
-		Help:     layout.Help{Content: helpText()},
 		Search:   true,
 		Feedback: true,
 		Styles:   []string{assets.PeekCSS, kfui.CardViewCSS, "css/app.css"},
