@@ -129,6 +129,7 @@ func run() error {
 			Groups:      groupList,
 			Rulings:     store,
 			BotSecret:   sec.BotSecret,
+			LoginSecret: sec.LoginSecret,
 			Submissions: server.Submissions(webhook, log),
 			Logger:      log,
 		}).Handler(),

@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"html/template"
 	"io"
@@ -49,6 +50,11 @@ type Options struct {
 	// BotSecret is the bearer secret of the Discord bot for the bot API.
 	// Empty turns the API off.
 	BotSecret string
+	// LoginSecret is the bearer secret of the login service API. The bot
+	// verdicts need it to find the user of a Discord account.
+	LoginSecret string
+	// DiscordUsers finds the user of a Discord account. Nil is Auth.
+	DiscordUsers DiscordUsers
 	// PreviewImages loads the images of the chapter previews. Nil gets them
 	// from the public bucket; tests set it.
 	PreviewImages kfpreview.Images
@@ -68,6 +74,13 @@ type Server struct {
 	rulings   Rulings
 	auth      *client.Client
 	botSecret string
+	loginKey  string
+	discord   DiscordUsers
+}
+
+// DiscordUsers finds the user of a Discord account: client.Client does.
+type DiscordUsers interface {
+	DiscordUser(ctx context.Context, secret, discordID string) (client.ServiceUser, error)
 }
 
 // New returns a Server.
@@ -84,10 +97,16 @@ func New(o Options) *Server {
 		rulings:   o.Rulings,
 		botSecret: o.BotSecret,
 		auth:      o.Auth,
+		loginKey:  o.LoginSecret,
+		discord:   o.DiscordUsers,
 	}
 
 	if s.auth == nil {
 		s.auth = client.New(client.Config{})
+	}
+
+	if s.discord == nil {
+		s.discord = s.auth
 	}
 
 	if s.log == nil {

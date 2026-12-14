@@ -1,0 +1,117 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/dmikalova/login/client"
+
+	"github.com/dmikalova/keyforge-learn/internal/content"
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
+)
+
+type fakeDiscordUsers map[string]client.ServiceUser
+
+func (f fakeDiscordUsers) DiscordUser(
+	_ context.Context, secret, id string,
+) (client.ServiceUser, error) {
+	if secret != "login-key" {
+		return client.ServiceUser{}, http.ErrNoCookie
+	}
+
+	u, ok := f[id]
+	if !ok {
+		return client.ServiceUser{}, client.ErrNoUser
+	}
+
+	return u, nil
+}
+
+func TestBotVerdict(t *testing.T) {
+	c, err := content.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var verdicts []string
+
+	store := fakeRulings{verdicts: &verdicts}
+	users := fakeDiscordUsers{
+		"d-judge": {ID: "u-j", Username: "judge", Roles: []string{client.RoleRulingsJudge}},
+		"d-both": {ID: "u-b", Name: "Both", Roles: []string{
+			client.RoleRulingsJudge, client.RoleRulingsEditor,
+		}},
+		"d-none": {ID: "u-n", Name: "Player"},
+	}
+	h := New(Options{
+		Content: c, PreviewImages: blankImage, Rulings: store, BotSecret: "s3cret",
+		LoginSecret: "login-key", DiscordUsers: users,
+	}).Handler()
+
+	post := func(body string) (int, string) {
+		r := httptest.NewRequest(http.MethodPost, VerdictPath, strings.NewReader(body))
+		r.Header.Set("Authorization", "Bearer s3cret")
+
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+
+		var out map[string]string
+		_ = json.Unmarshal(w.Body.Bytes(), &out)
+
+		return w.Code, out["error"] + out["status"]
+	}
+
+	verdict := func(discord, v, role string, rev int) string {
+		b, _ := json.Marshal(BotVerdict{
+			RulingID: rulingID, Revision: rev, DiscordID: discord, Verdict: v, Role: role,
+		})
+
+		return string(b)
+	}
+
+	cases := []struct {
+		name, body string
+		code       int
+		out        string
+	}{
+		{"judge approval", verdict("d-judge", "approve", "judge", 1), 200, rulings.StatusInReview},
+		{"changes without a note", verdict("d-both", "changes", "editor", 1), 200,
+			rulings.StatusInReview},
+		{"no account", verdict("d-x", "approve", "judge", 1), 409, VerdictNoAccount},
+		{"no role", verdict("d-none", "approve", "judge", 1), 409, VerdictNoRole},
+		{"judge as an editor", verdict("d-judge", "approve", "editor", 1), 409, VerdictNoRole},
+		{"stale", verdict("d-judge", "approve", "judge", 2), 409, VerdictStale},
+		{"bad verdict", verdict("d-judge", "skip", "judge", 1), 400, ""},
+		{"bad role", verdict("d-judge", "approve", "admin", 1), 400, ""},
+		{"not JSON", "{", 400, ""},
+	}
+
+	for _, tc := range cases {
+		if code, out := post(tc.body); code != tc.code || out != tc.out {
+			t.Errorf("%s: %d %q, want %d %q", tc.name, code, out, tc.code, tc.out)
+		}
+	}
+
+	// An editor reaction of a user with both roles counts as the editor
+	// verdict only.
+	if len(verdicts) != 2 || verdicts[0] != rulingID+" 1 approve  u-j" ||
+		verdicts[1] != rulingID+" 1 changes  u-b" {
+		t.Errorf("verdicts %q", verdicts)
+	}
+
+	off := New(Options{Content: c, PreviewImages: blankImage, Rulings: store, BotSecret: "s3cret",
+		DiscordUsers: users}).Handler()
+
+	r := httptest.NewRequest(http.MethodPost, VerdictPath,
+		strings.NewReader(verdict("d-judge", "approve", "judge", 1)))
+	r.Header.Set("Authorization", "Bearer s3cret")
+
+	w := httptest.NewRecorder()
+	if off.ServeHTTP(w, r); w.Code != http.StatusServiceUnavailable {
+		t.Errorf("without a login secret: %d", w.Code)
+	}
+}

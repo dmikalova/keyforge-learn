@@ -18,10 +18,13 @@ type secrets struct {
 	// BotSecret is the bearer secret of the Discord bot. Empty turns the
 	// bot API off.
 	BotSecret string `json:"LEARN_BOT_SECRET"`
+	// LoginSecret is the bearer secret of the login service API. Empty
+	// turns the verdicts from Discord reactions off.
+	LoginSecret string `json:"LOGIN_SERVICE_SECRET"`
 }
 
-// readSecrets reads the mounted secrets file. LEARN_DATABASE_URL and
-// LEARN_BOT_SECRET win, for local work. No file means no secrets.
+// readSecrets reads the mounted secrets file. LEARN_DATABASE_URL,
+// LEARN_BOT_SECRET and LOGIN_SERVICE_SECRET win, for local work. No file means no secrets.
 func readSecrets(path string) (secrets, error) {
 	var s secrets
 
@@ -46,7 +49,12 @@ func readSecrets(path string) (secrets, error) {
 	}
 
 	s.DatabaseURL = strings.TrimSpace(s.DatabaseURL)
+	if l := os.Getenv("LOGIN_SERVICE_SECRET"); l != "" {
+		s.LoginSecret = l
+	}
+
 	s.BotSecret = strings.TrimSpace(s.BotSecret)
+	s.LoginSecret = strings.TrimSpace(s.LoginSecret)
 
 	return s, nil
 }

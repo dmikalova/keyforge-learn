@@ -1,9 +1,13 @@
 package server
 
 import (
+	"cmp"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"net/http"
+
+	"github.com/dmikalova/login/client"
 
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 	"github.com/dmikalova/keyforge-learn/internal/web"
@@ -51,6 +55,107 @@ type Assessment struct {
 // botRoutes adds the bot API. It needs the bot secret and a store.
 func (s *Server) botRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+AssessmentsPath, s.botAuth(s.assessments))
+	mux.HandleFunc("POST "+VerdictPath, s.botAuth(s.botVerdict))
+}
+
+// VerdictPath is the bot API path of a verdict from a Discord reaction.
+const VerdictPath = "/api/bot/verdict"
+
+// BotVerdict is a verdict that a Discord user gave with a reaction.
+type BotVerdict struct {
+	RulingID  string `json:"ruling_id"`
+	Revision  int    `json:"revision"`
+	DiscordID string `json:"discord_id"`
+	// Verdict is "approve" or "changes".
+	Verdict string `json:"verdict"`
+	// Role is the role of the reaction: "judge" or "editor".
+	Role string `json:"role"`
+}
+
+// The error codes of a refused bot verdict.
+const (
+	VerdictNoAccount = "no_account"
+	VerdictNoRole    = "no_role"
+	VerdictStale     = "stale"
+	VerdictStep      = "step"
+)
+
+// botVerdict records a verdict from a Discord reaction as the login user of
+// the Discord account. The reaction names the role: a judge approval of an
+// editor who is also a judge counts as a judge approval only.
+func (s *Server) botVerdict(w http.ResponseWriter, r *http.Request) {
+	var in BotVerdict
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBotBody)).Decode(&in); err != nil ||
+		in.DiscordID == "" ||
+		(in.Verdict != rulings.VerdictApprove && in.Verdict != rulings.VerdictChanges) ||
+		(in.Role != rulings.RoleJudge && in.Role != rulings.RoleEditor) {
+		http.Error(w, "the verdict is not valid", http.StatusBadRequest)
+
+		return
+	}
+
+	if s.loginKey == "" {
+		http.Error(w, "the login service secret is not set", http.StatusServiceUnavailable)
+
+		return
+	}
+
+	refuse := func(code string) {
+		s.writeJSONStatus(w, http.StatusConflict, map[string]string{"error": code})
+	}
+
+	ctx := r.Context()
+
+	u, err := s.discord.DiscordUser(ctx, s.loginKey, in.DiscordID)
+	if errors.Is(err, client.ErrNoUser) {
+		refuse(VerdictNoAccount)
+
+		return
+	}
+
+	if err != nil {
+		s.log.Error("find the Discord user", "error", err)
+		http.Error(w, "the user could not be read", http.StatusBadGateway)
+
+		return
+	}
+
+	rv := rulings.Reviewer{
+		ID:     u.ID,
+		Name:   cmp.Or(u.Username, u.Name),
+		Judge:  in.Role == rulings.RoleJudge && u.HasRole(client.RoleRulingsJudge),
+		Editor: in.Role == rulings.RoleEditor && u.HasRole(client.RoleRulingsEditor),
+	}
+	if !rv.Judge && !rv.Editor {
+		refuse(VerdictNoRole)
+
+		return
+	}
+
+	status, err := s.rulings.AddReview(ctx, in.RulingID, in.Revision, rv, in.Verdict, "")
+
+	switch {
+	case errors.Is(err, rulings.ErrNotFound):
+		http.Error(w, "no ruling has this ID", http.StatusNotFound)
+	case errors.Is(err, rulings.ErrStale):
+		refuse(VerdictStale)
+	case errors.Is(err, rulings.ErrNotYourStep):
+		refuse(VerdictStep)
+	case err != nil:
+		s.log.Error("save a bot verdict", "error", err)
+		http.Error(w, "the verdict could not be saved", http.StatusInternalServerError)
+	default:
+		s.writeJSONStatus(w, http.StatusOK, map[string]string{"status": status})
+	}
+}
+
+func (s *Server) writeJSONStatus(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		s.log.Warn("write the bot answer", "error", err)
+	}
 }
 
 // botAuth checks the bearer secret of the bot. Without a secret or a store
