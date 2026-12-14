@@ -40,7 +40,10 @@ type ExportView struct {
 	// Taken is true after a reviewer took the text of a block from
 	// Archon Arcana.
 	Taken bool
-	Tabs  Tabs
+	// Closed is true after a reviewer imported a block and closed a
+	// proposal into it.
+	Closed bool
+	Tabs   Tabs
 }
 
 // ExportBlock is one ruling block that differs between Archon Arcana and
@@ -48,6 +51,12 @@ type ExportView struct {
 type ExportBlock struct {
 	rulings.BlockChange
 	Diff []rulings.DiffPart
+	// Similar are the open proposals that look like a block that is new on
+	// Archon Arcana.
+	Similar []RulingItem
+	// SpaceOnly is true when the two sides differ only in spaces or line
+	// breaks.
+	SpaceOnly bool
 }
 
 // NewExportBlocks adds the word changes to the changed blocks.
@@ -59,7 +68,10 @@ func NewExportBlocks(cs []rulings.BlockChange) []ExportBlock {
 			diff = []rulings.DiffPart{{Op: rulings.DiffSame, Text: trimLines(c.Live)}}
 		}
 
-		out = append(out, ExportBlock{BlockChange: c, Diff: diff})
+		out = append(out, ExportBlock{
+			BlockChange: c, Diff: diff,
+			SpaceOnly: c.State != rulings.BlockAANew && !rulings.Changed(diff),
+		})
 	}
 
 	return out
@@ -255,6 +267,9 @@ type RulingItem struct {
 	// QuestionDiff and AnswerDiff are the word changes from Base.
 	QuestionDiff []rulings.DiffPart
 	AnswerDiff   []rulings.DiffPart
+	// Similar is the percent of the words that the ruling shares with the
+	// ruling of the page, when it is at least rulings.SimilarAt, or 0.
+	Similar int
 }
 
 // Label names the ruling by what it is in the review, such as "New
@@ -351,7 +366,23 @@ type RulingView struct {
 	Done    string
 	// EditOpen shows the edit form open, after an error of the form.
 	EditOpen bool
-	Tabs     Tabs
+	// Mergeable is true for an open proposal, which can become an edit of
+	// another ruling.
+	Mergeable bool
+	Tabs      Tabs
+}
+
+// SimilarCount counts the related rulings that look like the ruling.
+func (r RulingView) SimilarCount() int {
+	n := 0
+
+	for i := range r.Related {
+		if r.Related[i].Similar > 0 {
+			n++
+		}
+	}
+
+	return n
 }
 
 // Heading names the ruling by its label and its cards, as the Discord post
@@ -442,6 +473,17 @@ func lineNo(l rulings.DiffLine) string {
 }
 
 // countText is "1 revision" or "3 revisions".
+// similarText says how many other rulings look like a ruling.
+func similarText(n int) string {
+	if n == 1 {
+		return "Another ruling has nearly the same words. Merge them if they say the same thing."
+	}
+
+	return itoa(
+		n,
+	) + " other rulings have nearly the same words. Merge them if they say the same thing."
+}
+
 func countText(n int, noun string) string {
 	if n == 1 {
 		return "1 " + noun

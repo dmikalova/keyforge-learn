@@ -124,8 +124,11 @@ func (c Content) Wikitext() string {
 func sameWikitext(rd RuleData, c Content) bool {
 	q, a := rd.QuestionAnswer()
 
-	return q == c.Question && a == c.Answer && rd.Type == c.AAType && rd.Date == c.DateRaw &&
-		rd.Source == c.AASource && rd.Pages == c.AAPages && rd.Option1 == c.AAOption1
+	return sameText(q, c.Question) && sameText(a, c.Answer) && rd.Type == c.AAType &&
+		rd.Date == c.DateRaw &&
+		rd.Source == c.AASource &&
+		rd.Pages == c.AAPages &&
+		rd.Option1 == c.AAOption1
 }
 
 // ruleDataSpans returns the start and the end of each {{RuleData}} template

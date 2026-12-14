@@ -46,3 +46,18 @@ func Plain(wikitext string) string {
 
 	return strings.TrimSpace(s)
 }
+
+// sameText reports whether two texts differ at most in the spaces at the
+// ends of their lines. The wiki shows such texts the same.
+func sameText(a, b string) bool {
+	return a == b || trimLineEnds(a) == trimLineEnds(b)
+}
+
+func trimLineEnds(s string) string {
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		lines[i] = strings.TrimRight(l, " \t\r")
+	}
+
+	return strings.Join(lines, "\n")
+}

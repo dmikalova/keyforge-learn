@@ -494,6 +494,24 @@ func (s *Store) List(ctx context.Context, f Filter) ([]Ruling, error) {
 	return out, nil
 }
 
+// IDByKey returns the ID of the ruling with the import key, such as
+// aa-commentary:85.
+func (s *Store) IDByKey(ctx context.Context, key string) (string, error) {
+	var id string
+
+	err := s.db.QueryRow(ctx,
+		`SELECT id FROM keyforge_learn.rulings WHERE import_key = $1`, key).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+
+	if err != nil {
+		return "", fmt.Errorf("find the ruling: %w", err)
+	}
+
+	return id, nil
+}
+
 // Get returns a ruling and every revision of it, the newest first.
 func (s *Store) Get(ctx context.Context, id string) (Ruling, []Revision, error) {
 	if !IsUUID(id) {

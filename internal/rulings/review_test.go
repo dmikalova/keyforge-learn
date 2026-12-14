@@ -580,7 +580,12 @@ func TestProposeEnd(t *testing.T) {
 
 	if _, err := s.Import(
 		ctx,
-		[]Imported{im, imported("aa-faq:1", "No."), draft("sheet:2")},
+		[]Imported{
+			im,
+			imported("aa-faq:1", "No."),
+			draft("sheet:2"),
+			imported("aa-faq:3", "Nope."),
+		},
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -665,7 +670,7 @@ func TestProposeEnd(t *testing.T) {
 		t.Errorf("delete: status = %s", st)
 	}
 
-	if list, _ := s.List(ctx, Filter{}); len(list) != 2 {
+	if list, _ := s.List(ctx, Filter{}); len(list) != 3 {
 		t.Errorf("a list shows a deleted ruling: %d rulings", len(list))
 	}
 
@@ -686,8 +691,9 @@ func TestProposeEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if st := publish(sheet.ID, 2); st != StatusDuplicate {
-		t.Errorf("duplicate: status = %s", st)
+	// An open proposal closes at once: nothing of it was published.
+	if st := byKey()["sheet:2"].Status; st != StatusDuplicate {
+		t.Errorf("duplicate of a proposal: status = %s", st)
 	}
 
 	dups, err := s.Duplicates(ctx, other.ID)
@@ -698,5 +704,36 @@ func TestProposeEnd(t *testing.T) {
 
 	if err := s.Revise(ctx, sheet.ID, 2, j1, "Q", "A", ""); !errors.Is(err, ErrNotYourStep) {
 		t.Errorf("revise a duplicate: %v", err)
+	}
+
+	// A published duplicate waits for its review, and its text goes to the
+	// original as an edit.
+	third := byKey()["aa-faq:3"]
+	if err := s.ProposeEnd(ctx, third.ID, 1, j1, Ending{
+		Change: ChangeDuplicate, Original: other.ID, Edit: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	rs = byKey()
+	if r := rs["aa-faq:3"]; r.Status != StatusDraft || r.Latest.Change != ChangeDuplicate {
+		t.Errorf("published duplicate = %s %s", r.Status, r.Latest.Change)
+	}
+
+	if r := rs["aa-faq:1"]; r.Status != StatusDraft || r.Latest.Answer != "Nope." ||
+		r.Latest.Change != ChangeWording || r.Latest.AuthorID != j1.ID {
+		t.Errorf("original after the merge = %s %+v", r.Status, r.Latest)
+	}
+
+	if st := publish(third.ID, 2); st != StatusDuplicate {
+		t.Errorf("duplicate: status = %s", st)
+	}
+
+	if id, err := s.IDByKey(ctx, "aa-faq:3"); err != nil || id != third.ID {
+		t.Errorf("IDByKey = %s, %v", id, err)
+	}
+
+	if _, err := s.IDByKey(ctx, "aa-faq:99"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("IDByKey of a missing key: %v", err)
 	}
 }

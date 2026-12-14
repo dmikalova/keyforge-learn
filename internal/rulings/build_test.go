@@ -184,3 +184,18 @@ func TestInsertBlock(t *testing.T) {
 		t.Errorf("a first block: %v", err)
 	}
 }
+
+func TestBuildIgnoresLineEndSpaces(t *testing.T) {
+	p, _ := PageByKey(PageFAQ)
+	live := strings.Replace(page, "?//Yes. See", "?//Yes. \nSee", 1)
+	saved := strings.Replace(page, "?//Yes. See", "?//Yes.\nSee", 1)
+
+	list := buildRulings(t)
+	for i := range list {
+		list[i].Latest.Answer = strings.Replace(list[i].Latest.Answer, "Yes. See", "Yes.\nSee", 1)
+	}
+
+	if b := Build(live, saved, p, list); len(b.Changes) != 0 {
+		t.Errorf("changes = %+v", b.Changes)
+	}
+}

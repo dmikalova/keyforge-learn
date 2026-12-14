@@ -2234,3 +2234,77 @@ ol.steps li::before {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.export-take {
+  margin: 0.75rem 0 0.5rem;
+}
+
+.export-similar {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.export-similar h3 {
+  margin: 0;
+}
+
+.ruling-tools {
+  margin: 1rem 0 1.5rem;
+}
+
+.ruling-tools .queue-form {
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.ruling-tools .queue-form h2 {
+  margin-top: 0;
+}
+
+.button[aria-expanded="true"] {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.similar-tag {
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+
+.ruling-related {
+  margin: 1.5rem 0;
+}
+
+.ruling-related .ruling-list > li .queue-actions {
+  margin: 0.25rem 0 1rem;
+}
+
+.find-results {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.find-match {
+  display: grid;
+  gap: 0.125rem;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card-high);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.find-match:hover,
+.find-match:focus-visible {
+  border-color: var(--primary);
+}

@@ -572,23 +572,108 @@
 })();
 
 // A button with data-reveal="<id>" shows or hides the element with that id,
-// such as the edit form of a ruling. The opener hides while the form shows.
+// such as the edit form of a ruling. The opener hides while the form shows,
+// except in a [data-reveal-group] toolbar: there it stays, and opening one
+// form closes the others of the group.
 (() => {
   "use strict";
+
+  const set = (id, open) => {
+    const target = document.getElementById(id);
+    if (!target) return null;
+    target.hidden = !open;
+    for (const x of document.querySelectorAll(`[data-reveal="${id}"]`)) {
+      if (!x.hasAttribute("aria-expanded")) continue;
+      x.setAttribute("aria-expanded", String(open));
+      x.hidden = open && !x.closest("[data-reveal-group]");
+    }
+    return target;
+  };
 
   for (const b of document.querySelectorAll("[data-reveal]")) {
     b.addEventListener("click", () => {
       const target = document.getElementById(b.dataset.reveal);
       if (!target) return;
       const open = target.hidden;
-      target.hidden = !open;
-      for (const x of document.querySelectorAll(`[data-reveal="${b.dataset.reveal}"]`)) {
-        if (x.hasAttribute("aria-expanded")) {
-          x.setAttribute("aria-expanded", String(open));
-          x.hidden = open;
+      const group = b.closest("[data-reveal-group]");
+      if (open && group) {
+        for (const o of group.querySelectorAll("[data-reveal][aria-expanded=true]")) {
+          if (o.dataset.reveal !== b.dataset.reveal) set(o.dataset.reveal, false);
         }
       }
+      set(b.dataset.reveal, open);
       if (open) target.querySelector("textarea, input:not([type=hidden])")?.focus();
+    });
+  }
+})();
+
+// A field with data-find="<url>" searches the rulings as the reviewer
+// types, and a pick of a match puts its ID into the field.
+(() => {
+  "use strict";
+
+  for (const input of document.querySelectorAll("input[data-find]")) {
+    const list = document.getElementById(input.getAttribute("aria-controls"));
+    if (!list) continue;
+    let timer = 0;
+    let seq = 0;
+
+    const show = (matches) => {
+      list.replaceChildren();
+      for (const m of matches) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "find-match";
+        const head = document.createElement("span");
+        head.className = "small muted";
+        head.textContent = [m.label, m.status, m.key, m.cards].filter(Boolean).join(" · ");
+        const text = document.createElement("span");
+        text.textContent = m.text;
+        b.append(head, text);
+        b.addEventListener("click", () => {
+          input.value = m.id;
+          list.hidden = true;
+          list.replaceChildren();
+          const picked = document.createElement("li");
+          picked.className = "small";
+          picked.textContent = "Picked: " + m.text;
+          list.append(picked);
+          list.hidden = false;
+        });
+        const li = document.createElement("li");
+        li.append(b);
+        list.append(li);
+      }
+      if (matches.length === 0 && input.value.trim() !== "") {
+        const li = document.createElement("li");
+        li.className = "small muted";
+        li.textContent =
+          "No ruling matches. A pasted link, ID or key such as aa-commentary:85 still works.";
+        list.append(li);
+      }
+      list.hidden = list.childElementCount === 0;
+    };
+
+    input.addEventListener("input", () => {
+      clearTimeout(timer);
+      const q = input.value.trim();
+      if (q.length < 2) {
+        show([]);
+        return;
+      }
+      timer = setTimeout(async () => {
+        const mine = ++seq;
+        const url = new URL(input.dataset.find, location.href);
+        url.searchParams.set("q", q);
+        url.searchParams.set("not", input.dataset.findNot || "");
+        try {
+          const res = await fetch(url, { credentials: "same-origin" });
+          if (!res.ok || mine !== seq) return;
+          show(await res.json());
+        } catch {
+          // A failed search leaves the field as typed: the server reads it.
+        }
+      }, 200);
     });
   }
 })();

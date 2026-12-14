@@ -75,110 +75,142 @@ templ verdictForm(r RulingItem, from string) {
 	</form>
 }
 
-// editForm saves new wording as a new revision. A button opens it. It is
-// open after an error of the form.
-// endForms propose to withdraw or delete the ruling, or to merge it into
-// another ruling as a duplicate.
-templ endForms(r RulingItem, from string) {
-	<section class="ruling-edit">
-		<div class="queue-actions">
-			<button type="button" class="button" data-reveal="end-form" aria-controls="end-form" aria-expanded="false">
-				if r.Status == rulings.StatusWithdrawn {
-					Delete
-				} else {
-					Withdraw or delete
+// rulingTools are the buttons that open the forms to change the ruling: an
+// edit, an end, or a merge into another ruling. A form is open after an
+// error of it.
+templ rulingTools(r RulingView, from string) {
+	if r.Editable || r.Endable {
+		<section class="ruling-tools" aria-label="Change the ruling">
+			<div class="queue-actions" data-reveal-group>
+				if r.Editable {
+					<button type="button" class="button" data-reveal="edit-form" aria-controls="edit-form" aria-expanded={ boolText(r.EditOpen) }>Propose a change</button>
 				}
-			</button>
-			<button type="button" class="button" data-reveal="duplicate-form" aria-controls="duplicate-form" aria-expanded="false">Mark as a duplicate</button>
-		</div>
-		<form id="end-form" class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/end") } hidden>
-			<h2>Withdraw or delete</h2>
-			<p class="small muted">The proposal becomes a new revision. It needs { itoa(rulings.JudgeApprovals) } judge approvals and an editor, like an edit.</p>
-			<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
-			<input type="hidden" name="from" value={ from }/>
-			if r.Status != rulings.StatusWithdrawn {
-				<label class="check">
-					<input type="radio" name="change" value={ rulings.ChangeWithdraw } checked/>
-					Withdraw it: Archon Arcana keeps it, marked as archived
-				</label>
+				if r.Endable {
+					<button type="button" class="button" data-reveal="duplicate-form" aria-controls="duplicate-form" aria-expanded="false">Mark as a duplicate</button>
+					<button type="button" class="button" data-reveal="end-form" aria-controls="end-form" aria-expanded="false">
+						if r.Item.Status == rulings.StatusWithdrawn {
+							Delete
+						} else {
+							Withdraw or delete
+						}
+					</button>
+				}
+			</div>
+			if r.Editable {
+				@editForm(r.Item, from, r.EditOpen)
 			}
+			if r.Endable {
+				@duplicateForm(r, from)
+				@endForm(r.Item, from)
+			}
+		</section>
+	}
+}
+
+// endForm proposes to withdraw or delete the ruling.
+templ endForm(r RulingItem, from string) {
+	<form id="end-form" class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/end") } hidden>
+		<h2>Withdraw or delete</h2>
+		<p class="small muted">The proposal becomes a new revision. It needs { itoa(rulings.JudgeApprovals) } judge approvals and an editor, like an edit.</p>
+		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
+		<input type="hidden" name="from" value={ from }/>
+		if r.Status != rulings.StatusWithdrawn {
 			<label class="check">
-				<input type="radio" name="change" value={ rulings.ChangeDelete } checked?={ r.Status == rulings.StatusWithdrawn }/>
-				Delete it completely: the lists hide it, and the export removes it from Archon Arcana
+				<input type="radio" name="change" value={ rulings.ChangeWithdraw } checked/>
+				Withdraw it: Archon Arcana keeps it, marked as archived
 			</label>
-			<label>
-				Why
-				<input name="note" type="text" placeholder="Such as: a test ruling" autocomplete="off" required/>
-			</label>
-			<div class="queue-actions">
-				<button type="submit" class="button primary">Propose it</button>
-				<button type="button" class="button" data-reveal="end-form" aria-controls="end-form">Cancel</button>
-			</div>
-		</form>
-		<form id="duplicate-form" class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/end") } hidden>
-			<h2>Mark as a duplicate</h2>
-			<p class="small muted">The original ruling stays. When an editor publishes the proposal, this ruling goes into the history of the original. It needs { itoa(rulings.JudgeApprovals) } judge approvals and an editor.</p>
-			<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
-			<input type="hidden" name="from" value={ from }/>
-			<input type="hidden" name="change" value={ rulings.ChangeDuplicate }/>
-			<label>
-				Original ruling
-				<input name="original" type="text" placeholder="The link or the ID of the ruling to keep" autocomplete="off" required/>
-			</label>
-			<label>
-				Why
-				<input name="note" type="text" placeholder="Optional" autocomplete="off"/>
-			</label>
-			<div class="queue-actions">
-				<button type="submit" class="button primary">Propose it</button>
-				<button type="button" class="button" data-reveal="duplicate-form" aria-controls="duplicate-form">Cancel</button>
-			</div>
-		</form>
-	</section>
+		}
+		<label class="check">
+			<input type="radio" name="change" value={ rulings.ChangeDelete } checked?={ r.Status == rulings.StatusWithdrawn }/>
+			Delete it completely: the lists hide it, and the export removes it from Archon Arcana
+		</label>
+		<label>
+			Why
+			<input name="note" type="text" placeholder="Such as: a test ruling" autocomplete="off" required/>
+		</label>
+		<div class="queue-actions">
+			<button type="submit" class="button primary">Propose it</button>
+			<button type="button" class="button" data-reveal="end-form" aria-controls="end-form">Cancel</button>
+		</div>
+	</form>
 }
 
-templ editForm(r RulingItem, from string, open bool) {
-	<section class="ruling-edit" id="edit">
-		<button
-			type="button"
-			class="button"
-			data-reveal="edit-form"
-			aria-controls="edit-form"
-			aria-expanded={ boolText(open) }
-			hidden?={ open }
-		>Propose a change</button>
-		<form id="edit-form" class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/edit") } hidden?={ !open }>
-			<h2>Propose a change</h2>
-			<p class="small muted">Your text becomes a new revision. It needs { itoa(rulings.JudgeApprovals) } new judge approvals, and the approvals of the old revision do not count.</p>
-			<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
-			<input type="hidden" name="from" value={ from }/>
-			if r.Latest.RawQuestion != "" {
-				<label>
-					Question
-					<textarea name="question" rows="3" required>{ r.Latest.RawQuestion }</textarea>
-				</label>
+// duplicateForm merges the ruling into another one: it closes as a
+// duplicate, and its text can become an edit of the original.
+templ duplicateForm(r RulingView, from string) {
+	<form id="duplicate-form" class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/end") } hidden>
+		<h2>Mark as a duplicate</h2>
+		<p class="small muted">
+			The original ruling stays, and this ruling goes into its history.
+			if r.Mergeable {
+				This proposal was never published, so it closes at once.
+			} else {
+				It closes when { itoa(rulings.JudgeApprovals) } judges and an editor approve.
 			}
-			<label>
-				if r.Latest.RawQuestion != "" {
-					Answer
-				} else {
-					Text
-				}
-				<textarea name="answer" rows="5" required>{ r.Latest.RawAnswer }</textarea>
-			</label>
-			<label>
-				Why
-				<input name="note" type="text" placeholder="What the change fixes" autocomplete="off"/>
-			</label>
-			<div class="queue-actions">
-				<button type="submit" class="button primary">Save the change</button>
-				<button type="button" class="button" data-reveal="edit-form" aria-controls="edit-form">Cancel</button>
-			</div>
-		</form>
-	</section>
+			"Merge as an edit" also proposes the text of this ruling as an edit of the original, which needs its own review.
+		</p>
+		<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
+		<input type="hidden" name="from" value={ from }/>
+		<input type="hidden" name="change" value={ rulings.ChangeDuplicate }/>
+		<label>
+			Original ruling
+			<input
+				name="original"
+				type="search"
+				placeholder="Search the words or the cards, or paste a link, an ID or a key such as aa-commentary:85"
+				autocomplete="off"
+				required
+				data-find={ FindPath }
+				data-find-not={ r.Item.ID }
+				aria-controls="find-results"
+			/>
+		</label>
+		<ul id="find-results" class="find-results" hidden></ul>
+		<label>
+			Why
+			<input name="note" type="text" placeholder="Optional" autocomplete="off"/>
+		</label>
+		<div class="queue-actions">
+			<button type="submit" class="button primary" name="edit" value="">Mark as a duplicate and close</button>
+			<button type="submit" class="button" name="edit" value="1">Merge as an edit of the original</button>
+			<button type="button" class="button" data-reveal="duplicate-form" aria-controls="duplicate-form">Cancel</button>
+		</div>
+	</form>
 }
 
-// dismissForm dismisses the requests for changes of the newest revision.
+// editForm saves new wording as a new revision. It is open after an error
+// of the form.
+templ editForm(r RulingItem, from string, open bool) {
+	<form id="edit-form" class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/edit") } hidden?={ !open }>
+		<h2>Propose a change</h2>
+		<p class="small muted">Your text becomes a new revision. It needs { itoa(rulings.JudgeApprovals) } new judge approvals, and the approvals of the old revision do not count.</p>
+		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
+		<input type="hidden" name="from" value={ from }/>
+		if r.Latest.RawQuestion != "" {
+			<label>
+				Question
+				<textarea name="question" rows="3" required>{ r.Latest.RawQuestion }</textarea>
+			</label>
+		}
+		<label>
+			if r.Latest.RawQuestion != "" {
+				Answer
+			} else {
+				Text
+			}
+			<textarea name="answer" rows="5" required>{ r.Latest.RawAnswer }</textarea>
+		</label>
+		<label>
+			Why
+			<input name="note" type="text" placeholder="What the change fixes" autocomplete="off"/>
+		</label>
+		<div class="queue-actions">
+			<button type="submit" class="button primary">Save the change</button>
+			<button type="button" class="button" data-reveal="edit-form" aria-controls="edit-form">Cancel</button>
+		</div>
+	</form>
+}
+
 // retractForm says what the reviewer did and lets them take it back.
 templ retractForm(r RulingView, from string) {
 	<form class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/retract") }>
@@ -193,6 +225,7 @@ templ retractForm(r RulingView, from string) {
 	</form>
 }
 
+// dismissForm dismisses the requests for changes of the newest revision.
 templ dismissForm(r RulingItem, from string) {
 	<form class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/dismiss") }>
 		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
@@ -204,22 +237,31 @@ templ dismissForm(r RulingItem, from string) {
 	</form>
 }
 
-// relatedList shows the other rulings on the cards of a ruling.
-templ relatedList(items []RulingItem) {
-	if len(items) > 0 {
-		<details class="ruling-fold">
-			<summary>
-				<h2>Other rulings on these cards</h2>
-				<span class="muted small">{ itoa(len(items)) }</span>
-			</summary>
+// relatedList shows the other rulings on the cards of a ruling, and the
+// rulings with nearly the same words first. An open proposal can become an
+// edit of one of them.
+templ relatedList(r RulingView, from string) {
+	if len(r.Related) > 0 {
+		<section class="ruling-related" id="related">
+			<h2>Other rulings</h2>
 			<ol class="ruling-list">
-				for _, r := range items {
+				for _, x := range r.Related {
 					<li>
-						@rulingCard(r, true)
+						@rulingCard(x, true)
+						if r.Mergeable {
+							<form class="queue-actions" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/end") }>
+								<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
+								<input type="hidden" name="from" value={ from }/>
+								<input type="hidden" name="change" value={ rulings.ChangeDuplicate }/>
+								<input type="hidden" name="original" value={ x.ID }/>
+								<button type="submit" class="button" name="edit" value="1">Change this proposal into an edit of this ruling</button>
+								<button type="submit" class="button" name="edit" value="">Close as a duplicate of this ruling</button>
+							</form>
+						}
 					</li>
 				}
 			</ol>
-		</details>
+		</section>
 	}
 }
 

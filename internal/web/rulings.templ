@@ -90,6 +90,12 @@ templ RulingPage(v PageView, r RulingView) {
 // from is the page that the forms come back to.
 templ rulingDetail(r RulingView, from string) {
 	@rulingCard(r.Item, from != "ruling")
+	if n := r.SimilarCount(); n > 0 {
+		<p class="review-notice similar-notice">
+			{ similarText(n) }
+			<a href="#related">See the other rulings</a>
+		</p>
+	}
 	<section class="ruling-act" aria-label="Your review">
 		<h2>Your review</h2>
 		for _, line := range progressLines(r) {
@@ -108,15 +114,10 @@ templ rulingDetail(r RulingView, from string) {
 		} else {
 			<p class="small muted">{ waitText(r) }</p>
 		}
-		if r.Editable {
-			@editForm(r.Item, from, r.EditOpen)
-		}
-		if r.Endable {
-			@endForms(r.Item, from)
-		}
 	</section>
+	@rulingTools(r, from)
 	@history(r.History)
-	@relatedList(r.Related)
+	@relatedList(r, from)
 }
 
 templ rulingCard(r RulingItem, link bool) {
@@ -124,6 +125,9 @@ templ rulingCard(r RulingItem, link bool) {
 		<p class="ruling-meta small">
 			<span class="tag">{ r.Label() }</span>
 			<span class={ "tag", "status-tag", "status-" + r.Status }>{ statusLabel(r.Status) }</span>
+			if r.Similar > 0 {
+				<span class="tag similar-tag">{ itoa(r.Similar) }% the same words</span>
+			}
 			<span>{ authorityLabel(r.Authority) }</span>
 			if len(r.Editors) > 0 {
 				<span class="muted">Edited by { strings.Join(r.Editors, ", ") }</span>
@@ -278,6 +282,9 @@ templ ExportPage(v PageView, e ExportView) {
 				if e.Taken {
 					<p class="review-notice" role="status">The Archon Arcana text is now the newest revision of the ruling.</p>
 				}
+				if e.Closed {
+					<p class="review-notice" role="status">The ruling is imported, and the proposal is in its history.</p>
+				}
 				if e.LiveError {
 					<p class="review-notice" role="status">Archon Arcana could not be read now, so the export starts from the import of { e.Imported }. Reload the page to try again.</p>
 				}
@@ -358,11 +365,32 @@ templ exportBlocks(e ExportView) {
 						</div>
 					}
 				</div>
+				if b.SpaceOnly {
+					<p class="small muted">Only spaces at the ends of lines or blank lines differ. The wiki shows both sides the same.</p>
+				}
 				if canTake(b.State) {
-					<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + e.Page.Key + "/take") }>
+					<form class="queue-actions export-take" method="post" action={ templ.SafeURL(ExportPath + "/" + e.Page.Key + "/take") }>
 						<input type="hidden" name="index" value={ itoa(b.Index) }/>
 						<button type="submit" class="button">{ takeLabel(b.State) }</button>
 					</form>
+				}
+				if len(b.Similar) > 0 {
+					<div class="export-similar">
+						<h3 class="small">Proposals like this ruling</h3>
+						<p class="small muted">Import the ruling and close a proposal: the proposal goes into the history of the imported ruling.</p>
+						<ol class="ruling-list">
+							for _, x := range b.Similar {
+								<li>
+									@rulingCard(x, true)
+									<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + e.Page.Key + "/take") }>
+										<input type="hidden" name="index" value={ itoa(b.Index) }/>
+										<input type="hidden" name="close" value={ x.ID }/>
+										<button type="submit" class="button">Import and close this proposal</button>
+									</form>
+								</li>
+							}
+						</ol>
+					</div>
 				}
 			</article>
 		}

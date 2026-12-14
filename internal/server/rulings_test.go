@@ -21,6 +21,7 @@ import (
 
 	"github.com/dmikalova/keyforge-learn/internal/content"
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
+	"github.com/dmikalova/keyforge-learn/internal/web"
 )
 
 type fakeRulings struct {
@@ -62,7 +63,7 @@ func (f fakeRulings) ProposeEnd(
 	if f.ends != nil {
 		*f.ends = append(
 			*f.ends,
-			fmt.Sprintf("%s %d %s %s %s", id, base, e.Change, e.Original, e.Note),
+			fmt.Sprintf("%s %d %s %s %s", id, base, e.Change, e.Original, e.Note)+editMark(e.Edit),
 		)
 	}
 
@@ -253,6 +254,31 @@ func (f fakeRulings) List(_ context.Context, fl rulings.Filter) ([]rulings.Rulin
 	return out, nil
 }
 
+func editMark(edit bool) string {
+	if edit {
+		return " edit"
+	}
+
+	return ""
+}
+
+func (f fakeRulings) IDByKey(_ context.Context, key string) (string, error) {
+	for _, r := range f.list {
+		if r.ImportKey == key {
+			return r.ID, nil
+		}
+	}
+
+	// A ruling that a test imported gets the ID of the usual original.
+	if f.imports != nil && slices.ContainsFunc(*f.imports, func(im rulings.Imported) bool {
+		return im.ImportKey == key
+	}) {
+		return originalID, nil
+	}
+
+	return "", rulings.ErrNotFound
+}
+
 func (f fakeRulings) Get(_ context.Context, id string) (rulings.Ruling, []rulings.Revision, error) {
 	for _, r := range f.list {
 		if r.ID == id {
@@ -277,7 +303,10 @@ func (f fakeRulings) Page(_ context.Context, page string) (string, time.Time, er
 
 var t0 = time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
 
-const rulingID = "11111111-2222-3333-4444-555555555555"
+const (
+	rulingID   = "11111111-2222-3333-4444-555555555555"
+	originalID = "99999999-2222-3333-4444-555555555555"
+)
 
 func reviewHandler(t *testing.T, store Rulings) (http.Handler, ed25519.PrivateKey) {
 	t.Helper()
@@ -1197,5 +1226,165 @@ func TestExportImportNew(t *testing.T) {
 	if len(ims) != 1 || ims[0].ImportKey != "aa-faq:1" || ims[0].Revision.Answer != "Yes." ||
 		ims[0].Status != rulings.StatusPublished {
 		t.Errorf("imports = %+v", ims)
+	}
+}
+
+func TestRulingMerge(t *testing.T) {
+	var ends []string
+
+	store := fakeRulings{ends: &ends, list: []rulings.Ruling{
+		{
+			ID:        rulingID,
+			Kind:      "commentary",
+			Status:    "draft",
+			Revisions: 1,
+			First:     rulings.ChangeNew,
+			Latest: rulings.Revision{Number: 1, Change: rulings.ChangeNew, Content: rulings.Content{
+				Answer: "If the neighbor of [[Drecker]] is dealt damage, Drecker takes it after armor.",
+			}},
+		},
+		{
+			ID:        originalID,
+			Kind:      "commentary",
+			Status:    "published",
+			ImportKey: "aa-commentary:85",
+			Revisions: 1,
+			First:     rulings.ChangeImport,
+			Latest: rulings.Revision{
+				Number: 1,
+				Change: rulings.ChangeImport,
+				Content: rulings.Content{
+					Answer: "When a neighbor of [[Drecker]] is dealt damage, Drecker takes it after armor.",
+				},
+			},
+		},
+		{
+			ID:     "77777777-2222-3333-4444-555555555555",
+			Kind:   "faq",
+			Status: "published",
+			First:  rulings.ChangeImport,
+			Latest: rulings.Revision{
+				Number:  1,
+				Content: rulings.Content{Answer: "Something else."},
+			},
+		},
+	}}
+	h, priv := reviewHandler(t, store)
+	judge := token(t, priv, client.RoleRulingsJudge)
+	page := "/rulings/review/" + rulingID
+
+	body := getAs(h, page, judge).Body.String()
+	for _, want := range []string{
+		"Another ruling has nearly the same words", `id="related"`, "% the same words",
+		"Change this proposal into an edit of this ruling", "it closes at once",
+		"Mark as a duplicate and close", "Merge as an edit of the original",
+		`data-find="/rulings/review/find"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the page has no %q", want)
+		}
+	}
+
+	if strings.Contains(body, "Something else.") {
+		t.Error("the page shows an unrelated ruling")
+	}
+
+	form := url.Values{
+		"revision": {"1"}, "change": {"duplicate"}, "original": {" aa-commentary:85 "},
+		"edit": {"1"}, "from": {"ruling"},
+	}
+	if rec := postAs(h, page+"/end", judge, form, "same-origin"); rec.Code != http.StatusSeeOther {
+		t.Fatalf("merge: %d", rec.Code)
+	}
+
+	if want := []string{
+		rulingID + " 1 duplicate " + originalID + "  edit",
+	}; !slices.Equal(
+		ends,
+		want,
+	) {
+		t.Errorf("ends = %q", ends)
+	}
+
+	form.Set("original", "aa-commentary:999")
+	if rec := postAs(
+		h,
+		page+"/end",
+		judge,
+		form,
+		"same-origin",
+	); rec.Header().
+		Get("Location") !=
+		page+"?error=original" {
+		t.Errorf("a missing key: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+
+	rec := getAs(h, "/rulings/review/find?q=drecker+armor&not="+rulingID, judge)
+
+	var found []web.Found
+	if err := json.Unmarshal(rec.Body.Bytes(), &found); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(found) != 1 || found[0].ID != originalID || found[0].Key != "aa-commentary:85" {
+		t.Errorf("found = %+v", found)
+	}
+}
+
+func TestExportImportAndClose(t *testing.T) {
+	c, err := content.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var (
+		ims    []rulings.Imported
+		synced []string
+		ends   []string
+	)
+
+	store := fakeRulings{imports: &ims, synced: &synced, ends: &ends, list: []rulings.Ruling{{
+		ID: rulingID, Kind: "faq", Status: "draft", Revisions: 1, First: rulings.ChangeNew,
+		Latest: rulings.Revision{Number: 1, Change: rulings.ChangeNew, Content: rulings.Content{
+			Question: "Does it happen later?", Answer: "Yes, it does.",
+		}},
+	}}}
+	src, _, _ := store.Page(context.Background(), rulings.PageFAQ)
+	live := src + "==FAQ==\n{{RuleData\n|RulesText=Does it happen later?//Yes, it does.\n|RulesType=FAQ\n}}\n"
+	h := New(Options{
+		Content: c, PreviewImages: blankImage, Rulings: store,
+		Auth: client.New(client.Config{Keys: client.StaticKeys{"k1": pub}}),
+		AASource: func(context.Context, rulings.AAPage) (string, error) {
+			return live, nil
+		},
+	}).Handler()
+	editor := token(t, priv, client.RoleRulingsEditor)
+
+	body := getAs(h, "/rulings/export/aa-faq", editor).Body.String()
+	for _, want := range []string{"Proposals like this ruling", "Import and close this proposal", `name="close" value="` + rulingID + `"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the export has no %q", want)
+		}
+	}
+
+	form := url.Values{"index": {"1"}, "close": {rulingID}}
+
+	rec := postAs(h, "/rulings/export/aa-faq/take", editor, form, "same-origin")
+	if rec.Code != http.StatusSeeOther ||
+		rec.Header().Get("Location") != "/rulings/export/aa-faq?done=closed" {
+		t.Fatalf("import and close: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+
+	if len(ims) != 1 || ims[0].ImportKey != "aa-faq:1" {
+		t.Errorf("imports = %+v", ims)
+	}
+
+	if len(ends) != 1 || !strings.HasPrefix(ends[0], rulingID+" 1 duplicate "+originalID+" ") {
+		t.Errorf("ends = %q", ends)
 	}
 }

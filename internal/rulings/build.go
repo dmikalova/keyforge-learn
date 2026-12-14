@@ -149,7 +149,7 @@ func blockChange(r Ruling, block, importedBlock string) (BlockChange, bool) {
 	}
 
 	ours := !sameWikitext(ird, r.Latest.Content)
-	aa := lrd != ird
+	aa := !sameBlock(lrd, ird)
 
 	switch {
 	case ours && aa:

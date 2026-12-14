@@ -3,6 +3,7 @@ package server
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -52,6 +53,7 @@ type Rulings interface {
 	) error
 	Duplicates(ctx context.Context, id string) ([]rulings.Ruling, error)
 	SyncPage(ctx context.Context, page, source string) error
+	IDByKey(ctx context.Context, key string) (string, error)
 }
 
 // reviewRoles are the login roles that open the review.
@@ -72,6 +74,7 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 
 	mux.Handle("GET "+web.ReviewPath, guard(s.reviewList))
 	mux.Handle("GET "+web.ReviewPath+"/{id}", guard(s.reviewRuling))
+	mux.Handle("GET "+web.FindPath, guard(s.findRulings))
 	mux.Handle("GET "+web.ExportPath+"/{page}", guard(s.reviewExport))
 	mux.Handle("POST "+web.ExportPath+"/{page}/take", sameSite(guard(s.exportTake)))
 	mux.Handle("GET "+web.QueuePath, guard(s.reviewQueue))
@@ -228,6 +231,8 @@ func (s *Server) rulingView(
 		Editable: ru.Status != rulings.StatusWithdrawn && !rulings.Removed(ru.Status),
 		Endable:  !rulings.Removed(ru.Status),
 		EditOpen: web.EditErrors[q.Get("error")],
+		// The edit goes to another ruling, so the proposal must be open.
+		Mergeable: ru.Open(),
 	}
 
 	dups, err := s.rulings.Duplicates(ctx, ru.ID)
@@ -355,11 +360,21 @@ func (s *Server) reviewEnd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = s.rulings.ProposeEnd(r.Context(), r.PathValue("id"), base, reviewer(r), rulings.Ending{
-		Change:   r.PostFormValue("change"),
-		Original: uuidIn(r.PostFormValue("original")),
-		Note:     strings.TrimSpace(r.PostFormValue("note")),
-	})
+	orig, err := s.originalIn(r.Context(), r.PostFormValue("original"))
+	if err == nil {
+		err = s.rulings.ProposeEnd(
+			r.Context(),
+			r.PathValue("id"),
+			base,
+			reviewer(r),
+			rulings.Ending{
+				Change:   r.PostFormValue("change"),
+				Original: orig,
+				Note:     strings.TrimSpace(r.PostFormValue("note")),
+				Edit:     r.PostFormValue("edit") == "1",
+			},
+		)
+	}
 
 	switch {
 	case errors.Is(err, rulings.ErrNotFound):
@@ -377,6 +392,54 @@ func (s *Server) reviewEnd(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the proposal could not be saved", http.StatusInternalServerError)
 	default:
 		http.Redirect(w, r, web.RulingURL(r.PathValue("id"))+"?done=ended", http.StatusSeeOther)
+	}
+}
+
+// originalIn is the ruling ID in a pasted ID, link or import key, such as
+// aa-commentary:85. It is "" for an empty field.
+func (s *Server) originalIn(ctx context.Context, field string) (string, error) {
+	id := uuidIn(field)
+	if id == "" || rulings.IsUUID(id) {
+		return id, nil
+	}
+
+	key, err := s.rulings.IDByKey(ctx, id)
+	if errors.Is(err, rulings.ErrNotFound) {
+		return "", rulings.ErrBadOriginal
+	}
+
+	return key, err
+}
+
+// findLimit is the most rulings that a search for an original shows.
+const findLimit = 8
+
+// findRulings answers the search for an original ruling with the matches as
+// JSON. The parameter not leaves out the ruling that the search is for.
+func (s *Server) findRulings(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+
+	list, err := s.rulings.List(r.Context(), rulings.Filter{})
+	if err != nil {
+		s.log.Error("search the rulings", "error", err)
+		http.Error(w, "the rulings could not be read", http.StatusInternalServerError)
+
+		return
+	}
+
+	list = slices.DeleteFunc(list, func(x rulings.Ruling) bool { return x.ID == q.Get("not") })
+	snap := s.snapshot()
+	out := []web.Found{}
+
+	for _, x := range rulings.Find(list, q.Get("q"), findLimit) {
+		out = append(out, web.NewFound(web.NewRulingItem(x, snap)))
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "private, no-store")
+
+	if err := json.NewEncoder(w).Encode(out); err != nil {
+		s.log.Warn("write the search", "error", err)
 	}
 }
 
@@ -522,30 +585,80 @@ const relatedLimit = 10
 
 // related returns other rulings on the cards of a ruling.
 func (s *Server) related(ctx context.Context, ru rulings.Ruling) ([]web.RulingItem, error) {
-	if len(ru.Latest.Cards) == 0 {
+	// An open proposal looks for a ruling like it on every card, since its
+	// cards may be missing or wrong.
+	f := rulings.Filter{Cards: ru.Latest.Cards}
+	if !ru.Open() && len(f.Cards) == 0 {
 		return nil, nil
 	}
 
-	list, err := s.rulings.List(ctx, rulings.Filter{Cards: ru.Latest.Cards})
+	if ru.Open() {
+		f.Cards = nil
+	}
+
+	list, err := s.rulings.List(ctx, f)
 	if err != nil {
 		return nil, err
 	}
 
+	text := rulings.TextOf(ru.Latest.Content)
 	snap := s.snapshot()
-	out := make([]web.RulingItem, 0, min(len(list), relatedLimit))
+
+	var similar, others []web.RulingItem
 
 	for _, x := range list {
 		if x.ID == ru.ID {
 			continue
 		}
 
-		out = append(out, web.NewRulingItem(x, snap))
-		if len(out) == relatedLimit {
-			break
+		item := web.NewRulingItem(x, snap)
+		if p := rulings.Similarity(text, rulings.TextOf(x.Latest.Content)); p >= rulings.SimilarAt {
+			item.Similar = int(p * 100)
+			similar = append(similar, item)
+		} else if sharesCard(ru, x) {
+			others = append(others, item)
 		}
 	}
 
-	return out, nil
+	slices.SortStableFunc(similar, func(a, b web.RulingItem) int { return b.Similar - a.Similar })
+
+	similar = append(similar, others...)
+
+	return similar[:min(len(similar), relatedLimit)], nil
+}
+
+func sharesCard(a, b rulings.Ruling) bool {
+	return slices.ContainsFunc(a.Latest.Cards, func(c string) bool {
+		return slices.Contains(b.Latest.Cards, c)
+	})
+}
+
+// similarOpen are the open proposals that look like a block that is new on
+// Archon Arcana, the closest first.
+func similarOpen(
+	list []rulings.Ruling,
+	rd rulings.RuleData,
+	snap *cards.Snapshot,
+) []web.RulingItem {
+	text := rd.Text
+
+	var out []web.RulingItem
+
+	for _, x := range list {
+		if !x.Open() {
+			continue
+		}
+
+		if p := rulings.Similarity(text, rulings.TextOf(x.Latest.Content)); p >= rulings.SimilarAt {
+			item := web.NewRulingItem(x, snap)
+			item.Similar = int(p * 100)
+			out = append(out, item)
+		}
+	}
+
+	slices.SortStableFunc(out, func(a, b web.RulingItem) int { return b.Similar - a.Similar })
+
+	return out
 }
 
 // reviewExport shows the wikitext of an Archon Arcana page with the newest
@@ -581,6 +694,7 @@ func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
 	if !e.Missing {
 		e.Imported = at.UTC().Format(time.DateOnly)
 		e.Taken = r.URL.Query().Get("done") == "taken"
+		e.Closed = r.URL.Query().Get("done") == "closed"
 
 		live, err := s.aa(ctx, p)
 		if err != nil {
@@ -591,10 +705,40 @@ func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
 		built := rulings.Build(live, source, p, list)
 		e.Text, e.Spacing, e.Unimported = built.Text, built.Spacing, built.Unimported
 		e.Blocks = web.NewExportBlocks(built.Changes)
+
+		if err := s.addSimilar(ctx, e.Blocks); err != nil {
+			s.log.Error("find the proposals like the new blocks", "page", p.Key, "error", err)
+		}
 	}
 
 	v := s.view(r, "Export "+p.Name, "The Archon Arcana wikitext of the rulings.", "")
 	s.renderPrivate(w, r, web.ExportPage(v, e))
+}
+
+// addSimilar adds the open proposals that look like each block that is new
+// on Archon Arcana.
+func (s *Server) addSimilar(ctx context.Context, blocks []web.ExportBlock) error {
+	if !slices.ContainsFunc(blocks, func(b web.ExportBlock) bool {
+		return b.State == rulings.BlockAANew
+	}) {
+		return nil
+	}
+
+	open, err := s.rulings.List(ctx, rulings.Filter{})
+	if err != nil {
+		return err
+	}
+
+	snap := s.snapshot()
+
+	for i := range blocks {
+		if blocks[i].State == rulings.BlockAANew {
+			rd, _ := rulings.LiveBlock(blocks[i].Live, 0)
+			blocks[i].Similar = similarOpen(open, rd, snap)
+		}
+	}
+
+	return nil
 }
 
 // exportTake makes the text of one block of the live Archon Arcana page the
@@ -678,7 +822,43 @@ func (s *Server) exportTake(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, web.ExportPath+"/"+p.Key+"?done=taken", http.StatusSeeOther)
+	done := "taken"
+
+	if c := r.PostFormValue("close"); c != "" && len(ims) == 1 {
+		if err := s.closeInto(ctx, c, ims[0].ImportKey, reviewer(r)); err != nil {
+			s.log.Error("close the proposal", "page", p.Key, "error", err)
+			http.Error(w, "the ruling is imported, but the proposal could not be closed",
+				http.StatusInternalServerError)
+
+			return
+		}
+
+		done = "closed"
+	}
+
+	http.Redirect(w, r, web.ExportPath+"/"+p.Key+"?done="+done, http.StatusSeeOther)
+}
+
+// closeInto closes an open proposal as a duplicate of the imported ruling
+// with the key, so that the proposal goes into the history of the ruling.
+func (s *Server) closeInto(ctx context.Context, proposal, key string, rv rulings.Reviewer) error {
+	orig, err := s.rulings.IDByKey(ctx, key)
+	if err != nil {
+		return err
+	}
+
+	ru, _, err := s.rulings.Get(ctx, proposal)
+	if err != nil {
+		return err
+	}
+
+	if !ru.Open() {
+		return rulings.ErrNotYourStep
+	}
+
+	return s.rulings.ProposeEnd(ctx, proposal, ru.Latest.Number, rv, rulings.Ending{
+		Change: rulings.ChangeDuplicate, Original: orig, Note: "Archon Arcana has it as " + key,
+	})
 }
 
 // matcher finds the cards of a ruling in the current card dataset.

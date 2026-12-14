@@ -85,6 +85,8 @@ func matchGap(old, cur []RuleData, oi, ni int, out []int) {
 }
 
 func sameBlock(a, b RuleData) bool {
-	return a.Text == b.Text && a.Type == b.Type && a.Date == b.Date && a.Source == b.Source &&
-		a.Pages == b.Pages && a.Option1 == b.Option1
+	return sameText(a.Text, b.Text) && a.Type == b.Type && a.Date == b.Date &&
+		a.Source == b.Source &&
+		a.Pages == b.Pages &&
+		a.Option1 == b.Option1
 }

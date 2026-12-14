@@ -1,6 +1,7 @@
 package rulings
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -838,6 +839,9 @@ type Ending struct {
 	// Original is the ruling that a duplicate merges into.
 	Original string
 	Note     string
+	// Edit also proposes the text of the duplicate as an edit of the
+	// original.
+	Edit bool
 }
 
 // ErrBadOriginal is a duplicate proposal whose original is missing, removed
@@ -847,8 +851,9 @@ var ErrBadOriginal = errors.New("the original ruling is not valid")
 // ProposeEnd saves a proposal to end a ruling as a new revision by the
 // reviewer. The revision keeps the content and needs its own approvals, so
 // the ruling goes back to draft. When an editor publishes it, the ruling
-// becomes withdrawn, deleted or duplicate. base is the revision that the
-// reviewer saw.
+// becomes withdrawn, deleted or duplicate. A duplicate of an open proposal
+// closes at once: nothing of it is published. base is the revision that
+// the reviewer saw.
 func (s *Store) ProposeEnd(ctx context.Context, id string, base int, rv Reviewer, e Ending) error {
 	if !IsUUID(id) {
 		return ErrNotFound
@@ -864,7 +869,8 @@ func (s *Store) ProposeEnd(ctx context.Context, id string, base int, rv Reviewer
 	}
 
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		if err := canEnd(ctx, tx, id, e); err != nil {
+		status, err := canEnd(ctx, tx, id, e)
+		if err != nil {
 			return err
 		}
 
@@ -877,7 +883,26 @@ func (s *Store) ProposeEnd(ctx context.Context, id string, base int, rv Reviewer
 			return ErrStale
 		}
 
-		return addEnding(ctx, tx, id, latest, rv, e)
+		if e.Edit {
+			if err := addMergeEdit(ctx, tx, e.Original, latest.Content, rv, e.Note); err != nil {
+				return err
+			}
+		}
+
+		next := StatusDraft
+
+		if e.Change == ChangeDuplicate {
+			open, err := openProposal(ctx, tx, id, status)
+			if err != nil {
+				return err
+			}
+
+			if open {
+				next = StatusDuplicate
+			}
+		}
+
+		return addEnding(ctx, tx, id, latest, rv, e, next)
 	})
 }
 
@@ -885,7 +910,7 @@ func (s *Store) ProposeEnd(ctx context.Context, id string, base int, rv Reviewer
 func checkEnding(id string, e Ending) (Ending, error) {
 	switch e.Change {
 	case ChangeWithdraw, ChangeDelete:
-		e.Original = ""
+		e.Original, e.Edit = "", false
 	case ChangeDuplicate:
 		if !IsUUID(e.Original) || e.Original == id {
 			return e, ErrBadOriginal
@@ -898,19 +923,19 @@ func checkEnding(id string, e Ending) (Ending, error) {
 }
 
 // canEnd locks the ruling and checks that it and the original allow the
-// proposal.
-func canEnd(ctx context.Context, tx pgx.Tx, id string, e Ending) error {
+// proposal. It returns the status of the ruling.
+func canEnd(ctx context.Context, tx pgx.Tx, id string, e Ending) (string, error) {
 	status, err := lockStatus(ctx, tx, id)
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	if Removed(status) || (status == StatusWithdrawn && e.Change == ChangeWithdraw) {
-		return ErrNotYourStep
+		return "", ErrNotYourStep
 	}
 
 	if e.Original == "" {
-		return nil
+		return status, nil
 	}
 
 	var orig string
@@ -921,11 +946,98 @@ func canEnd(ctx context.Context, tx pgx.Tx, id string, e Ending) error {
 
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return ErrBadOriginal
+		return "", ErrBadOriginal
 	case err != nil:
-		return fmt.Errorf("find the original: %w", err)
+		return "", fmt.Errorf("find the original: %w", err)
 	case Removed(orig):
+		return "", ErrBadOriginal
+	}
+
+	return status, nil
+}
+
+// openProposal reports whether the ruling is a proposal in the review that
+// was never published.
+func openProposal(ctx context.Context, tx pgx.Tx, id, status string) (bool, error) {
+	if status != StatusDraft && status != StatusInReview {
+		return false, nil
+	}
+
+	var first string
+
+	err := tx.QueryRow(
+		ctx,
+		`SELECT change FROM keyforge_learn.ruling_revisions WHERE ruling_id = $1 AND number = 1`,
+		id,
+	).Scan(&first)
+	if err != nil {
+		return false, fmt.Errorf("read the first revision: %w", err)
+	}
+
+	return first == ChangeNew, nil
+}
+
+// addMergeEdit adds the question and the answer of a duplicate to the
+// original as an edit by the reviewer. The edit needs its own approvals, so
+// the original goes back to draft.
+func addMergeEdit(
+	ctx context.Context,
+	tx pgx.Tx,
+	orig string,
+	from Content,
+	rv Reviewer,
+	note string,
+) error {
+	status, err := lockStatus(ctx, tx, orig)
+	if err != nil {
+		return err
+	}
+
+	if status == StatusWithdrawn {
 		return ErrBadOriginal
+	}
+
+	latest, err := latestRevision(ctx, tx, orig)
+	if err != nil {
+		return err
+	}
+
+	c := latest.Content
+	c.Answer = from.Answer
+
+	// A commentary has no question, so it keeps none.
+	if latest.Question != "" || c.AAType != "Commentary" {
+		c.Question = from.Question
+	}
+
+	if c.Same(latest.Content) {
+		return nil
+	}
+
+	n := latest.Number + 1
+	if err := addRevision(
+		ctx,
+		tx,
+		orig,
+		n,
+		ChangeWording,
+		cmp.Or(note, "Merged from a duplicate"),
+		c,
+	); err != nil {
+		return err
+	}
+
+	if err := setAuthor(ctx, tx, orig, n, rv); err != nil {
+		return err
+	}
+
+	_, err = tx.Exec(
+		ctx,
+		`UPDATE keyforge_learn.rulings SET status = 'draft', updated_at = now() WHERE id = $1`,
+		orig,
+	)
+	if err != nil {
+		return fmt.Errorf("update the original: %w", err)
 	}
 
 	return nil
@@ -950,7 +1062,8 @@ func lockStatus(ctx context.Context, tx pgx.Tx, id string) (string, error) {
 }
 
 // addEnding adds the revision of a proposal to end a ruling after latest,
-// and puts the ruling back to draft for its review.
+// and sets the status of the ruling: draft for its review, or the end
+// status at once.
 func addEnding(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -958,6 +1071,7 @@ func addEnding(
 	latest Revision,
 	rv Reviewer,
 	e Ending,
+	status string,
 ) error {
 	n := latest.Number + 1
 
@@ -983,8 +1097,12 @@ func addEnding(
 		}
 	}
 
-	_, err := tx.Exec(ctx,
-		`UPDATE keyforge_learn.rulings SET status = 'draft', updated_at = now() WHERE id = $1`, id)
+	_, err := tx.Exec(
+		ctx,
+		`UPDATE keyforge_learn.rulings SET status = $2, updated_at = now() WHERE id = $1`,
+		id,
+		status,
+	)
 	if err != nil {
 		return fmt.Errorf("update the ruling: %w", err)
 	}

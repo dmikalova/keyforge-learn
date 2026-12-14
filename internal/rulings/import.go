@@ -88,9 +88,13 @@ func (c Content) Same(o Content) bool {
 	sameDate := (c.RuledOn == nil) == (o.RuledOn == nil) &&
 		(c.RuledOn == nil || c.RuledOn.Equal(*o.RuledOn))
 
-	return sameDate && c.Question == o.Question && c.Answer == o.Answer && c.DateRaw == o.DateRaw &&
-		c.AAType == o.AAType && c.AASource == o.AASource && c.AAPages == o.AAPages &&
-		c.AAOption1 == o.AAOption1 && slices.Equal(c.Cards, o.Cards)
+	return sameDate && sameText(c.Question, o.Question) && sameText(c.Answer, o.Answer) &&
+		c.DateRaw == o.DateRaw &&
+		c.AAType == o.AAType &&
+		c.AASource == o.AASource &&
+		c.AAPages == o.AAPages &&
+		c.AAOption1 == o.AAOption1 &&
+		slices.Equal(c.Cards, o.Cards)
 }
 
 // FromRuleData maps the templates of an Archon Arcana page to rulings. The
