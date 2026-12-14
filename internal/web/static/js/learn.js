@@ -554,19 +554,19 @@
   });
 })();
 
-// The rulings review: the button that shows or hides the card images of
-// every ruling on the page.
+// The rulings review: the eye button of a ruling shows or hides its card
+// images.
 (() => {
   "use strict";
 
-  const buttons = document.querySelectorAll("[data-show-cards]");
-  for (const b of buttons) {
+  for (const b of document.querySelectorAll("[data-show-cards]")) {
     b.addEventListener("click", () => {
-      const on = document.body.classList.toggle("show-cards");
-      for (const x of buttons) {
-        x.setAttribute("aria-pressed", String(on));
-        x.textContent = on ? "Hide card images" : "Show card images";
-      }
+      const box = b.closest(".ruling, .revision-list > li") || document.body;
+      const on = box.classList.toggle("show-cards");
+      b.setAttribute("aria-pressed", String(on));
+      const label = on ? "Hide the card images" : "Show the card images";
+      b.setAttribute("aria-label", label);
+      b.title = label;
     });
   }
 })();

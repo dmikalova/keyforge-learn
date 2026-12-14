@@ -41,6 +41,16 @@ type CardRef struct {
 	Image string
 }
 
+func hasImages(cs []CardRef) bool {
+	for _, c := range cs {
+		if c.Image != "" {
+			return true
+		}
+	}
+
+	return false
+}
+
 // View is the card as a peek trigger: its view shows on a hover and in a
 // dialog on a click.
 func (c CardRef) View() CardView {

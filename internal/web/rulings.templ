@@ -11,7 +11,6 @@ templ ReviewPage(v PageView, l ReviewList) {
 			</p>
 			@reviewTabs(l.Tabs)
 			@exportLinks("")
-			@showCards()
 			<form class="review-filters" method="get" action={ templ.SafeURL(ReviewPath) }>
 				<label>
 					Kind
@@ -70,7 +69,6 @@ templ RulingPage(v PageView, r RulingView) {
 			<h1>{ r.Item.Label() }</h1>
 			<p class="small muted">{ r.Item.ImportKey }</p>
 			@notices(r.Error, r.Done)
-			@showCards()
 			if r.Step.Role != "" {
 				@stepLine(r.Step.Role, r.Step.Approvals)
 			}
@@ -112,7 +110,7 @@ templ rulingCard(r RulingItem, link bool) {
 	<article class={ "ruling", "status-" + r.Status } data-mk-peek-group>
 		<p class="ruling-meta small">
 			<span class="tag">{ r.Label() }</span>
-			<span class="tag">{ statusLabel(r.Status) }</span>
+			<span class={ "tag", "status-tag", "status-" + r.Status }>{ statusLabel(r.Status) }</span>
 			<span>{ authorityLabel(r.Authority) }</span>
 			if link {
 				<a href={ templ.SafeURL(RulingURL(r.ID)) }>{ r.ImportKey }</a>
@@ -129,7 +127,7 @@ templ rulingCard(r RulingItem, link bool) {
 // view on a click.
 templ cardLink(c CardRef) {
 	if v := c.View(); v.Gallery != "" {
-		<a class="ruling-card" href={ templ.SafeURL(v.Gallery) } { v.peekAttrs()... }>{ c.Title }</a>
+		<a class="ruling-card" href={ templ.SafeURL(v.Gallery) } { v.peekAttrs()... } data-mk-peek-open>{ c.Title }</a>
 	} else {
 		<span>{ c.Title }</span>
 	}
@@ -142,7 +140,7 @@ templ cardImages(cs []CardRef) {
 		<div class="ruling-card-images">
 			for _, c := range cs {
 				if v := c.View(); v.Gallery != "" {
-					<a href={ templ.SafeURL(v.Gallery) } title={ c.Title } { v.peekAttrs()... }>
+					<a href={ templ.SafeURL(v.Gallery) } title={ c.Title } { v.peekAttrs()... } data-mk-peek-open>
 						<img src={ v.Image } alt={ c.Title } loading="lazy" width="150" height="210"/>
 					</a>
 				}
@@ -151,9 +149,15 @@ templ cardImages(cs []CardRef) {
 	}
 }
 
-// showCards is the button that shows or hides the card images of the page.
+// showCards is the eye button that shows or hides the card images of a
+// ruling.
 templ showCards() {
-	<button type="button" class="button" data-show-cards aria-pressed="false">Show card images</button>
+	<button type="button" class="ruling-eye" data-show-cards aria-pressed="false" aria-label="Show the card images" title="Show the card images">
+		<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path>
+			<circle cx="12" cy="12" r="3"></circle>
+		</svg>
+	</button>
 }
 
 templ revisionBody(rev RevisionItem) {
@@ -174,6 +178,9 @@ templ revisionBody(rev RevisionItem) {
 					,
 				}
 				@cardLink(c)
+			}
+			if hasImages(rev.Cards) {
+				@showCards()
 			}
 		</dd>
 		<dt>Date</dt>

@@ -1866,6 +1866,41 @@ ol.steps li::before {
   text-decoration-style: dotted;
 }
 
+.ruling-eye {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.ruling-eye[aria-pressed="true"] {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.status-tag.status-draft {
+  background: color-mix(in srgb, #e0a020 30%, var(--card));
+}
+
+.status-tag.status-in_review {
+  background: color-mix(in srgb, #3b7dd8 30%, var(--card));
+}
+
+.status-tag.status-published {
+  background: color-mix(in srgb, #2e9d4a 30%, var(--card));
+}
+
+.status-tag.status-withdrawn {
+  background: color-mix(in srgb, #888 25%, var(--card));
+  color: var(--muted);
+}
+
 .ruling-card-images {
   display: none;
   flex-wrap: wrap;
