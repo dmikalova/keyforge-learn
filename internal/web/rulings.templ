@@ -262,16 +262,43 @@ templ ExportPage(v PageView, e ExportView) {
 				<p class="review-notice" role="status">No import saved this page yet. Run the rulings import with -write.</p>
 			} else {
 				<p>
-					This is the source of the Archon Arcana page <a href={ templ.SafeURL(e.Page.URL()) }>{ e.Page.Title }</a>, as the import of { e.Imported } read it. Each published ruling replaces its block. A block without a change keeps its exact text. A ruling in review keeps its old block. New published rulings go at the end.
+					This is the source of the Archon Arcana page <a href={ templ.SafeURL(e.Page.URL()) }>{ e.Page.Title }</a> as it is now, with the published rulings of the review. A ruling that only the review changed replaces its block. A ruling that only Archon Arcana changed keeps the Archon Arcana text. New published rulings go at the end.
 				</p>
-				<p class="small" role="status">{ itoa(e.Changed) } changed blocks, { itoa(e.Added) } new rulings.</p>
+				if e.Taken {
+					<p class="review-notice" role="status">The Archon Arcana text is now the newest revision of the ruling.</p>
+				}
+				if e.LiveError {
+					<p class="review-notice" role="status">Archon Arcana could not be read now, so the export starts from the import of { e.Imported }. Reload the page to try again.</p>
+				}
+				if e.Unimported > 0 {
+					<p class="review-notice" role="status">Archon Arcana has { countText(e.Unimported, "ruling") } after the import of { e.Imported }. The export keeps them. Run the import again to review them.</p>
+				}
+				<p class="small" role="status">
+					{ countText(e.Count(rulings.BlockOurs), "review change") },
+					{ countText(e.Count(rulings.BlockNew), "new ruling") },
+					{ countText(e.Count(rulings.BlockAA), "Archon Arcana change") },
+					{ countText(e.Count(rulings.BlockBoth), "conflict") }.
+				</p>
 				<ol class="small">
-					<li>Review each change against the live page below.</li>
+					<li>Review each change below.</li>
 					<li>Press "Copy the wikitext" at the end.</li>
 					<li>Open the <a href={ templ.SafeURL(e.Page.EditURL()) } rel="noopener" target="_blank">editor of { e.Page.Title }</a>, select all of its text, then paste.</li>
 					<li>Use "Show changes" to check the diff, then save.</li>
 				</ol>
-				@exportDiff(e)
+				@exportBlocks(e)
+				if len(e.Spacing) > 0 {
+					<details class="ruling-fold">
+						<summary><h2>Whitespace changes ({ itoa(len(e.Spacing)) })</h2></summary>
+						<p class="small">The export puts a blank line between rulings.</p>
+						for _, h := range e.Spacing {
+							<pre class="line-diff">
+								for _, l := range h {
+									<span class={ "line", lineClass(l.Op) }><span class="line-no">{ lineNo(l) }</span>{ l.Op } { l.Text }</span>
+								}
+							</pre>
+						}
+					</details>
+				}
 				<div class="queue-actions export-copy">
 					<button type="button" class="button primary" data-copy="export-text">Copy the wikitext</button>
 					<span class="small muted" data-copy-status role="status"></span>
@@ -285,29 +312,55 @@ templ ExportPage(v PageView, e ExportView) {
 	}
 }
 
-// exportDiff shows the changes from the live Archon Arcana page to the
-// export, so that a reviewer can check them before the copy.
-templ exportDiff(e ExportView) {
+// exportBlocks shows each ruling block that differs between Archon Arcana
+// and the review, with the changed words marked.
+templ exportBlocks(e ExportView) {
 	<section class="export-diff">
 		<h2>Changes against Archon Arcana now</h2>
-		if e.LiveError {
-			<p class="review-notice" role="status">Archon Arcana could not be read now, so there is no diff. Reload the page to try again.</p>
-		} else {
-			if e.LiveChanged {
-				<p class="review-notice" role="alert">Somebody edited the page on Archon Arcana after the import of { e.Imported }. The wikitext starts from the import, so the removed lines below can be their edits. Run the import again first.</p>
-			}
-			if len(e.Hunks) == 0 {
-				<p class="small">The wikitext is the same as the live page. Nothing to copy.</p>
-			} else {
-				<p class="small">{ countText(len(e.Hunks), "change") }. Red lines leave the page, green lines come in.</p>
-				for _, h := range e.Hunks {
-					<pre class="line-diff">
-						for _, l := range h {
-							<span class={ "line", lineClass(l.Op) }><span class="line-no">{ lineNo(l) }</span>{ l.Op } { l.Text }</span>
-						}
-					</pre>
+		if len(e.Blocks) == 0 {
+			<p class="small">The rulings are the same as on the live page.</p>
+		}
+		for _, b := range e.Blocks {
+			<article class={ "export-block", "export-" + b.State }>
+				<header class="export-block-head">
+					<span class="tag">{ blockStateTag(b.State) }</span>
+					if b.Index >= 0 {
+						<span class="small muted">Block { itoa(b.Index + 1) }</span>
+					}
+					<a class="small" href={ templ.SafeURL(ReviewPath + "/" + b.RulingID) }>Open the ruling</a>
+				</header>
+				<p class="small">{ blockNote(b.State) }</p>
+				<div class="block-panes">
+					if b.State != rulings.BlockNew {
+						<div class="block-pane pane-del">
+							<h3 class="small">Archon Arcana now</h3>
+							<pre>@diffSide(b.Diff, rulings.DiffDelete)</pre>
+						</div>
+					}
+					<div class="block-pane pane-ins">
+						<h3 class="small">Review</h3>
+						<pre>@diffSide(b.Diff, rulings.DiffInsert)</pre>
+					</div>
+				</div>
+				if canTake(b.State) {
+					<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + e.Page.Key + "/take") }>
+						<input type="hidden" name="index" value={ itoa(b.Index) }/>
+						<button type="submit" class="button">Take the Archon Arcana text</button>
+					</form>
 				}
-			}
+			</article>
 		}
 	</section>
+}
+
+// diffSide shows one side of a word diff: the same words and the words of
+// op, marked.
+templ diffSide(parts []rulings.DiffPart, op string) {
+	for _, p := range parts {
+		if p.Op == rulings.DiffSame {
+			{ p.Text }
+		} else if p.Op == op {
+			<mark>{ p.Text }</mark>
+		}
+	}
 }

@@ -2088,6 +2088,64 @@ ol.steps li::before {
   color: var(--on-primary-container);
 }
 
+.export-block {
+  margin: 1rem 0;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.export-both {
+  border-color: var(--on-error-container);
+}
+
+.export-block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.block-panes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 0.5rem;
+}
+
+.block-pane h3 {
+  margin: 0 0 0.25rem;
+}
+
+.block-pane pre {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pane-del pre {
+  background: color-mix(in srgb, var(--error-container) 35%, transparent);
+}
+
+.pane-ins pre {
+  background: color-mix(in srgb, var(--primary-container) 35%, transparent);
+}
+
+.pane-del mark {
+  background: var(--error-container);
+  color: var(--on-error-container);
+  font-weight: 600;
+}
+
+.pane-ins mark {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-weight: 600;
+}
+
 .export-text {
   width: 100%;
   font-family: ui-monospace, monospace;

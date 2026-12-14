@@ -70,13 +70,10 @@ func (p AAPage) EditURL() string {
 	return aaBase + "index.php?" + url.Values{"title": {p.Title}, "action": {"edit"}}.Encode()
 }
 
-// ExportParts splits the rulings of a page kind for Export. A published or
-// withdrawn ruling of the page replaces its block. A draft or a ruling in
-// review keeps the block of the import, because its newest revision is not
-// published. A published ruling from outside the AA pages, such as the
-// unofficial rulings sheet, is new on the page.
-func ExportParts(p AAPage, list []Ruling) (byIndex map[int]Content, added []Content) {
-	byIndex = map[int]Content{}
+// exportRulings returns the rulings of the page by block index, and the
+// published rulings that are new on the page.
+func exportRulings(p AAPage, list []Ruling) (byIndex map[int]Ruling, added []Ruling) {
+	byIndex = map[int]Ruling{}
 
 	for _, r := range list {
 		if r.Kind != p.Kind {
@@ -86,7 +83,7 @@ func ExportParts(p AAPage, list []Ruling) (byIndex map[int]Content, added []Cont
 		prefix, n, _ := strings.Cut(r.ImportKey, ":")
 		if _, onPage := PageByKey(prefix); !onPage {
 			if r.Status == StatusPublished {
-				added = append(added, r.Latest.Content)
+				added = append(added, r)
 			}
 
 			continue
@@ -97,52 +94,11 @@ func ExportParts(p AAPage, list []Ruling) (byIndex map[int]Content, added []Cont
 		}
 
 		if i, ok := atoi(n); ok {
-			byIndex[i] = r.Latest.Content
+			byIndex[i] = r
 		}
 	}
 
 	return byIndex, added
-}
-
-// Export returns the page source with the newest content of each ruling.
-// A block keeps its exact text when its content did not change, so a diff
-// on the wiki shows only the real changes. New rulings go at the end, each
-// under the page heading. Changed counts the blocks that differ.
-func Export(source string, p AAPage, byIndex map[int]Content, added []Content) (string, int) {
-	var (
-		b       strings.Builder
-		last    int
-		changed int
-	)
-
-	for i, sp := range ruleDataSpans(source) {
-		c, ok := byIndex[i]
-		if !ok {
-			continue
-		}
-
-		if sameWikitext(fields(source[sp[0]+len("{{RuleData"):sp[1]-2]), c) {
-			continue
-		}
-
-		b.WriteString(source[last:sp[0]])
-		b.WriteString(c.Wikitext())
-
-		last = sp[1]
-		changed++
-	}
-
-	b.WriteString(source[last:])
-
-	out := b.String()
-	if len(added) > 0 {
-		out = strings.TrimRight(out, "\n") + "\n"
-		for _, c := range added {
-			out += "\n==" + p.Heading + "==\n" + c.Wikitext() + "\n"
-		}
-	}
-
-	return out, changed
 }
 
 // Wikitext is the content as a {{RuleData}} template.

@@ -22,20 +22,167 @@ type ExportView struct {
 	Page rulings.AAPage
 	// Text is the page source with the newest rulings.
 	Text string
-	// Changed and Added count the changed blocks and the new rulings.
-	Changed, Added int
+	// Blocks are the ruling blocks that differ from Archon Arcana now.
+	Blocks []ExportBlock
+	// Spacing are the whitespace changes, such as a blank line between
+	// rulings.
+	Spacing []rulings.Hunk
+	// Unimported counts the rulings on Archon Arcana after the import.
+	Unimported int
 	// Imported is the day of the import that saved the page source.
 	Imported string
 	// Missing is true when no import saved the page source.
 	Missing bool
-	// Hunks are the changes from the live page on Archon Arcana to Text.
-	Hunks []rulings.Hunk
-	// LiveChanged is true when the live page differs from the import, so
-	// that Text would undo an edit on Archon Arcana.
-	LiveChanged bool
-	// LiveError is true when the live page could not be read.
+	// LiveError is true when the live page could not be read, so the
+	// export starts from the import.
 	LiveError bool
-	Tabs      Tabs
+	// Taken is true after a reviewer took the text of a block from
+	// Archon Arcana.
+	Taken bool
+	Tabs  Tabs
+}
+
+// ExportBlock is one ruling block that differs between Archon Arcana and
+// the review, with the word changes from Archon Arcana to the review.
+type ExportBlock struct {
+	rulings.BlockChange
+	Diff []rulings.DiffPart
+}
+
+// NewExportBlocks adds the word changes to the changed blocks.
+func NewExportBlocks(cs []rulings.BlockChange) []ExportBlock {
+	out := make([]ExportBlock, 0, len(cs))
+	for _, c := range cs {
+		out = append(out, ExportBlock{
+			BlockChange: c,
+			Diff:        exactChars(rulings.Diff(trimLines(c.Live), trimLines(c.Ours))),
+		})
+	}
+
+	return out
+}
+
+// exactChars narrows each deleted word run and the inserted run after it
+// to the characters that differ, so "ready?//No." to "ready?//Yes." marks
+// only "No" and "Yes".
+func exactChars(parts []rulings.DiffPart) []rulings.DiffPart {
+	out := make([]rulings.DiffPart, 0, len(parts))
+
+	for i := 0; i < len(parts); i++ {
+		p := parts[i]
+		if p.Op != rulings.DiffDelete || i+1 == len(parts) || parts[i+1].Op != rulings.DiffInsert {
+			out = append(out, p)
+
+			continue
+		}
+
+		a, b := []rune(p.Text), []rune(parts[i+1].Text)
+		pre := 0
+
+		for pre < len(a) && pre < len(b) && a[pre] == b[pre] {
+			pre++
+		}
+
+		suf := 0
+		for suf < len(a)-pre && suf < len(b)-pre && a[len(a)-1-suf] == b[len(b)-1-suf] {
+			suf++
+		}
+
+		out = appendPart(out, rulings.DiffSame, string(a[:pre]))
+		out = appendPart(out, rulings.DiffDelete, string(a[pre:len(a)-suf]))
+		out = appendPart(out, rulings.DiffInsert, string(b[pre:len(b)-suf]))
+		out = appendPart(out, rulings.DiffSame, string(a[len(a)-suf:]))
+		i++
+	}
+
+	return out
+}
+
+func appendPart(parts []rulings.DiffPart, op, text string) []rulings.DiffPart {
+	if text == "" {
+		return parts
+	}
+
+	return append(parts, rulings.DiffPart{Op: op, Text: text})
+}
+
+// trimLines drops the spaces at the end of each line and the empty fields,
+// such as "|RulesDate=", so that the word changes show no noise. Archon
+// Arcana treats an empty field as a missing one.
+func trimLines(s string) string {
+	lines := strings.Split(s, "\n")
+	out := lines[:0]
+
+	for _, l := range lines {
+		l = strings.TrimRight(l, " \t")
+		if strings.HasPrefix(l, "|") && strings.HasSuffix(l, "=") &&
+			!strings.Contains(l[1:len(l)-1], "=") {
+			continue
+		}
+
+		out = append(out, l)
+	}
+
+	return strings.Join(out, "\n")
+}
+
+// Count returns the number of blocks with the state.
+func (e ExportView) Count(state string) int {
+	n := 0
+
+	for _, b := range e.Blocks {
+		if b.State == state {
+			n++
+		}
+	}
+
+	return n
+}
+
+// blockNote says what the export does with a block of the state.
+func blockNote(state string) string {
+	switch state {
+	case rulings.BlockOurs:
+		return "The review changed this ruling. The export writes the review text."
+	case rulings.BlockAA:
+		return "Archon Arcana changed this ruling after the import. " +
+			"The export keeps the Archon Arcana text. Take it to update the ruling here."
+	case rulings.BlockBoth:
+		return "Both the review and Archon Arcana changed this ruling. " +
+			"The export writes the review text, which removes the Archon Arcana edit. " +
+			"Take the Archon Arcana text to keep their edit instead."
+	case rulings.BlockMoved:
+		return "This block is not the block of the import at this place. " +
+			"The export keeps the Archon Arcana text. Run the import again."
+	case rulings.BlockNew:
+		return "A new published ruling. The export adds it at the end of the page."
+	}
+
+	return ""
+}
+
+// blockStateTag is the short name of the state of a block.
+func blockStateTag(state string) string {
+	switch state {
+	case rulings.BlockOurs:
+		return "Review change"
+	case rulings.BlockAA:
+		return "Archon Arcana change"
+	case rulings.BlockBoth:
+		return "Conflict"
+	case rulings.BlockMoved:
+		return "Moved"
+	case rulings.BlockNew:
+		return "New"
+	}
+
+	return state
+}
+
+// canTake reports whether a reviewer can take the Archon Arcana text of a
+// block of the state.
+func canTake(state string) bool {
+	return state == rulings.BlockAA || state == rulings.BlockBoth
 }
 
 // ExportPages are the pages of the export links.

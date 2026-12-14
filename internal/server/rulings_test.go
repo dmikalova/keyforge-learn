@@ -32,6 +32,19 @@ type fakeRulings struct {
 	switched *[]string
 	// edits records each Revise as "id base question|answer|note reviewer".
 	edits *[]string
+	// imports records each Import.
+	imports *[]rulings.Imported
+}
+
+func (f fakeRulings) Import(
+	_ context.Context,
+	ims []rulings.Imported,
+) (rulings.ImportStats, error) {
+	if f.imports != nil {
+		*f.imports = append(*f.imports, ims...)
+	}
+
+	return rulings.ImportStats{}, nil
 }
 
 func (f fakeRulings) DismissChanges(
@@ -880,19 +893,37 @@ func TestExportDiff(t *testing.T) {
 	editor := token(t, priv, client.RoleRulingsEditor)
 	src, _, _ := store.Page(context.Background(), rulings.PageFAQ)
 
+	edited := strings.Replace(src, "//No.", "//Maybe.", 1)
+	more := src + "\n==FAQ==\n{{RuleData\n|RulesText=New?//Yes.\n|RulesType=FAQ\n}}\n"
+	tight := strings.TrimSuffix(src, "\n") + "\n==FAQ==\n{{RuleData\n|RulesText=New?//Yes.\n}}\n"
+
 	cases := []struct {
 		name, live string
 		err        error
 		want, not  []string
 	}{
 		{"same as the import", src, nil,
-			[]string{`line-del`, `|RulesText=Does [[Anger]] ready?//No.`, `line-ins`, "1 change.",
+			[]string{"Review change", "<mark>No</mark>", "<mark>Yes</mark>",
 				`data-copy="export-text"`, `id="export-text"`},
-			[]string{"edited the page on Archon Arcana"}},
-		{"edited on AA", src + "|Extra\n", nil,
-			[]string{"edited the page on Archon Arcana", "|Extra"}, nil},
+			[]string{"Take the Archon Arcana text", "Whitespace changes", "after the import"}},
+		{
+			"edited on AA",
+			edited,
+			nil,
+			[]string{
+				"Conflict",
+				"<mark>Maybe</mark>",
+				"Take the Archon Arcana text",
+				`name="index" value="0"`,
+			},
+			nil,
+		},
+		{"new on AA", more, nil,
+			[]string{"Archon Arcana has 1 ruling after the import"}, nil},
+		{"no blank line", tight, nil,
+			[]string{"Whitespace changes (1)"}, nil},
 		{"AA down", "", errors.New("down"),
-			[]string{"Archon Arcana could not be read now"}, []string{`class="line line-del"`}},
+			[]string{"Archon Arcana could not be read now", "Review change"}, nil},
 	}
 
 	for _, tc := range cases {
@@ -909,5 +940,57 @@ func TestExportDiff(t *testing.T) {
 				t.Errorf("%s: has %q", tc.name, n)
 			}
 		}
+	}
+}
+
+func TestExportTake(t *testing.T) {
+	c, err := content.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var ims []rulings.Imported
+
+	store := fakeRulings{imports: &ims}
+	src, _, _ := store.Page(context.Background(), rulings.PageFAQ)
+	live := strings.Replace(src, "//No.", "//Maybe.", 1)
+	h := New(Options{
+		Content: c, PreviewImages: blankImage, Rulings: store,
+		Auth: client.New(client.Config{Keys: client.StaticKeys{"k1": pub}}),
+		AASource: func(context.Context, rulings.AAPage) (string, error) {
+			return live, nil
+		},
+	}).Handler()
+	editor := token(t, priv, client.RoleRulingsEditor)
+
+	rec := postAs(
+		h,
+		"/rulings/export/aa-faq/take",
+		editor,
+		url.Values{"index": {"0"}},
+		"same-origin",
+	)
+	if rec.Code != http.StatusSeeOther ||
+		rec.Header().Get("Location") != "/rulings/export/aa-faq?done=taken" {
+		t.Fatalf("take: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+
+	if len(ims) != 1 || ims[0].ImportKey != "aa-faq:0" || ims[0].Revision.Answer != "Maybe." {
+		t.Fatalf("imports: %+v", ims)
+	}
+
+	if rec := postAs(
+		h,
+		"/rulings/export/aa-faq/take",
+		editor,
+		url.Values{"index": {"5"}},
+		"same-origin",
+	); rec.Code != http.StatusNotFound {
+		t.Errorf("missing block: %d", rec.Code)
 	}
 }

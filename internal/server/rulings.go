@@ -41,6 +41,7 @@ type Rulings interface {
 	ReportServers(ctx context.Context, servers []rulings.Server) ([]string, error)
 	Servers(ctx context.Context) ([]rulings.Server, error)
 	SetAssessments(ctx context.Context, guildID string, on bool, by string) error
+	Import(ctx context.Context, ims []rulings.Imported) (rulings.ImportStats, error)
 }
 
 // reviewRoles are the login roles that open the review.
@@ -62,6 +63,7 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("GET "+web.ReviewPath, guard(s.reviewList))
 	mux.Handle("GET "+web.ReviewPath+"/{id}", guard(s.reviewRuling))
 	mux.Handle("GET "+web.ExportPath+"/{page}", guard(s.reviewExport))
+	mux.Handle("POST "+web.ExportPath+"/{page}/take", sameSite(guard(s.exportTake)))
 	mux.Handle("GET "+web.QueuePath, guard(s.reviewQueue))
 	mux.Handle("GET "+web.NewRulingPath, guard(s.newRuling))
 	mux.Handle("POST "+web.NewRulingPath, sameSite(guard(s.createRuling)))
@@ -510,28 +512,85 @@ func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !e.Missing {
-		byIndex, added := rulings.ExportParts(p, list)
-		e.Text, e.Changed = rulings.Export(source, p, byIndex, added)
-		e.Added = len(added)
 		e.Imported = at.UTC().Format(time.DateOnly)
+		e.Taken = r.URL.Query().Get("done") == "taken"
 
 		live, err := s.aa(ctx, p)
 		if err != nil {
 			s.log.Warn("read the live Archon Arcana page", "page", p.Key, "error", err)
-			e.LiveError = true
-		} else {
-			e.LiveChanged = strings.TrimSpace(live) != strings.TrimSpace(source)
-			e.Hunks = rulings.LineDiff(live, e.Text, exportContext)
+			e.LiveError, live = true, source
 		}
+
+		built := rulings.Build(live, source, p, list)
+		e.Text, e.Spacing, e.Unimported = built.Text, built.Spacing, built.Unimported
+		e.Blocks = web.NewExportBlocks(built.Changes)
 	}
 
 	v := s.view(r, "Export "+p.Name, "The Archon Arcana wikitext of the rulings.", "")
 	s.renderPrivate(w, r, web.ExportPage(v, e))
 }
 
-// exportContext is the number of same lines around each change of the
-// export diff.
-const exportContext = 3
+// exportTake makes the text of one block of the live Archon Arcana page the
+// newest revision of its ruling, the same way as the import.
+func (s *Server) exportTake(w http.ResponseWriter, r *http.Request) {
+	p, ok := rulings.PageByKey(r.PathValue("page"))
+	if !ok {
+		http.Error(w, "no Archon Arcana page has this name", http.StatusNotFound)
+
+		return
+	}
+
+	i, err := strconv.Atoi(r.PostFormValue("index"))
+	if err != nil || i < 0 {
+		http.Error(w, "the block is not valid", http.StatusBadRequest)
+
+		return
+	}
+
+	ctx := r.Context()
+
+	live, err := s.aa(ctx, p)
+	if err != nil {
+		s.log.Warn("read the live Archon Arcana page", "page", p.Key, "error", err)
+		http.Error(w, "Archon Arcana could not be read now", http.StatusBadGateway)
+
+		return
+	}
+
+	rd, ok := rulings.LiveBlock(live, i)
+	if !ok {
+		http.Error(w, "the live page has no such block", http.StatusNotFound)
+
+		return
+	}
+
+	ims := rulings.FromRuleData(p.Key, []rulings.RuleData{rd}, s.matcher())
+	if _, err := s.rulings.Import(ctx, ims); err != nil {
+		s.log.Error("take the Archon Arcana text", "page", p.Key, "index", i, "error", err)
+		http.Error(w, "the change could not be saved", http.StatusInternalServerError)
+
+		return
+	}
+
+	http.Redirect(w, r, web.ExportPath+"/"+p.Key+"?done=taken", http.StatusSeeOther)
+}
+
+// matcher finds the cards of a ruling in the current card dataset.
+func (s *Server) matcher() *rulings.Matcher {
+	match := map[string]rulings.MatchCard{}
+
+	if s.cards != nil {
+		if snap := s.cards.Current(); snap != nil {
+			for id := range snap.Titles() {
+				if c, ok := snap.Card(id); ok {
+					match[id] = rulings.MatchCard{Title: c.Title, Text: c.Text, Type: c.Type}
+				}
+			}
+		}
+	}
+
+	return rulings.NewMatcher(match)
+}
 
 func (s *Server) snapshot() *cards.Snapshot {
 	if s.cards == nil {
