@@ -5,8 +5,8 @@ package web
 templ QueuePage(v PageView, q QueueView) {
 	@page(v) {
 		<div class="review">
-			<p class="small"><a href={ templ.SafeURL(ReviewPath) }>All rulings</a></p>
-			<h1>Next ruling for you</h1>
+			<h1>Review draft rulings</h1>
+			@reviewTabs(q.Tabs)
 			if q.Error != "" {
 				<p class="review-notice" role="alert">{ q.Error }</p>
 			}

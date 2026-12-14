@@ -9,7 +9,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 			<p class="muted small">
 				{ itoa(l.Total("")) } rulings: { itoa(l.Total("faq")) } FAQ, { itoa(l.Total("ruling")) } FFG rulings and { itoa(l.Total("commentary")) } commentary. The text comes from the Archon Arcana import. Only judges and editors see this page.
 			</p>
-			<p><a class="button primary" href={ templ.SafeURL(QueuePath) }>Next ruling for me</a></p>
+			@reviewTabs(l.Tabs)
 			@exportLinks("")
 			<form class="review-filters" method="get" action={ templ.SafeURL(ReviewPath) }>
 				<label>

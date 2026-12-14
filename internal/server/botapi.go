@@ -9,8 +9,9 @@ import (
 	"github.com/dmikalova/keyforge-learn/internal/web"
 )
 
-// AssessmentsPath is the list of the rulings that wait for a review, for
-// the Discord bot. The bot posts them in the assessments forum.
+// AssessmentsPath is the bot API of the assessments. The Discord bot posts
+// the servers that it is in, and gets the servers with the assessments on
+// and the rulings that wait for a review.
 const AssessmentsPath = "/api/bot/assessments"
 
 // siteURL is the address that the bot links to.
@@ -33,7 +34,7 @@ type Assessment struct {
 
 // botRoutes adds the bot API. It needs the bot secret and a store.
 func (s *Server) botRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET "+AssessmentsPath, s.botAuth(s.assessments))
+	mux.HandleFunc("POST "+AssessmentsPath, s.botAuth(s.assessments))
 }
 
 // botAuth checks the bearer secret of the bot. Without a secret or a store
@@ -59,7 +60,43 @@ func (s *Server) botAuth(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// BotServer is a Discord server that the bot is in.
+type BotServer struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// maxBotBody bounds the report of the bot: about 100 bytes a server.
+const maxBotBody = 1 << 20
+
+// assessments saves the servers that the bot reports, then answers the
+// servers with the assessments on and the waiting rulings.
 func (s *Server) assessments(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Servers []BotServer `json:"servers"`
+	}
+
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBotBody)).Decode(&in); err != nil {
+		http.Error(w, "the body is not valid JSON", http.StatusBadRequest)
+
+		return
+	}
+
+	report := make([]rulings.Server, 0, len(in.Servers))
+	for _, sv := range in.Servers {
+		if sv.ID != "" {
+			report = append(report, rulings.Server{ID: sv.ID, Name: sv.Name})
+		}
+	}
+
+	on, err := s.rulings.ReportServers(r.Context(), report)
+	if err != nil {
+		s.log.Error("save the bot servers", "error", err)
+		http.Error(w, "the servers could not be saved", http.StatusInternalServerError)
+
+		return
+	}
+
 	list, err := s.rulings.Waiting(r.Context())
 	if err != nil {
 		s.log.Error("read the waiting rulings", "error", err)
@@ -70,8 +107,14 @@ func (s *Server) assessments(w http.ResponseWriter, r *http.Request) {
 
 	snap := s.snapshot()
 	out := struct {
-		Items []Assessment `json:"items"`
-	}{Items: make([]Assessment, 0, len(list))}
+		// Servers are the IDs of the servers with the assessments on.
+		Servers []string     `json:"servers"`
+		Items   []Assessment `json:"items"`
+	}{Servers: on, Items: make([]Assessment, 0, len(list))}
+
+	if out.Servers == nil {
+		out.Servers = []string{}
+	}
 
 	for _, q := range list {
 		item := web.NewRulingItem(q.Ruling, snap)

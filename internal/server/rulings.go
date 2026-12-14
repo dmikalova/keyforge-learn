@@ -29,6 +29,9 @@ type Rulings interface {
 	) (string, error)
 	Reviews(ctx context.Context, id string) ([]rulings.Review, error)
 	Waiting(ctx context.Context) ([]rulings.Queued, error)
+	ReportServers(ctx context.Context, servers []rulings.Server) ([]string, error)
+	Servers(ctx context.Context) ([]rulings.Server, error)
+	SetAssessments(ctx context.Context, guildID string, on bool, by string) error
 }
 
 // reviewRoles are the login roles that open the review.
@@ -52,6 +55,64 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("GET "+web.ExportPath+"/{page}", guard(s.reviewExport))
 	mux.Handle("GET "+web.QueuePath, guard(s.reviewQueue))
 	mux.Handle("POST "+web.QueuePath+"/{id}", sameSite(guard(s.reviewVerdict)))
+
+	admin := func(h http.HandlerFunc) http.Handler {
+		if s.rulings == nil {
+			return guard(h)
+		}
+
+		return s.auth.Middleware(s.auth.RequireAdmin(h))
+	}
+
+	mux.Handle("GET "+web.ServersPath, admin(s.reviewServers))
+	mux.Handle("POST "+web.ServersPath+"/{id}", sameSite(admin(s.switchServer)))
+}
+
+// tabs are the tabs of a rulings page for the signed-in user.
+func tabs(r *http.Request, current string) web.Tabs {
+	u := client.UserFrom(r.Context())
+
+	return web.Tabs{Current: current, Admin: u != nil && u.Admin}
+}
+
+// reviewServers lists the Discord servers of the bot for an admin.
+func (s *Server) reviewServers(w http.ResponseWriter, r *http.Request) {
+	list, err := s.rulings.Servers(r.Context())
+	if err != nil {
+		s.log.Error("read the servers", "error", err)
+		http.Error(w, "the servers could not be read", http.StatusInternalServerError)
+
+		return
+	}
+
+	items := make([]web.ServerItem, 0, len(list))
+	for _, sv := range list {
+		items = append(items, web.NewServerItem(sv))
+	}
+
+	v := s.view(r, "Discord servers", "The Discord servers of the rulings bot.", "")
+	s.renderPrivate(w, r, web.ServersPage(v, tabs(r, web.TabServers), items))
+}
+
+// switchServer turns the assessments posts of a server on or off.
+func (s *Server) switchServer(w http.ResponseWriter, r *http.Request) {
+	on := r.PostFormValue("assessments") == "on"
+	err := s.rulings.SetAssessments(
+		r.Context(),
+		r.PathValue("id"),
+		on,
+		client.UserFrom(r.Context()).ID,
+	)
+
+	switch {
+	case errors.Is(err, rulings.ErrNotFound):
+		http.Error(w, "the bot has not reported this server", http.StatusNotFound)
+	case err != nil:
+		s.log.Error("switch the assessments", "error", err)
+		http.Error(w, "the change could not be saved", http.StatusInternalServerError)
+	default:
+		http.Redirect(w, r, web.ServersPath, http.StatusSeeOther)
+	}
 }
 
 // sameSite refuses a form post from another site.
@@ -79,6 +140,7 @@ func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 	q := web.QueueView{
 		Error: web.QueueErrors[r.URL.Query().Get("error")],
 		Done:  web.QueueDone[r.URL.Query().Get("done")],
+		Tabs:  tabs(r, web.TabQueue),
 	}
 
 	next, err := s.rulings.Next(ctx, reviewer(r))
@@ -99,7 +161,7 @@ func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	v := s.view(r, "Next ruling", "The next KeyForge ruling to review.", "")
+	v := s.view(r, "Review draft rulings", "The next KeyForge ruling to review.", "")
 	s.renderPrivate(w, r, web.QueuePage(v, q))
 }
 
@@ -223,6 +285,7 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		Card:      strings.TrimSpace(q.Get("card")),
 		Text:      strings.TrimSpace(q.Get("q")),
 		Unmatched: q.Get("unmatched") != "",
+		Tabs:      tabs(r, web.TabRulings),
 	}
 
 	f := rulings.Filter{Kind: l.Kind, Status: l.Status, Text: l.Text, Unmatched: l.Unmatched}

@@ -45,6 +45,7 @@ type QueueView struct {
 	Error string
 	// Done tells what the last verdict did.
 	Done string
+	Tabs Tabs
 }
 
 // Needed is the number of judge approvals that a draft needs.

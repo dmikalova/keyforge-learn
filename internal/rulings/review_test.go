@@ -170,3 +170,47 @@ func TestReviewFlow(t *testing.T) {
 		t.Fatalf("reviews %+v, %v", revs, err)
 	}
 }
+
+func TestServers(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+
+	t.Cleanup(func() {
+		_, _ = s.db.Exec(
+			context.Background(),
+			"DELETE FROM keyforge_learn.discord_servers WHERE guild_id LIKE 'test-%'",
+		)
+	})
+
+	on, err := s.ReportServers(
+		ctx,
+		[]Server{{ID: "test-1", Name: "MKLV"}, {ID: "test-2", Name: "KFJA"}},
+	)
+	if err != nil || len(on) != 0 {
+		t.Fatalf("first report: %v, %v", on, err)
+	}
+
+	if err := s.SetAssessments(ctx, "test-1", true, "admin"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.SetAssessments(ctx, "test-9", true, "admin"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an unknown server: %v", err)
+	}
+
+	on, err = s.ReportServers(ctx, []Server{{ID: "test-1", Name: "MKLV private"}})
+	if err != nil || len(on) != 1 || on[0] != "test-1" {
+		t.Fatalf("second report: %v, %v", on, err)
+	}
+
+	list, err := s.Servers(ctx)
+	if err != nil || len(list) < 2 {
+		t.Fatalf("servers: %v, %v", list, err)
+	}
+
+	for _, sv := range list {
+		if sv.ID == "test-1" && (sv.Name != "MKLV private" || !sv.Assessments) {
+			t.Errorf("test-1 = %+v", sv)
+		}
+	}
+}

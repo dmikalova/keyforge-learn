@@ -319,3 +319,48 @@ table "ruling_reviews" {
     expr = "verdict IN ('approve', 'changes', 'skip')"
   }
 }
+
+// The Discord servers that the bot is in. The bot reports them to the bot
+// API. An admin turns the assessments posts of a server on, on the rulings
+// servers page.
+table "discord_servers" {
+  schema = schema.keyforge_learn
+
+  // The Discord server (guild) ID.
+  column "guild_id" {
+    type = text
+    null = false
+  }
+
+  // The server name at the last report of the bot.
+  column "name" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  // Whether the bot posts the assessments in the server.
+  column "assessments" {
+    type    = boolean
+    null    = false
+    default = false
+  }
+
+  // The login user ID of the admin who changed the switch last.
+  column "changed_by" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  // The last report of the bot. A server that the bot left keeps its row.
+  column "seen_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.guild_id]
+  }
+}

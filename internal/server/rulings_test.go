@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -24,6 +25,37 @@ type fakeRulings struct {
 	list []rulings.Ruling
 	// verdicts records each AddReview as "id rev verdict note reviewer".
 	verdicts *[]string
+	// reported records the servers of ReportServers. switched records each
+	// SetAssessments as "id on by".
+	reported *[]rulings.Server
+	switched *[]string
+}
+
+func (f fakeRulings) ReportServers(_ context.Context, sv []rulings.Server) ([]string, error) {
+	if f.reported != nil {
+		*f.reported = append(*f.reported, sv...)
+	}
+
+	return []string{"on-1"}, nil
+}
+
+func (f fakeRulings) Servers(context.Context) ([]rulings.Server, error) {
+	return []rulings.Server{
+		{ID: "g1", Name: "MKLV", Assessments: true},
+		{ID: "g2", Name: "KFJA"},
+	}, nil
+}
+
+func (f fakeRulings) SetAssessments(_ context.Context, id string, on bool, by string) error {
+	if id != "g1" && id != "g2" {
+		return rulings.ErrNotFound
+	}
+
+	if f.switched != nil {
+		*f.switched = append(*f.switched, fmt.Sprintf("%s %v %s", id, on, by))
+	}
+
+	return nil
 }
 
 func (f fakeRulings) Next(_ context.Context, rv rulings.Reviewer) (rulings.Queued, error) {
@@ -408,7 +440,7 @@ func TestBotAssessments(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	store := fakeRulings{list: []rulings.Ruling{{
+	store := fakeRulings{reported: &[]rulings.Server{}, list: []rulings.Ruling{{
 		ID: rulingID, Kind: "commentary", Status: "draft", Revisions: 1,
 		Latest: rulings.Revision{Number: 1, Content: rulings.Content{
 			Question: "Does [[Anger]] ready?", Answer: "Yes.",
@@ -416,7 +448,8 @@ func TestBotAssessments(t *testing.T) {
 	}}}
 
 	get := func(o Options, auth string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest(http.MethodGet, "/api/bot/assessments", http.NoBody)
+		r := httptest.NewRequest(http.MethodPost, "/api/bot/assessments",
+			strings.NewReader(`{"servers":[{"id":"g1","name":"MKLV"},{"id":""}]}`))
 		if auth != "" {
 			r.Header.Set("Authorization", auth)
 		}
@@ -448,9 +481,17 @@ func TestBotAssessments(t *testing.T) {
 		t.Fatalf("assessments: %d %v", rec.Code, rec.Header())
 	}
 
-	var out struct{ Items []Assessment }
+	var out struct {
+		Servers []string
+		Items   []Assessment
+	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)
+	}
+
+	if len(out.Servers) != 1 || out.Servers[0] != "on-1" || len(*store.reported) != 1 ||
+		(*store.reported)[0].Name != "MKLV" {
+		t.Errorf("servers %v, reported %v", out.Servers, *store.reported)
 	}
 
 	if len(out.Items) != 1 || out.Items[0].Question != "Does Anger ready?" ||
@@ -458,5 +499,94 @@ func TestBotAssessments(t *testing.T) {
 		out.Items[0].Needed != 2 ||
 		out.Items[0].URL != "https://learn.keyforge.cards/rulings/review/"+rulingID {
 		t.Errorf("items %+v", out.Items)
+	}
+}
+
+func adminToken(t *testing.T, priv ed25519.PrivateKey) string {
+	t.Helper()
+
+	now := time.Now()
+
+	tok, err := client.Sign(priv, "k1", &client.Claims{
+		Issuer: client.DefaultLoginURL, Audience: client.DefaultAudience,
+		Subject: "admin1", Session: "s1", IssuedAt: now.Unix(), Expires: now.Add(time.Hour).Unix(),
+		AuthTime: now.Unix(), Name: "Admin", Admin: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return tok
+}
+
+func TestServersPage(t *testing.T) {
+	var switched []string
+
+	h, priv := reviewHandler(t, fakeRulings{switched: &switched})
+	admin := adminToken(t, priv)
+	judge := token(t, priv, client.RoleRulingsJudge)
+
+	if rec := getAs(h, "/rulings/servers", judge); rec.Code != http.StatusForbidden {
+		t.Errorf("a judge opened the servers page: %d", rec.Code)
+	}
+
+	if rec := getAs(
+		h,
+		"/rulings/review",
+		judge,
+	); bytes.Contains(
+		rec.Body.Bytes(),
+		[]byte("Discord servers"),
+	) {
+		t.Error("a judge sees the servers tab")
+	}
+
+	rec := getAs(h, "/rulings/servers", admin)
+	body := rec.Body.String()
+
+	if rec.Code != http.StatusOK || !strings.Contains(body, "MKLV") ||
+		!strings.Contains(
+			body,
+			`action="/rulings/servers/g2"`,
+		) || !strings.Contains(body, "Turn off") ||
+		!strings.Contains(body, "Review draft rulings") {
+		t.Fatalf("servers page %d:\n%s", rec.Code, body)
+	}
+
+	if rec := postAs(
+		h,
+		"/rulings/servers/g2",
+		admin,
+		url.Values{"assessments": {"on"}},
+		"same-origin",
+	); rec.Code !=
+		http.StatusSeeOther {
+		t.Errorf("turn on: %d", rec.Code)
+	}
+
+	if rec := postAs(
+		h,
+		"/rulings/servers/g9",
+		admin,
+		url.Values{"assessments": {"on"}},
+		"same-origin",
+	); rec.Code !=
+		http.StatusNotFound {
+		t.Errorf("unknown server: %d", rec.Code)
+	}
+
+	if rec := postAs(
+		h,
+		"/rulings/servers/g2",
+		judge,
+		url.Values{"assessments": {"on"}},
+		"same-origin",
+	); rec.Code !=
+		http.StatusForbidden {
+		t.Errorf("a judge switched a server: %d", rec.Code)
+	}
+
+	if len(switched) != 1 || switched[0] != "g2 true admin1" {
+		t.Errorf("switched %v", switched)
 	}
 }

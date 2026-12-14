@@ -1879,6 +1879,31 @@ ol.steps li::before {
   margin-top: 0.4rem;
 }
 
+.review-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.review-tabs a[aria-current],
+.server-list {
+  padding: 0;
+  list-style: none;
+}
+
+.server-list form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+}
+
+.server-name {
+  font-weight: 600;
+}
+
 .review-exports {
   display: flex;
   flex-wrap: wrap;

@@ -76,6 +76,7 @@ type ReviewList struct {
 	Items       []RulingItem
 	// Total is the number of rulings, by kind and status.
 	Counts map[string]map[string]int
+	Tabs   Tabs
 }
 
 // Kinds, Statuses are the choices of the review filters.

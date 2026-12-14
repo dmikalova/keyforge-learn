@@ -1,0 +1,62 @@
+package web
+
+// reviewTabs are the tabs of the rulings pages. Only an admin sees the
+// servers tab.
+templ reviewTabs(t Tabs) {
+	<nav class="review-tabs" aria-label="Rulings pages">
+		@reviewTab(ReviewPath, "All rulings", t.Current == TabRulings)
+		@reviewTab(QueuePath, "Review draft rulings", t.Current == TabQueue)
+		if t.Admin {
+			@reviewTab(ServersPath, "Discord servers", t.Current == TabServers)
+		}
+	</nav>
+}
+
+templ reviewTab(href, label string, current bool) {
+	<a
+		class="button"
+		href={ templ.SafeURL(href) }
+		if current {
+			aria-current="page"
+		}
+	>{ label }</a>
+}
+
+// ServersPage lists the Discord servers of the bot, with the switch of the
+// assessments posts of each one.
+templ ServersPage(v PageView, t Tabs, servers []ServerItem) {
+	@page(v) {
+		<div class="review">
+			<h1>Discord servers</h1>
+			@reviewTabs(t)
+			<p>
+				The bot posts the rulings that wait for review in the forum channel named <code>assessments</code> of each server that is on. It posts at most 10 at a time and checks once a minute. A server needs the forum and must let the bot post in it.
+			</p>
+			if len(servers) == 0 {
+				<p class="review-notice" role="status">The bot has reported no server yet. It reports its servers once a minute.</p>
+			}
+			<ul class="server-list">
+				for _, s := range servers {
+					<li>
+						<form method="post" action={ templ.SafeURL(ServersPath + "/" + s.ID) }>
+							<span class="server-name">
+								if s.Name != "" {
+									{ s.Name }
+								} else {
+									{ s.ID }
+								}
+							</span>
+							<span class="small muted">{ s.ID } · seen { s.Seen }</span>
+							if s.Assessments {
+								<span class="tag">on</span>
+								<button type="submit" class="button" name="assessments" value="off">Turn off</button>
+							} else {
+								<button type="submit" class="button primary" name="assessments" value="on">Turn on</button>
+							}
+						</form>
+					</li>
+				}
+			</ul>
+		</div>
+	}
+}

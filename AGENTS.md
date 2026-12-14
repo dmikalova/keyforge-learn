@@ -49,6 +49,11 @@ stub in `accountStubs` for a new live URL of a page.
   revision, then an editor who did not draft it publishes it. A "changes"
   verdict takes the ruling out of the queue until a new revision. Only a
   skip can change to another verdict.
+- **Admins turn the Discord servers on.** The bot posts its servers to
+  `POST /api/bot/assessments` and gets back the servers with the
+  assessments on and the waiting rulings. An admin switches a server on
+  `/rulings/servers`. The bot API needs `LEARN_BOT_SECRET`, which the
+  infrastructure stack makes.
 - **Test the store on a local database.** Set `LEARN_TEST_DATABASE_URL` to
   a database with `db/schema.hcl` applied. The store tests empty the rulings
   tables, so do not point it at a database with data. Without the variable
