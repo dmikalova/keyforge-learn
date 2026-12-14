@@ -54,10 +54,12 @@ stub in `accountStubs` for a new live URL of a page.
   assessments on and the waiting rulings. An admin switches a server on
   `/rulings/servers`. The bot API needs `LEARN_BOT_SECRET`, which the
   infrastructure stack makes.
-- **Test the store on a local database.** Set `LEARN_TEST_DATABASE_URL` to
-  a database with `db/schema.hcl` applied. The store tests empty the rulings
-  tables, so do not point it at a database with data. Without the variable
-  the store tests skip.
+- **The store tests make their own database.** Each run starts a throwaway
+  Postgres in Docker with `db/schema.hcl` applied, and removes it at the end
+  (project-standards `testdb`). Docker must run. Without Docker the store
+  tests skip. If `LEARN_TEST_DATABASE_URL` is set, the tests use that
+  database instead and empty its rulings tables, so never point it at a
+  database with data.
 - **Import the rulings with `cmd/rulings-import`.** It reads
   `../keyforge-data/sources/rulings`. Without `-write` it only counts. With
   `-write` it writes to `LEARN_DATABASE_URL`. A second run adds a revision

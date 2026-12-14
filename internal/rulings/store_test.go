@@ -9,9 +9,10 @@ import (
 	"time"
 )
 
-// testStore returns a store on LEARN_TEST_DATABASE_URL, a database with
-// db/schema.hcl applied. It empties the rulings before and after the test.
-// Without the variable the test skips.
+// testStore returns a store on LEARN_TEST_DATABASE_URL: the throwaway
+// Postgres that TestMain starts in Docker (testdb), with db/schema.hcl
+// applied. It empties the rulings before and after the test. Without Docker
+// the test skips.
 func testStore(t *testing.T) *Store {
 	t.Helper()
 
