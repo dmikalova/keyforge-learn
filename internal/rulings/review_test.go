@@ -98,8 +98,16 @@ func TestReviewFlow(t *testing.T) {
 		t.Fatalf("first approval: %s, %v", st, err)
 	}
 
-	if _, err := s.AddReview(ctx, id, 1, j1, VerdictApprove, ""); !errors.Is(err, ErrNotYourStep) {
+	if st, err := s.AddReview(ctx, id, 1, j1, VerdictApprove, ""); err != nil || st != StatusDraft {
+		t.Fatalf("the same verdict again: %s, %v", st, err)
+	}
+
+	if _, err := s.AddReview(ctx, id, 1, j1, VerdictChanges, ""); !errors.Is(err, ErrNotYourStep) {
 		t.Fatalf("a second verdict of one judge: %v", err)
+	}
+
+	if q := next(j2); q.Approvals != 1 {
+		t.Fatalf("the same verdict counted twice: %+v", q)
 	}
 
 	// The judge who approved sees the other draft. The second judge sees

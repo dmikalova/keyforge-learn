@@ -130,7 +130,8 @@ func (s *Store) Next(ctx context.Context, rv Reviewer) (Queued, error) {
 }
 
 // AddReview records a verdict on the newest revision of a ruling. A skip
-// can change to another verdict later; the other verdicts are final. Enough
+// can change to another verdict later; the other verdicts stay until the
+// reviewer takes them back. The same verdict again changes nothing. Enough
 // judge approvals move a draft to in_review, and an editor approval
 // publishes it. It returns the new status.
 func (s *Store) AddReview(
@@ -187,6 +188,15 @@ func addReview(
 		return "", ErrStale
 	}
 
+	same, err := sameVerdict(ctx, tx, id, revision, rv, verdict)
+	if err != nil {
+		return "", err
+	}
+
+	if same {
+		return status, nil
+	}
+
 	role := stepRole(status, latest.AuthorID, rv)
 	if role == "" {
 		return "", ErrNotYourStep
@@ -225,6 +235,38 @@ func addReview(
 	}
 
 	return next, nil
+}
+
+// sameVerdict reports whether the reviewer already gave this verdict on the
+// revision in a role that they have. A repeated reaction then changes nothing
+// and is not refused.
+func sameVerdict(
+	ctx context.Context,
+	tx pgx.Tx,
+	id string,
+	revision int,
+	rv Reviewer,
+	verdict string,
+) (bool, error) {
+	if verdict == VerdictSkip {
+		return false, nil
+	}
+
+	var role string
+
+	err := tx.QueryRow(ctx,
+		`SELECT role FROM keyforge_learn.ruling_reviews
+		 WHERE ruling_id = $1 AND revision = $2 AND reviewer_id = $3 AND verdict = $4`,
+		id, revision, rv.ID, verdict).Scan(&role)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, fmt.Errorf("find the review: %w", err)
+	}
+
+	return (role == RoleJudge && rv.Judge) || (role == RoleEditor && rv.Editor), nil
 }
 
 // stepRole is the role in which a reviewer acts on a ruling, or "" if the
