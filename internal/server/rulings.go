@@ -514,11 +514,24 @@ func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
 		e.Text, e.Changed = rulings.Export(source, p, byIndex, added)
 		e.Added = len(added)
 		e.Imported = at.UTC().Format(time.DateOnly)
+
+		live, err := s.aa(ctx, p)
+		if err != nil {
+			s.log.Warn("read the live Archon Arcana page", "page", p.Key, "error", err)
+			e.LiveError = true
+		} else {
+			e.LiveChanged = strings.TrimSpace(live) != strings.TrimSpace(source)
+			e.Hunks = rulings.LineDiff(live, e.Text, exportContext)
+		}
 	}
 
 	v := s.view(r, "Export "+p.Name, "The Archon Arcana wikitext of the rulings.", "")
 	s.renderPrivate(w, r, web.ExportPage(v, e))
 }
+
+// exportContext is the number of same lines around each change of the
+// export diff.
+const exportContext = 3
 
 func (s *Server) snapshot() *cards.Snapshot {
 	if s.cards == nil {

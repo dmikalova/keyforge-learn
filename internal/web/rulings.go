@@ -28,7 +28,14 @@ type ExportView struct {
 	Imported string
 	// Missing is true when no import saved the page source.
 	Missing bool
-	Tabs    Tabs
+	// Hunks are the changes from the live page on Archon Arcana to Text.
+	Hunks []rulings.Hunk
+	// LiveChanged is true when the live page differs from the import, so
+	// that Text would undo an edit on Archon Arcana.
+	LiveChanged bool
+	// LiveError is true when the live page could not be read.
+	LiveError bool
+	Tabs      Tabs
 }
 
 // ExportPages are the pages of the export links.
@@ -203,6 +210,28 @@ func askNote(note string) string {
 	}
 
 	return ": " + note
+}
+
+// lineClass is the CSS class of a line of the export diff.
+func lineClass(op string) string {
+	switch op {
+	case rulings.DiffDelete:
+		return "line-del"
+	case rulings.DiffInsert:
+		return "line-ins"
+	}
+
+	return "line-same"
+}
+
+// lineNo is the line number of a diff line on the live page, or in the
+// export for a new line.
+func lineNo(l rulings.DiffLine) string {
+	if l.Old > 0 {
+		return itoa(l.Old)
+	}
+
+	return "+" + itoa(l.New)
 }
 
 // countText is "1 revision" or "3 revisions".

@@ -267,10 +267,11 @@ templ ExportPage(v PageView, e ExportView) {
 				<p class="small" role="status">{ itoa(e.Changed) } changed blocks, { itoa(e.Added) } new rulings.</p>
 				<ol class="small">
 					<li>Open the <a href={ templ.SafeURL(e.Page.EditURL()) }>editor of { e.Page.Title }</a>.</li>
-					<li>Compare the editor text with the import. If somebody edited the page after the import, import again first.</li>
-					<li>Select all of the text below, then copy it into the editor.</li>
+					<li>Check the changes against the live page below.</li>
+					<li>Select all of the wikitext at the end, then copy it into the editor.</li>
 					<li>Use "Show changes" to check the diff, then save.</li>
 				</ol>
+				@exportDiff(e)
 				<label class="export-label">
 					Wikitext
 					<textarea class="export-text" readonly rows="30" spellcheck="false">{ e.Text }</textarea>
@@ -278,4 +279,31 @@ templ ExportPage(v PageView, e ExportView) {
 			}
 		</div>
 	}
+}
+
+// exportDiff shows the changes from the live Archon Arcana page to the
+// export, so that a reviewer can check them before the copy.
+templ exportDiff(e ExportView) {
+	<section class="export-diff">
+		<h2>Changes against Archon Arcana now</h2>
+		if e.LiveError {
+			<p class="review-notice" role="status">Archon Arcana could not be read now, so there is no diff. Reload the page to try again.</p>
+		} else {
+			if e.LiveChanged {
+				<p class="review-notice" role="alert">Somebody edited the page on Archon Arcana after the import of { e.Imported }. The wikitext starts from the import, so the removed lines below can be their edits. Run the import again first.</p>
+			}
+			if len(e.Hunks) == 0 {
+				<p class="small">The wikitext is the same as the live page. Nothing to copy.</p>
+			} else {
+				<p class="small">{ countText(len(e.Hunks), "change") }. Red lines leave the page, green lines come in.</p>
+				for _, h := range e.Hunks {
+					<pre class="line-diff">
+						for _, l := range h {
+							<span class={ "line", lineClass(l.Op) }><span class="line-no">{ lineNo(l) }</span>{ l.Op } { l.Text }</span>
+						}
+					</pre>
+				}
+			}
+		}
+	</section>
 }

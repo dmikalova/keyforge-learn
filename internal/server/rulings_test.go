@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -236,6 +237,11 @@ func reviewHandler(t *testing.T, store Rulings) (http.Handler, ed25519.PrivateKe
 
 	return New(Options{
 		Content: c, PreviewImages: blankImage, Rulings: store, Auth: auth,
+		AASource: func(ctx context.Context, p rulings.AAPage) (string, error) {
+			src, _, err := fakeRulings{}.Page(ctx, p.Key)
+
+			return src, err
+		},
 	}).Handler(), priv
 }
 
@@ -840,5 +846,67 @@ func TestNewRuling(t *testing.T) {
 	if rec := postAs(h, "/rulings/new", judge, url.Values{"kind": {"faq"}, "answer": {"A"}},
 		"cross-site"); rec.Code != http.StatusForbidden {
 		t.Errorf("cross-site: %d", rec.Code)
+	}
+}
+
+func TestExportDiff(t *testing.T) {
+	c, err := content.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	store := fakeRulings{list: []rulings.Ruling{{
+		ID: rulingID, Kind: rulings.KindFAQ, Status: rulings.StatusPublished, ImportKey: "aa-faq:0",
+		Latest: rulings.Revision{Number: 2, Content: rulings.Content{
+			Question: "Does [[Anger]] ready?", Answer: "Yes.", AAType: "FAQ",
+		}},
+	}}}
+
+	handler := func(live string, err error) http.Handler {
+		return New(Options{
+			Content: c, PreviewImages: blankImage, Rulings: store,
+			Auth: client.New(client.Config{Keys: client.StaticKeys{"k1": pub}}),
+			AASource: func(context.Context, rulings.AAPage) (string, error) {
+				return live, err
+			},
+		}).Handler()
+	}
+
+	editor := token(t, priv, client.RoleRulingsEditor)
+	src, _, _ := store.Page(context.Background(), rulings.PageFAQ)
+
+	cases := []struct {
+		name, live string
+		err        error
+		want, not  []string
+	}{
+		{"same as the import", src, nil,
+			[]string{`line-del`, `|RulesText=Does [[Anger]] ready?//No.`, `line-ins`, "1 change."},
+			[]string{"edited the page on Archon Arcana"}},
+		{"edited on AA", src + "|Extra\n", nil,
+			[]string{"edited the page on Archon Arcana", "|Extra"}, nil},
+		{"AA down", "", errors.New("down"),
+			[]string{"Archon Arcana could not be read now"}, []string{`class="line line-del"`}},
+	}
+
+	for _, tc := range cases {
+		body := getAs(handler(tc.live, tc.err), "/rulings/export/aa-faq", editor).Body.String()
+
+		for _, w := range tc.want {
+			if !strings.Contains(body, w) {
+				t.Errorf("%s: no %q", tc.name, w)
+			}
+		}
+
+		for _, n := range tc.not {
+			if strings.Contains(body, n) {
+				t.Errorf("%s: has %q", tc.name, n)
+			}
+		}
 	}
 }

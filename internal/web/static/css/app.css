@@ -2055,6 +2055,39 @@ ol.steps li::before {
   gap: 0.25rem;
 }
 
+.line-diff {
+  margin: 0.5rem 0 1rem;
+  padding: 0.5rem 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.line-diff .line {
+  display: block;
+  padding: 0 0.75rem;
+}
+
+.line-diff .line-no {
+  display: inline-block;
+  min-width: 3.5rem;
+  color: var(--muted);
+  user-select: none;
+}
+
+.line-diff .line-del {
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+
+.line-diff .line-ins {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
 .export-text {
   width: 100%;
   font-family: ui-monospace, monospace;

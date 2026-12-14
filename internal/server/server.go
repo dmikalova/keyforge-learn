@@ -55,6 +55,9 @@ type Options struct {
 	LoginSecret string
 	// DiscordUsers finds the user of a Discord account. Nil is Auth.
 	DiscordUsers DiscordUsers
+	// AASource reads the live Archon Arcana pages for the export diff. Nil
+	// reads them from Archon Arcana.
+	AASource AASource
 	// PreviewImages loads the images of the chapter previews. Nil gets them
 	// from the public bucket; tests set it.
 	PreviewImages kfpreview.Images
@@ -76,6 +79,7 @@ type Server struct {
 	botSecret string
 	loginKey  string
 	discord   DiscordUsers
+	aa        AASource
 }
 
 // DiscordUsers finds the user of a Discord account: client.Client does.
@@ -99,6 +103,11 @@ func New(o Options) *Server {
 		auth:      o.Auth,
 		loginKey:  o.LoginSecret,
 		discord:   o.DiscordUsers,
+		aa:        o.AASource,
+	}
+
+	if s.aa == nil {
+		s.aa = liveAA()
 	}
 
 	if s.auth == nil {

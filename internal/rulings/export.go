@@ -61,6 +61,10 @@ func WikiURL(title string) string {
 	return aaBase + "wiki/" + url.PathEscape(strings.ReplaceAll(title, " ", "_"))
 }
 
+// RawURL is the address of the wikitext of the page. The wiki host lets a
+// script read it.
+func (p AAPage) RawURL() string { return p.URL() + "?action=raw" }
+
 // EditURL is the address of the source editor of the page.
 func (p AAPage) EditURL() string {
 	return aaBase + "index.php?" + url.Values{"title": {p.Title}, "action": {"edit"}}.Encode()
