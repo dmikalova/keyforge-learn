@@ -337,10 +337,12 @@ templ exportBlocks(e ExportView) {
 							<pre>@diffSide(b.Diff, rulings.DiffDelete)</pre>
 						</div>
 					}
-					<div class="block-pane pane-ins">
-						<h3 class="small">Review</h3>
-						<pre>@diffSide(b.Diff, rulings.DiffInsert)</pre>
-					</div>
+					if b.State != rulings.BlockRemoved {
+						<div class="block-pane pane-ins">
+							<h3 class="small">Review</h3>
+							<pre>@diffSide(b.Diff, rulings.DiffInsert)</pre>
+						</div>
+					}
 				</div>
 				if canTake(b.State) {
 					<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + e.Page.Key + "/take") }>

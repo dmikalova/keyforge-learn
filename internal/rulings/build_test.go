@@ -42,12 +42,6 @@ func TestBuildUnchanged(t *testing.T) {
 func TestBuildStates(t *testing.T) {
 	p, _ := PageByKey(PageFAQ)
 	aaEdit := strings.Replace(page, "?//Yes. See", "?//Yes, always. See", 1)
-	moved := strings.Replace(
-		page,
-		"Does [[Anger]] ready {{Aember}} [[Bumpsy|the giant]]?//Yes. See [[Rule of Six#Limits|the rule]].",
-		"Something else entirely.",
-		1,
-	)
 
 	cases := []struct {
 		name, live string
@@ -58,7 +52,6 @@ func TestBuildStates(t *testing.T) {
 		{"ours", page, true, BlockOurs, "?//No."},
 		{"aa", aaEdit, false, BlockAA, "Yes, always."},
 		{"both", aaEdit, true, BlockBoth, "?//No."},
-		{"moved", moved, true, BlockMoved, "Something else entirely."},
 	}
 
 	for _, tc := range cases {
@@ -118,5 +111,53 @@ func TestLiveBlock(t *testing.T) {
 
 	if _, ok := LiveBlock(page, 2); ok {
 		t.Error("found a block that is not there")
+	}
+}
+
+func TestBuildRemoved(t *testing.T) {
+	p, _ := PageByKey(PageFAQ)
+	list := buildRulings(t)
+	list[0].Status = StatusDeleted
+
+	b := Build(page, page, p, list)
+	if len(b.Changes) != 1 || b.Changes[0].State != BlockRemoved || b.Changes[0].RulingID != "r0" {
+		t.Fatalf("changes = %+v", b.Changes)
+	}
+
+	if strings.Contains(b.Text, "==FAQ==") || strings.Contains(b.Text, "Anger]] ready") {
+		t.Errorf("the block or its heading stays:\n%s", b.Text)
+	}
+
+	if rds := ParseRuleData(b.Text); len(rds) != 1 || rds[0].Text != "A comment with no question." {
+		t.Errorf("blocks = %+v", rds)
+	}
+}
+
+func TestBuildShifted(t *testing.T) {
+	p, _ := PageByKey(PageFAQ)
+	list := buildRulings(t)
+	list[1].Latest.Answer = "A changed comment."
+	list[1].Latest.Question = ""
+
+	// Somebody added a block before the others on Archon Arcana.
+	live := strings.Replace(
+		page,
+		"==FAQ==\n",
+		"==FAQ==\n{{RuleData\n|RulesText=First?//Yes.\n}}\n==FAQ==\n",
+		1,
+	)
+
+	b := Build(live, page, p, list)
+	if b.Unimported != 1 {
+		t.Errorf("unimported = %d", b.Unimported)
+	}
+
+	if len(b.Changes) != 1 || b.Changes[0].RulingID != "r1" || b.Changes[0].Index != 2 {
+		t.Fatalf("changes = %+v", b.Changes)
+	}
+
+	if !strings.Contains(b.Text, "|RulesText=A changed comment.") ||
+		!strings.Contains(b.Text, "First?//Yes.") {
+		t.Errorf("text =\n%s", b.Text)
 	}
 }

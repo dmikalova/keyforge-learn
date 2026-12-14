@@ -134,15 +134,17 @@ func run(args []string, out io.Writer) error {
 	}
 	defer s.Close()
 
+	// Move the import keys to the new block places before the import
+	// matches the rulings by key.
+	for _, p := range rulings.AAPages {
+		if err := s.SyncPage(ctx, p.Key, pages[p.Key]); err != nil {
+			return err
+		}
+	}
+
 	st, err := s.Import(ctx, all)
 	if err != nil {
 		return err
-	}
-
-	for _, p := range rulings.AAPages {
-		if err := s.SavePage(ctx, p.Key, pages[p.Key]); err != nil {
-			return err
-		}
 	}
 
 	_, _ = fmt.Fprintf(out, "added %d, changed %d, unchanged %d\n", st.Added, st.Changed, st.Same)

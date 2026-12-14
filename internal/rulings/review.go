@@ -96,7 +96,7 @@ const queueQuery = `WITH q AS (
 SELECT q.id, q.approvals, count(*) OVER () FROM q
 JOIN keyforge_learn.rulings r ON r.id = q.id
 ORDER BY q.skipped NULLS FIRST, q.stage, q.proposal, q.approvals DESC, r.created_at,
-	nullif(split_part(r.import_key, ':', 2), '')::int
+	substring(r.import_key from ':([0-9]+)$')::int
 LIMIT 1`
 
 // Next returns the ruling that the reviewer should look at next, or
@@ -359,7 +359,7 @@ ORDER BY CASE WHEN r.status = 'in_review' THEN 0 ELSE 1 END,
 	(SELECT f.change = 'new' FROM keyforge_learn.ruling_revisions f
 	 WHERE f.ruling_id = r.id AND f.number = 1),
 	approvals DESC, r.created_at,
-	nullif(split_part(r.import_key, ':', 2), '')::int`
+	substring(r.import_key from ':([0-9]+)$')::int`
 
 // Waiting returns every ruling that waits for a review step, in the order
 // of the queue.

@@ -443,7 +443,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]Ruling, error) {
 	}
 
 	q += ` ORDER BY split_part(r.import_key, ':', 1),
-		nullif(split_part(r.import_key, ':', 2), '')::int, r.created_at`
+		substring(r.import_key from ':([0-9]+)$')::int, r.created_at`
 
 	rows, err := s.db.Query(ctx, q, args...)
 	if err != nil {
@@ -576,6 +576,62 @@ func (s *Store) SavePage(ctx context.Context, page, source string) error {
 	}
 
 	return nil
+}
+
+// SyncPage saves the new source of an Archon Arcana page before an import of
+// it. It aligns the blocks of the new source with the saved one and moves
+// the import key of each ruling to the new place of its block, so that a
+// block added or removed on Archon Arcana does not give a ruling the text of
+// another. A ruling whose block is gone keeps a key that no block has.
+func (s *Store) SyncPage(ctx context.Context, page, source string) error {
+	old, _, err := s.Page(ctx, page)
+	if errors.Is(err, ErrNoPage) {
+		return s.SavePage(ctx, page, source)
+	}
+
+	if err != nil {
+		return err
+	}
+
+	align := AlignBlocks(ParseRuleData(old), ParseRuleData(source))
+
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx,
+			`UPDATE keyforge_learn.rulings SET import_key = 'move:' || import_key
+			 WHERE import_key ~ ('^' || $1 || ':[0-9]+$')`, page)
+		if err != nil {
+			return fmt.Errorf("mark the keys of %s: %w", page, err)
+		}
+
+		for i, j := range align {
+			if j < 0 {
+				continue
+			}
+
+			_, err := tx.Exec(ctx,
+				`UPDATE keyforge_learn.rulings SET import_key = $1 WHERE import_key = $2`,
+				page+":"+itoa(i), "move:"+page+":"+itoa(j))
+			if err != nil {
+				return fmt.Errorf("move the key of %s:%d: %w", page, j, err)
+			}
+		}
+
+		_, err = tx.Exec(ctx,
+			`UPDATE keyforge_learn.rulings SET import_key = $1 || ':gone:' || id
+			 WHERE import_key LIKE 'move:' || $1 || ':%'`, page)
+		if err != nil {
+			return fmt.Errorf("mark the gone keys of %s: %w", page, err)
+		}
+
+		_, err = tx.Exec(ctx,
+			`UPDATE keyforge_learn.aa_pages SET source = $2, imported_at = now() WHERE page = $1`,
+			page, source)
+		if err != nil {
+			return fmt.Errorf("save the page %s: %w", page, err)
+		}
+
+		return nil
+	})
 }
 
 // Page returns the saved source of an Archon Arcana page and its import time.

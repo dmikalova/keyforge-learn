@@ -16,9 +16,9 @@ const (
 	// BlockNew is a published ruling that the page does not have yet. The
 	// export adds it at the end.
 	BlockNew = "new"
-	// BlockMoved is a block that does not match the import at its place, so
-	// the page moved its blocks. The export keeps the text of Archon Arcana.
-	BlockMoved = "moved"
+	// BlockRemoved is a block of a ruling that the review deleted or merged
+	// into another. The export removes the block.
+	BlockRemoved = "removed"
 )
 
 // BlockChange is one ruling block that differs between Archon Arcana and
@@ -54,6 +54,7 @@ type Built struct {
 func Build(live, imported string, p AAPage, list []Ruling) Built {
 	byIndex, added := exportRulings(p, list)
 	liveSpans, impSpans := ruleDataSpans(live), ruleDataSpans(imported)
+	align := AlignBlocks(ParseRuleData(imported), ParseRuleData(live))
 
 	var (
 		out  Built
@@ -62,41 +63,40 @@ func Build(live, imported string, p AAPage, list []Ruling) Built {
 	)
 
 	for i, sp := range liveSpans {
-		r, ok := byIndex[i]
-		if !ok || i >= len(impSpans) {
+		j := -1
+		if i < len(align) {
+			j = align[i]
+		}
+
+		if j < 0 {
+			out.Unimported++
+
+			continue
+		}
+
+		r, ok := byIndex[j]
+		if !ok || j >= len(impSpans) {
 			continue
 		}
 
 		block := live[sp[0]:sp[1]]
-		lrd := blockFields(block)
-		ird := blockFields(imported[impSpans[i][0]:impSpans[i][1]])
+		change, write := blockChange(r, block, imported[impSpans[j][0]:impSpans[j][1]])
 
-		if sameWikitext(lrd, r.Latest.Content) {
+		if change.State == "" {
 			continue
 		}
 
-		change := BlockChange{
-			Index: i, RulingID: r.ID, Live: block, Export: block, Ours: r.Latest.Wikitext(),
-		}
-		ours := !sameWikitext(ird, r.Latest.Content)
-		aa := lrd != ird
+		change.Index = i
 
-		switch {
-		case !sameRuling(lrd, ird):
-			change.State = BlockMoved
-		case ours && aa:
-			change.State = BlockBoth
-		case ours:
-			change.State = BlockOurs
-		default:
-			change.State = BlockAA
-		}
+		if write {
+			start, end := sp[0], sp[1]
+			if change.State == BlockRemoved {
+				start, end = sectionSpan(live, sp)
+			}
 
-		if change.State == BlockOurs || change.State == BlockBoth {
-			change.Export = change.Ours
-			b.WriteString(live[last:sp[0]])
+			b.WriteString(live[last:start])
 			b.WriteString(change.Export)
-			last = sp[1]
+			last = end
 		}
 
 		out.Changes = append(out.Changes, change)
@@ -118,9 +118,69 @@ func Build(live, imported string, p AAPage, list []Ruling) Built {
 
 	out.Text = spaceRulings(text)
 	out.Spacing = LineDiff(text, out.Text, 1)
-	out.Unimported = max(0, len(liveSpans)-len(impSpans))
 
 	return out
+}
+
+// blockChange compares a live block with the imported block and the newest
+// revision of its ruling. It returns no state when the block is the newest
+// revision, and true when the export writes Export in place of the block.
+func blockChange(r Ruling, block, importedBlock string) (BlockChange, bool) {
+	change := BlockChange{RulingID: r.ID, Live: block, Export: block, Ours: r.Latest.Wikitext()}
+
+	if Removed(r.Status) {
+		change.State, change.Export, change.Ours = BlockRemoved, "", ""
+
+		return change, true
+	}
+
+	lrd, ird := blockFields(block), blockFields(importedBlock)
+	if sameWikitext(lrd, r.Latest.Content) {
+		return change, false
+	}
+
+	ours := !sameWikitext(ird, r.Latest.Content)
+	aa := lrd != ird
+
+	switch {
+	case ours && aa:
+		change.State = BlockBoth
+	case ours:
+		change.State = BlockOurs
+	default:
+		change.State = BlockAA
+
+		return change, false
+	}
+
+	change.Export = change.Ours
+
+	return change, true
+}
+
+// sectionSpan widens the span of a block to its heading when the heading
+// holds only this block, so that a removed block leaves no empty section.
+func sectionSpan(page string, sp [2]int) (int, int) {
+	before := strings.TrimRight(page[:sp[0]], " \t\n")
+	nl := strings.LastIndexByte(before, '\n') + 1
+
+	head := before[nl:]
+	if !strings.HasPrefix(head, "==") || !strings.HasSuffix(head, "==") {
+		return sp[0], sp[1]
+	}
+
+	rest := strings.TrimLeft(page[sp[1]:], " \t\n")
+	if rest != "" && !strings.HasPrefix(rest, "==") {
+		return sp[0], sp[1]
+	}
+
+	// Drop the line break after the block too, so no blank line stays.
+	end := sp[1]
+	if strings.HasPrefix(page[end:], "\n") {
+		end++
+	}
+
+	return nl, end
 }
 
 // blockFields reads the fields of one {{RuleData}} block.

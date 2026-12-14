@@ -26,6 +26,12 @@ const (
 	StatusInReview  = "in_review"
 	StatusPublished = "published"
 	StatusWithdrawn = "withdrawn"
+	// StatusDeleted is a ruling that the review removed. The export removes
+	// its block from Archon Arcana.
+	StatusDeleted = "deleted"
+	// StatusDuplicate is a ruling that the review merged into another one.
+	// The export removes its block from Archon Arcana.
+	StatusDuplicate = "duplicate"
 
 	ChangeImport   = "import"
 	ChangeNew      = "new"

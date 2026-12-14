@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -246,5 +247,58 @@ func TestSavePage(t *testing.T) {
 
 	if _, _, err := s.Page(ctx, "aa-none"); !errors.Is(err, ErrNoPage) {
 		t.Fatalf("missing page: %v", err)
+	}
+}
+
+func TestSyncPage(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+
+	t.Cleanup(func() {
+		_, _ = s.db.Exec(
+			context.Background(),
+			"DELETE FROM keyforge_learn.aa_pages WHERE page = 'aa-faq'",
+		)
+	})
+
+	block := func(text string) string { return "==FAQ==\n{{RuleData\n|RulesText=" + text + "\n}}\n" }
+	old := block("A?//1.") + block("B?//2.") + block("C?//3.")
+
+	if err := s.SyncPage(ctx, PageFAQ, old); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.Import(ctx, []Imported{
+		imported("aa-faq:0", "1."), imported("aa-faq:1", "2."), imported("aa-faq:2", "3."),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Archon Arcana removed B and added X before A.
+	if err := s.SyncPage(
+		ctx,
+		PageFAQ,
+		block("X?//9.")+block("A?//1.")+block("C?//3."),
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := s.List(ctx, Filter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	keys := map[string]string{}
+	for _, r := range list {
+		keys[r.Latest.Answer] = r.ImportKey
+	}
+
+	if keys["1."] != "aa-faq:1" || keys["3."] != "aa-faq:2" ||
+		!strings.HasPrefix(keys["2."], "aa-faq:gone:") {
+		t.Errorf("keys = %v", keys)
+	}
+
+	if src, _, _ := s.Page(ctx, PageFAQ); !strings.HasPrefix(src, block("X?//9.")) {
+		t.Errorf("source = %q", src)
 	}
 }

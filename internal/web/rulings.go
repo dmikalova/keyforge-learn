@@ -151,9 +151,9 @@ func blockNote(state string) string {
 		return "Both the review and Archon Arcana changed this ruling. " +
 			"The export writes the review text, which removes the Archon Arcana edit. " +
 			"Take the Archon Arcana text to keep their edit instead."
-	case rulings.BlockMoved:
-		return "This block is not the block of the import at this place. " +
-			"The export keeps the Archon Arcana text. Run the import again."
+	case rulings.BlockRemoved:
+		return "The review deleted this ruling or merged it into another. " +
+			"The export removes its block from the page."
 	case rulings.BlockNew:
 		return "A new published ruling. The export adds it at the end of the page."
 	}
@@ -170,8 +170,8 @@ func blockStateTag(state string) string {
 		return "Archon Arcana change"
 	case rulings.BlockBoth:
 		return "Conflict"
-	case rulings.BlockMoved:
-		return "Moved"
+	case rulings.BlockRemoved:
+		return "Removed"
 	case rulings.BlockNew:
 		return "New"
 	}

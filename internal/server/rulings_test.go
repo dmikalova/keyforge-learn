@@ -958,7 +958,9 @@ func TestExportTake(t *testing.T) {
 
 	store := fakeRulings{imports: &ims}
 	src, _, _ := store.Page(context.Background(), rulings.PageFAQ)
-	live := strings.Replace(src, "//No.", "//Maybe.", 1)
+	// Archon Arcana added a block before the ruling, so it is block 1 now.
+	live := "==FAQ==\n{{RuleData\n|RulesText=First?//Yes.\n}}\n" +
+		strings.Replace(src, "//No.", "//Maybe.", 1)
 	h := New(Options{
 		Content: c, PreviewImages: blankImage, Rulings: store,
 		Auth: client.New(client.Config{Keys: client.StaticKeys{"k1": pub}}),
@@ -972,7 +974,7 @@ func TestExportTake(t *testing.T) {
 		h,
 		"/rulings/export/aa-faq/take",
 		editor,
-		url.Values{"index": {"0"}},
+		url.Values{"index": {"1"}},
 		"same-origin",
 	)
 	if rec.Code != http.StatusSeeOther ||
@@ -992,5 +994,16 @@ func TestExportTake(t *testing.T) {
 		"same-origin",
 	); rec.Code != http.StatusNotFound {
 		t.Errorf("missing block: %d", rec.Code)
+	}
+
+	form := url.Values{"index": {"0"}}
+	if rec := postAs(
+		h,
+		"/rulings/export/aa-faq/take",
+		editor,
+		form,
+		"same-origin",
+	); rec.Code != http.StatusConflict {
+		t.Errorf("block not in the import: %d", rec.Code)
 	}
 }

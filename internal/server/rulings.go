@@ -564,6 +564,29 @@ func (s *Server) exportTake(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The import keys count the blocks of the saved import, so find the
+	// place of the live block there.
+	source, _, err := s.rulings.Page(ctx, p.Key)
+	if err != nil {
+		s.log.Error("read the saved page", "page", p.Key, "error", err)
+		http.Error(w, "the saved page could not be read", http.StatusInternalServerError)
+
+		return
+	}
+
+	align := rulings.AlignBlocks(rulings.ParseRuleData(source), rulings.ParseRuleData(live))
+	if align[i] < 0 {
+		http.Error(
+			w,
+			"the import does not have this block yet: run the import",
+			http.StatusConflict,
+		)
+
+		return
+	}
+
+	rd.Index = align[i]
+
 	ims := rulings.FromRuleData(p.Key, []rulings.RuleData{rd}, s.matcher())
 	if _, err := s.rulings.Import(ctx, ims); err != nil {
 		s.log.Error("take the Archon Arcana text", "page", p.Key, "index", i, "error", err)

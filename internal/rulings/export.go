@@ -89,7 +89,7 @@ func exportRulings(p AAPage, list []Ruling) (byIndex map[int]Ruling, added []Rul
 			continue
 		}
 
-		if prefix != p.Key || !importOwned(r.Status) {
+		if prefix != p.Key || (!importOwned(r.Status) && !Removed(r.Status)) {
 			continue
 		}
 
@@ -99,6 +99,12 @@ func exportRulings(p AAPage, list []Ruling) (byIndex map[int]Ruling, added []Rul
 	}
 
 	return byIndex, added
+}
+
+// Removed reports whether the review removed a ruling of the status, so
+// that the lists hide it and the export removes its block.
+func Removed(status string) bool {
+	return status == StatusDeleted || status == StatusDuplicate
 }
 
 // Wikitext is the content as a {{RuleData}} template.
