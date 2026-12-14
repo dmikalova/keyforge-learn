@@ -170,6 +170,42 @@ func TestStoreReviewStatusWins(t *testing.T) {
 	}
 }
 
+func TestStoreAAChangeWinsOverReview(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+
+	if _, err := s.Import(ctx, []Imported{imported(PageFAQ+":0", "Yes.")}); err != nil {
+		t.Fatal(err)
+	}
+
+	all, err := s.List(ctx, Filter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rv := Reviewer{ID: "u1", Name: "Judge", Judge: true}
+	if err := s.Revise(
+		ctx,
+		all[0].ID,
+		1,
+		rv,
+		all[0].Latest.Question,
+		"Yes, always.",
+		"",
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.Import(ctx, []Imported{imported(PageFAQ+":0", "No.")}); err != nil {
+		t.Fatal(err)
+	}
+
+	all, err = s.List(ctx, Filter{})
+	if err != nil || all[0].Status != StatusPublished || all[0].Latest.Answer != "No." {
+		t.Fatalf("ruling = %+v, %v", all, err)
+	}
+}
+
 func TestStoreList(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()

@@ -232,7 +232,23 @@ func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error
 		change = ChangeWording
 	}
 
-	return importChanged, addRevision(ctx, tx, id, latest.Number+1, change, im.Note, im.Revision)
+	err = addRevision(ctx, tx, id, latest.Number+1, change, im.Note, im.Revision)
+	if err != nil {
+		return 0, err
+	}
+
+	// Archon Arcana is the source of truth: its new text goes out without a
+	// review, and it replaces a review edit that waits for approvals.
+	if importOwned(im.Status) && !importOwned(status) && !Removed(status) {
+		_, err = tx.Exec(ctx,
+			`UPDATE keyforge_learn.rulings SET status = $2, updated_at = now() WHERE id = $1`,
+			id, im.Status)
+		if err != nil {
+			return 0, fmt.Errorf("update the status: %w", err)
+		}
+	}
+
+	return importChanged, nil
 }
 
 // importOwned reports whether the import may set a status. The review owns

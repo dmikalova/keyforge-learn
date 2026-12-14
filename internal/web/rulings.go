@@ -146,11 +146,11 @@ func blockNote(state string) string {
 		return "The review changed this ruling. The export writes the review text."
 	case rulings.BlockAA:
 		return "Archon Arcana changed this ruling after the import. " +
-			"The export keeps the Archon Arcana text. Take it to update the ruling here."
+			"The export keeps the Archon Arcana text. Take it to make it the published ruling here, with no review."
 	case rulings.BlockBoth:
 		return "Both the review and Archon Arcana changed this ruling. " +
 			"The export writes the review text, which removes the Archon Arcana edit. " +
-			"Take the Archon Arcana text to keep their edit instead."
+			"Take the Archon Arcana text to publish their edit here instead, with no review."
 	case rulings.BlockRemoved:
 		return "The review deleted this ruling or merged it into another. " +
 			"The export removes its block from the page."
