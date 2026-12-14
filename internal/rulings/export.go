@@ -53,8 +53,12 @@ func PageByKey(key string) (AAPage, bool) {
 const aaBase = "https://www.archonarcana.com/"
 
 // URL is the address of the page on Archon Arcana.
-func (p AAPage) URL() string {
-	return aaBase + "wiki/" + url.PathEscape(strings.ReplaceAll(p.Title, " ", "_"))
+func (p AAPage) URL() string { return WikiURL(p.Title) }
+
+// WikiURL is the address of a page of Archon Arcana by its title, such as
+// a card title.
+func WikiURL(title string) string {
+	return aaBase + "wiki/" + url.PathEscape(strings.ReplaceAll(title, " ", "_"))
 }
 
 // EditURL is the address of the source editor of the page.

@@ -2059,7 +2059,8 @@ ol.steps li::before {
   width: 100%;
   font-family: ui-monospace, monospace;
   font-size: 0.8rem;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .review-notice {

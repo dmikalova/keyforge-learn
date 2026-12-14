@@ -216,9 +216,20 @@ templ revisionBody(rev RevisionItem) {
 			<dt>AA type</dt>
 			<dd>{ rev.AAType }</dd>
 		}
-		if rev.AAPages != "" {
+		if len(rev.AAPages) > 0 {
 			<dt>AA pages</dt>
-			<dd>{ rev.AAPages }</dd>
+			<dd>
+				for i, p := range rev.AAPages {
+					if i > 0 {
+						,
+					}
+					if p.URL != "" {
+						<a href={ templ.SafeURL(p.URL) } rel="noopener" target="_blank">{ p.Name }</a>
+					} else {
+						{ p.Name }
+					}
+				}
+			</dd>
 		}
 	</dl>
 	@cardImages(rev.Cards)

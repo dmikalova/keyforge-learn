@@ -286,7 +286,7 @@ type RevisionItem struct {
 	DateRaw  string
 	AAType   string
 	AASource string
-	AAPages  string
+	AAPages  []WikiLink
 	Cards    []CardRef
 	// RawQuestion and RawAnswer are the wikitext, for the edit form.
 	RawQuestion string
@@ -459,7 +459,7 @@ func NewRevisionItem(v rulings.Revision, snap *cards.Snapshot) RevisionItem {
 		DateRaw:  v.DateRaw,
 		AAType:   v.AAType,
 		AASource: rulings.Plain(v.AASource),
-		AAPages:  pageList(rulings.Plain(v.AAPages)),
+		AAPages:  pageList(v.AAPages),
 
 		RawQuestion: v.Question,
 		RawAnswer:   v.Answer,
@@ -481,17 +481,29 @@ func NewRevisionItem(v rulings.Revision, snap *cards.Snapshot) RevisionItem {
 	return out
 }
 
-// pageList writes the bullet-separated AA pages as a list.
-func pageList(s string) string {
-	var out []string
+// WikiLink is a page of Archon Arcana. A template, such as a Cargo query,
+// has no URL.
+type WikiLink struct {
+	Name, URL string
+}
+
+// pageList splits the AA pages field into links to the pages. A template,
+// such as a Cargo query, stays one item without a link.
+func pageList(raw string) []WikiLink {
+	s := rulings.Plain(raw)
+	if strings.Contains(raw, "{{") {
+		return []WikiLink{{Name: s}}
+	}
+
+	var out []WikiLink
 
 	for p := range strings.SplitSeq(s, "•") {
 		if p = strings.TrimSpace(p); p != "" {
-			out = append(out, p)
+			out = append(out, WikiLink{Name: p, URL: rulings.WikiURL(p)})
 		}
 	}
 
-	return strings.Join(out, ", ")
+	return out
 }
 
 // RulingURL is the review page of a ruling.

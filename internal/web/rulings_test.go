@@ -61,3 +61,17 @@ func TestRulingItemEdit(t *testing.T) {
 		t.Errorf("new item %q %v", n.Label(), n.Changes())
 	}
 }
+
+func TestPageList(t *testing.T) {
+	got := pageList("[[Jargogle]] • Master Plan")
+	if len(got) != 2 ||
+		got[0] != (WikiLink{"Jargogle", "https://www.archonarcana.com/wiki/Jargogle"}) ||
+		got[1].URL != "https://www.archonarcana.com/wiki/Master_Plan" {
+		t.Errorf("links %+v", got)
+	}
+
+	q := `{{#cargo_query:tables=CardData|where=CardData.House="Mars"}}`
+	if got := pageList(q); len(got) != 1 || got[0].URL != "" {
+		t.Errorf("cargo %+v", got)
+	}
+}
