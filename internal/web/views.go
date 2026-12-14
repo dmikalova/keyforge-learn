@@ -74,18 +74,33 @@ func frame(v PageView) layout.Page {
 		Path:        v.Path,
 		OG:          pageOG(v),
 		Head:        v.Head,
+		Crumb:       crumb(v.Path),
 		Middle:      headerNav(v),
 		Wide:        true,
 		Actions:     []layout.Action{rulingsAction},
 	}
 }
 
-// rulingsAction is the Rulings item of the menu. The pages are public and
+// RulingsManager is the name of the rulings pages, in the menu and in the
+// header after the site name.
+const RulingsManager = "Rulings Manager"
+
+// crumb returns the part name of the header: Rulings Manager on the rulings
+// pages, and none on the other pages.
+func crumb(path string) string {
+	if strings.HasPrefix(path, "/rulings/") {
+		return RulingsManager
+	}
+
+	return ""
+}
+
+// rulingsAction is the Rulings Manager item of the menu. The pages are public and
 // cached, so the browser shows it to a judge or an editor only
 // (data-mk-role). The rulings pages check the role again.
 var rulingsAction = layout.Action{
 	ItemID:   "mk-rulings",
-	Label:    "Rulings",
+	Label:    RulingsManager,
 	Icon:     icons.Document(icons.Size(18)),
 	Href:     ReviewPath,
 	MenuOnly: true,
