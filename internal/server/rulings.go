@@ -27,6 +27,9 @@ type Rulings interface {
 	AddReview(
 		ctx context.Context, id string, revision int, rv rulings.Reviewer, verdict, note string,
 	) (string, error)
+	Revise(
+		ctx context.Context, id string, base int, rv rulings.Reviewer, question, answer, note string,
+	) error
 	Reviews(ctx context.Context, id string) ([]rulings.Review, error)
 	Waiting(ctx context.Context) ([]rulings.Queued, error)
 	ReportServers(ctx context.Context, servers []rulings.Server) ([]string, error)
@@ -55,6 +58,7 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("GET "+web.ExportPath+"/{page}", guard(s.reviewExport))
 	mux.Handle("GET "+web.QueuePath, guard(s.reviewQueue))
 	mux.Handle("POST "+web.QueuePath+"/{id}", sameSite(guard(s.reviewVerdict)))
+	mux.Handle("POST "+web.ReviewPath+"/{id}/edit", sameSite(guard(s.reviewEdit)))
 
 	admin := func(h http.HandlerFunc) http.Handler {
 		if s.rulings == nil {
@@ -154,6 +158,10 @@ func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 		q.Reviews, err = s.reviewItems(ctx, next.Ruling.ID)
 	}
 
+	if err == nil && !q.Empty {
+		q.Related, err = s.related(ctx, next.Ruling)
+	}
+
 	if err != nil {
 		s.log.Error("read the queue", "error", err)
 		http.Error(w, "the queue could not be read", http.StatusInternalServerError)
@@ -183,7 +191,7 @@ func (s *Server) reviewItems(ctx context.Context, id string) ([]web.ReviewItem, 
 // ruling.
 func (s *Server) reviewVerdict(w http.ResponseWriter, r *http.Request) {
 	back := func(key, code string) {
-		http.Redirect(w, r, web.QueuePath+"?"+key+"="+code, http.StatusSeeOther)
+		backTo(w, r, key, code)
 	}
 
 	verdict := r.PostFormValue("verdict")
@@ -223,9 +231,97 @@ func (s *Server) reviewVerdict(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		s.log.Error("save a review", "error", err)
 		http.Error(w, "the review could not be saved", http.StatusInternalServerError)
+	case verdict == rulings.VerdictSkip:
+		back("done", "later")
 	default:
 		back("done", status)
 	}
+}
+
+// backTo goes back to the page of the form, the queue or the ruling, with a
+// result code.
+func backTo(w http.ResponseWriter, r *http.Request, key, code string) {
+	to := web.QueuePath
+	if r.PostFormValue("from") == "ruling" {
+		to = web.RulingURL(r.PathValue("id"))
+	}
+
+	http.Redirect(w, r, to+"?"+key+"="+code, http.StatusSeeOther)
+}
+
+// reviewEdit saves new wording from a reviewer as a new revision.
+func (s *Server) reviewEdit(w http.ResponseWriter, r *http.Request) {
+	base, err := strconv.Atoi(r.PostFormValue("revision"))
+	if err != nil {
+		http.Error(w, "the form is not valid", http.StatusBadRequest)
+
+		return
+	}
+
+	answer := strings.TrimSpace(r.PostFormValue("answer"))
+	if answer == "" {
+		backTo(w, r, "error", "empty")
+
+		return
+	}
+
+	err = s.rulings.Revise(
+		r.Context(),
+		r.PathValue("id"),
+		base,
+		reviewer(r),
+		strings.TrimSpace(r.PostFormValue("question")),
+		answer,
+		strings.TrimSpace(r.PostFormValue("note")),
+	)
+
+	switch {
+	case errors.Is(err, rulings.ErrNotFound):
+		http.Error(w, "no ruling has this ID", http.StatusNotFound)
+	case errors.Is(err, rulings.ErrStale):
+		backTo(w, r, "error", "stale")
+	case errors.Is(err, rulings.ErrNotYourStep):
+		backTo(w, r, "error", "step")
+	case errors.Is(err, rulings.ErrNoChange):
+		backTo(w, r, "error", "same")
+	case err != nil:
+		s.log.Error("save an edit", "error", err)
+		http.Error(w, "the edit could not be saved", http.StatusInternalServerError)
+	default:
+		// The edit is a new draft: the ruling page shows its new step.
+		http.Redirect(w, r, web.RulingURL(r.PathValue("id"))+"?done=edited", http.StatusSeeOther)
+	}
+}
+
+// relatedLimit is the most other rulings that a ruling page shows.
+const relatedLimit = 10
+
+// related returns other rulings on the cards of a ruling.
+func (s *Server) related(ctx context.Context, ru rulings.Ruling) ([]web.RulingItem, error) {
+	if len(ru.Latest.Cards) == 0 {
+		return nil, nil
+	}
+
+	list, err := s.rulings.List(ctx, rulings.Filter{Cards: ru.Latest.Cards})
+	if err != nil {
+		return nil, err
+	}
+
+	snap := s.snapshot()
+	out := make([]web.RulingItem, 0, min(len(list), relatedLimit))
+
+	for _, x := range list {
+		if x.ID == ru.ID {
+			continue
+		}
+
+		out = append(out, web.NewRulingItem(x, snap))
+		if len(out) == relatedLimit {
+			break
+		}
+	}
+
+	return out, nil
 }
 
 // reviewExport shows the wikitext of an Archon Arcana page with the newest
@@ -339,7 +435,15 @@ func (s *Server) reviewRuling(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reviews, err := s.reviewItems(r.Context(), ru.ID)
+	ctx := r.Context()
+
+	reviews, err := s.rulings.Reviews(ctx, ru.ID)
+
+	var related []web.RulingItem
+	if err == nil {
+		related, err = s.related(ctx, ru)
+	}
+
 	if err != nil {
 		s.log.Error("read the reviews", "error", err)
 		http.Error(w, "the ruling could not be read", http.StatusInternalServerError)
@@ -348,12 +452,24 @@ func (s *Server) reviewRuling(w http.ResponseWriter, r *http.Request) {
 	}
 
 	snap := s.snapshot()
-	items := make([]web.RevisionItem, 0, len(revs))
+	q := r.URL.Query()
+	page := web.RulingView{
+		Item:     web.NewRulingItem(ru, snap),
+		Related:  related,
+		Step:     rulings.StepFor(ru, reviews, reviewer(r)),
+		Editable: ru.Status == rulings.StatusDraft || ru.Status == rulings.StatusInReview,
+		Error:    web.QueueErrors[q.Get("error")],
+		Done:     web.QueueDone[q.Get("done")],
+	}
 
 	for _, v := range revs {
-		items = append(items, web.NewRevisionItem(v, snap))
+		page.Revisions = append(page.Revisions, web.NewRevisionItem(v, snap))
+	}
+
+	for _, v := range reviews {
+		page.Reviews = append(page.Reviews, web.NewReviewItem(v))
 	}
 
 	v := s.view(r, "Ruling "+ru.ImportKey, "A KeyForge ruling and its history.", "")
-	s.renderPrivate(w, r, web.RulingPage(v, web.NewRulingItem(ru, snap), items, reviews))
+	s.renderPrivate(w, r, web.RulingPage(v, page))
 }

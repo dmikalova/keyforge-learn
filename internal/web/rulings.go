@@ -49,6 +49,49 @@ type RulingItem struct {
 	ImportKey string
 	Revisions int
 	Latest    RevisionItem
+	Origin    OriginItem
+}
+
+// OriginItem is the source text that a proposal rewrites.
+type OriginItem struct {
+	Title, URL string
+	Paragraphs []string
+}
+
+// RulingView is the page of one ruling: why it exists, the step it waits
+// for from the signed-in reviewer, the forms and the history.
+type RulingView struct {
+	Item      RulingItem
+	Revisions []RevisionItem
+	Reviews   []ReviewItem
+	// Related are other rulings on the cards of the ruling.
+	Related []RulingItem
+	Step    rulings.Step
+	// Editable is true while the ruling is in the review.
+	Editable bool
+	Error    string
+	Done     string
+}
+
+// Why says how the newest revision came to be.
+func (r RulingItem) Why() string {
+	n := r.Latest.Number
+
+	switch r.Latest.Change {
+	case rulings.ChangeNew:
+		return "New ruling proposal. Archon Arcana does not have it yet, so it is not an edit " +
+			"of a ruling there."
+	case rulings.ChangeImport:
+		return "Imported from Archon Arcana without a change."
+	case rulings.ChangeWording:
+		return "Revision " + itoa(n) + " changes the wording of revision " + itoa(n-1) +
+			". The history shows both."
+	case rulings.ChangeMetadata:
+		return "Revision " + itoa(n) + " changes the cards, the date or the source of revision " +
+			itoa(n-1) + ". The wording is the same."
+	}
+
+	return ""
 }
 
 // RevisionItem is one revision as the review shows it.
@@ -65,6 +108,9 @@ type RevisionItem struct {
 	AASource string
 	AAPages  string
 	Cards    []CardRef
+	// RawQuestion and RawAnswer are the wikitext, for the edit form.
+	RawQuestion string
+	RawAnswer   string
 }
 
 // ReviewList is the list page of the review.
@@ -116,7 +162,24 @@ func NewRulingItem(r rulings.Ruling, snap *cards.Snapshot) RulingItem {
 		ImportKey: r.ImportKey,
 		Revisions: r.Revisions,
 		Latest:    NewRevisionItem(r.Latest, snap),
+		Origin: OriginItem{
+			Title:      r.Origin.Title,
+			URL:        r.Origin.URL,
+			Paragraphs: lines(r.Origin.Text),
+		},
 	}
+}
+
+func lines(s string) []string {
+	var out []string
+
+	for l := range strings.Lines(s) {
+		if l = strings.TrimSpace(l); l != "" {
+			out = append(out, l)
+		}
+	}
+
+	return out
 }
 
 // NewRevisionItem makes the view of a revision, with the wikitext as plain
@@ -133,6 +196,9 @@ func NewRevisionItem(v rulings.Revision, snap *cards.Snapshot) RevisionItem {
 		AAType:   v.AAType,
 		AASource: rulings.Plain(v.AASource),
 		AAPages:  pageList(rulings.Plain(v.AAPages)),
+
+		RawQuestion: v.Question,
+		RawAnswer:   v.Answer,
 	}
 
 	if v.RuledOn != nil {

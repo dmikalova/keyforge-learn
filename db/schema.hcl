@@ -42,6 +42,26 @@ table "rulings" {
     null = true
   }
 
+  // The source text that a proposed ruling rewrites, such as a Bad Penny
+  // Press issue. Empty for a ruling without one.
+  column "origin_title" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  column "origin_url" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  column "origin_text" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
   column "created_at" {
     type    = timestamptz
     null    = false

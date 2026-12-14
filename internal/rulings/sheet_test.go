@@ -13,7 +13,13 @@ const sheet = "Commentary\tCard\tJudge Review\tEditor Review\tUpload Approved\tU
 	"\tBumpsy\t\t\tFALSE\t\tA note only\n"
 
 func TestFromSheet(t *testing.T) {
-	ims, st, err := FromSheet(strings.NewReader(sheet), testMatcher())
+	ims, st, err := FromSheet(
+		strings.NewReader(sheet),
+		testMatcher(),
+		map[int]Origin{
+			9: {Title: "Bad Penny Press: Issue #9", URL: "https://x/9", Text: "Q: Bumpsy?"},
+		},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,5 +48,9 @@ func TestFromSheet(t *testing.T) {
 	if im.Note != "From the unofficial rulings sheet. Judge review: No Review Needed. "+
 		"Upload approved: FALSE. Comments: BPP Issue 9." {
 		t.Errorf("note = %q", im.Note)
+	}
+
+	if im.Origin.Title != "Bad Penny Press: Issue #9" || im.Origin.Text != "Q: Bumpsy?" {
+		t.Errorf("origin = %+v", im.Origin)
 	}
 }

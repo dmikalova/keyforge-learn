@@ -30,6 +30,12 @@ type Assessment struct {
 	Answer    string   `json:"answer"`
 	Cards     []string `json:"cards"`
 	URL       string   `json:"url"`
+	// Why says how the newest revision came to be.
+	Why string `json:"why,omitempty"`
+	// OriginTitle and OriginURL name the source text that a proposal
+	// rewrites.
+	OriginTitle string `json:"origin_title,omitempty"`
+	OriginURL   string `json:"origin_url,omitempty"`
 }
 
 // botRoutes adds the bot API. It needs the bot secret and a store.
@@ -124,6 +130,7 @@ func (s *Server) assessments(w http.ResponseWriter, r *http.Request) {
 			Question: item.Latest.Question, Answer: item.Latest.Answer,
 			Cards: make([]string, 0, len(item.Latest.Cards)),
 			URL:   siteURL + web.RulingURL(q.Ruling.ID),
+			Why:   item.Why(), OriginTitle: item.Origin.Title, OriginURL: item.Origin.URL,
 		}
 
 		for _, c := range item.Latest.Cards {

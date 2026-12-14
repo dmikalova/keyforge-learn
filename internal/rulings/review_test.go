@@ -111,13 +111,27 @@ func TestReviewFlow(t *testing.T) {
 		t.Fatalf("j2 next %+v", q)
 	}
 
-	// A skip hides the ruling, and a later approval replaces the skip.
+	// A skip moves the ruling to the back of the queue of the reviewer, the
+	// oldest skip first. A later approval replaces the skip.
 	if _, err := s.AddReview(ctx, id, 1, j2, VerdictSkip, ""); err != nil {
 		t.Fatal(err)
 	}
 
-	if q := next(j2); q.Ruling.ID == id {
-		t.Fatal("a skipped ruling came back")
+	later := next(j2)
+	if later.Ruling.ID == id || later.Waiting != 2 {
+		t.Fatalf("j2 after a skip %+v", later)
+	}
+
+	if q := next(j1); q.Ruling.ImportKey != "sheet:3" {
+		t.Fatalf("the skip of j2 changed the queue of j1: %+v", q)
+	}
+
+	if _, err := s.AddReview(ctx, later.Ruling.ID, 1, j2, VerdictSkip, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if q := next(j2); q.Ruling.ID != id {
+		t.Fatalf("j2 after two skips %+v", q)
 	}
 
 	if st, err := s.AddReview(
@@ -168,6 +182,111 @@ func TestReviewFlow(t *testing.T) {
 	if err != nil || len(revs) != 3 || revs[0].Role != RoleEditor || revs[1].Note != "Good." ||
 		revs[1].ReviewerName != "Judge Two" {
 		t.Fatalf("reviews %+v, %v", revs, err)
+	}
+}
+
+func TestStepFor(t *testing.T) {
+	r := Ruling{Status: StatusDraft, Latest: Revision{Number: 2}}
+	judge := Reviewer{ID: "j", Judge: true}
+
+	cases := []struct {
+		name    string
+		reviews []Review
+		want    Step
+	}{
+		{"no reviews", nil, Step{Role: RoleJudge}},
+		{"old approvals do not count", []Review{
+			{Revision: 1, ReviewerID: "j", Role: RoleJudge, Verdict: VerdictApprove},
+		}, Step{Role: RoleJudge}},
+		{"another approval", []Review{
+			{Revision: 2, ReviewerID: "x", Role: RoleJudge, Verdict: VerdictApprove},
+		}, Step{Role: RoleJudge, Approvals: 1}},
+		{"own skip", []Review{
+			{Revision: 2, ReviewerID: "j", Role: RoleJudge, Verdict: VerdictSkip},
+		}, Step{Role: RoleJudge}},
+		{"own approval", []Review{
+			{Revision: 2, ReviewerID: "j", Role: RoleJudge, Verdict: VerdictApprove},
+		}, Step{Approvals: 1}},
+		{"changes asked", []Review{
+			{Revision: 2, ReviewerID: "x", Role: RoleJudge, Verdict: VerdictChanges},
+		}, Step{Changes: true}},
+	}
+
+	for _, tc := range cases {
+		if got := StepFor(r, tc.reviews, judge); got != tc.want {
+			t.Errorf("%s: got %+v, want %+v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestRevise(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+
+	im := draft("sheet:4")
+	im.Origin = Origin{Title: "Bad Penny Press: Issue #4", URL: "https://x/4", Text: "Q: A?"}
+
+	if _, err := s.Import(ctx, []Imported{im}); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := s.List(ctx, Filter{Text: "A note on sheet:4"})
+	if err != nil || len(list) != 1 || list[0].Origin != im.Origin {
+		t.Fatalf("list %+v, %v", list, err)
+	}
+
+	id := list[0].ID
+	j1 := Reviewer{ID: "j1", Name: "Judge One", Judge: true}
+	j2 := Reviewer{ID: "j2", Name: "Judge Two", Judge: true}
+
+	if _, err := s.AddReview(ctx, id, 1, j1, VerdictApprove, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Revise(
+		ctx,
+		id,
+		1,
+		j2,
+		"Q sheet:4",
+		"A note on sheet:4",
+		"",
+	); !errors.Is(
+		err,
+		ErrNoChange,
+	) {
+		t.Fatalf("an edit without a change: %v", err)
+	}
+
+	if err := s.Revise(ctx, id, 1, j2, "Q sheet:4", "A better note.", "Clearer."); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Revise(ctx, id, 1, j2, "Q sheet:4", "Old base.", ""); !errors.Is(err, ErrStale) {
+		t.Fatalf("an edit of an old revision: %v", err)
+	}
+
+	r, revs, err := s.Get(ctx, id)
+	if err != nil || len(revs) != 2 || r.Status != StatusDraft ||
+		r.Latest.Answer != "A better note." || r.Latest.Change != ChangeWording ||
+		r.Latest.AuthorID != "j2" || r.Latest.Note != "Clearer." {
+		t.Fatalf("after the edit %+v, %d revisions, %v", r, len(revs), err)
+	}
+
+	// The approval of revision 1 does not count for revision 2.
+	reviews, err := s.Reviews(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if st := StepFor(r, reviews, j1); st.Role != RoleJudge || st.Approvals != 0 {
+		t.Fatalf("step of j1 after the edit %+v", st)
+	}
+
+	// A new import keeps the edit, and a new origin adds no revision.
+	im.Origin.Text = "Q: B?"
+	if st, err := s.Import(ctx, []Imported{im}); err != nil || st.Same != 1 {
+		t.Fatalf("import after the edit %+v, %v", st, err)
 	}
 }
 

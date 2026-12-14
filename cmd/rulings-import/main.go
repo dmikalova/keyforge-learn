@@ -99,7 +99,16 @@ func run(args []string, out io.Writer) error {
 		return fmt.Errorf("read the unofficial rulings sheet: %w", err)
 	}
 
-	proposals, sst, err := rulings.FromSheet(bytes.NewReader(sheet), m)
+	bpp, err := os.ReadFile(*sources + "/" + rulings.BPPFile)
+	if err != nil {
+		return fmt.Errorf("read the Bad Penny Press issues: %w", err)
+	}
+
+	proposals, sst, err := rulings.FromSheet(
+		bytes.NewReader(sheet),
+		m,
+		rulings.ParseBPP(string(bpp)),
+	)
 	if err != nil {
 		return err
 	}

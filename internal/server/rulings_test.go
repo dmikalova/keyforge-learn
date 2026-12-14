@@ -29,6 +29,31 @@ type fakeRulings struct {
 	// SetAssessments as "id on by".
 	reported *[]rulings.Server
 	switched *[]string
+	// edits records each Revise as "id base question|answer|note reviewer".
+	edits *[]string
+}
+
+func (f fakeRulings) Revise(
+	_ context.Context, id string, base int, rv rulings.Reviewer, question, answer, note string,
+) error {
+	if id != rulingID {
+		return rulings.ErrNotFound
+	}
+
+	if base != 1 {
+		return rulings.ErrStale
+	}
+
+	if answer == "Anger readies." {
+		return rulings.ErrNoChange
+	}
+
+	if f.edits != nil {
+		*f.edits = append(*f.edits, fmt.Sprintf("%s %d %s|%s|%s %s",
+			id, base, question, answer, note, rv.ID))
+	}
+
+	return nil
 }
 
 func (f fakeRulings) ReportServers(_ context.Context, sv []rulings.Server) ([]string, error) {
@@ -252,7 +277,7 @@ func TestReviewAccess(t *testing.T) {
 			"/rulings/review/" + rulingID,
 			token(t, priv, client.RoleRulingsJudge),
 			http.StatusOK,
-			"Revision 1",
+			"Imported from Archon Arcana without a change.",
 		},
 		{
 			"export",
@@ -434,6 +459,96 @@ func TestReviewQueue(t *testing.T) {
 	}
 }
 
+func TestRulingPageReview(t *testing.T) {
+	var verdicts, edits []string
+
+	draft := rulings.Ruling{
+		ID: rulingID, Kind: "commentary", Authority: "community", Status: "draft",
+		ImportKey: "sheet:2", Revisions: 1,
+		Latest: rulings.Revision{Number: 1, Change: "new", Content: rulings.Content{
+			Answer: "Anger readies.",
+		}},
+		Origin: rulings.Origin{
+			Title: "Bad Penny Press: Issue #9", URL: "https://example.com/9",
+			Text: "Q: Does Anger ready?\nA: Yes.",
+		},
+	}
+	store := fakeRulings{verdicts: &verdicts, edits: &edits, list: []rulings.Ruling{draft}}
+	h, priv := reviewHandler(t, store)
+	judge := token(t, priv, client.RoleRulingsJudge)
+	editor := token(t, priv, client.RoleRulingsEditor)
+	page := "/rulings/review/" + rulingID
+
+	body := getAs(h, page, judge).Body.String()
+	for _, want := range []string{
+		"New ruling proposal. Archon Arcana does not have it yet",
+		`href="https://example.com/9"`,
+		"<p>A: Yes.</p>",
+		"Judge approval 2 of 2.",
+		`action="/rulings/queue/` + rulingID + `"`,
+		`name="from" value="ruling"`,
+		">Later</button>",
+		"Propose a change",
+		`action="/rulings/review/` + rulingID + `/edit"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("judge page has no %q", want)
+		}
+	}
+
+	if strings.Contains(body, "<h2>History</h2>") {
+		t.Error("a ruling with one revision shows a history")
+	}
+
+	// An editor has no step on a draft, but can still propose a change.
+	body = getAs(h, page, editor).Body.String()
+	if strings.Contains(body, `name="verdict"`) || !strings.Contains(body, "Propose a change") {
+		t.Error("the editor page shows the wrong forms")
+	}
+
+	cases := []struct {
+		name, path string
+		form       url.Values
+		location   string
+	}{
+		{"verdict from the page", "/rulings/queue/" + rulingID,
+			url.Values{"verdict": {"approve"}, "revision": {"1"}, "from": {"ruling"}},
+			page + "?done=in_review"},
+		{"later", "/rulings/queue/" + rulingID,
+			url.Values{"verdict": {"skip"}, "revision": {"1"}},
+			"/rulings/queue?done=later"},
+		{"edit", page + "/edit",
+			url.Values{"revision": {"1"}, "answer": {" Anger readies a creature. "},
+				"note": {"Clearer."}, "from": {"ruling"}},
+			page + "?done=edited"},
+		{"edit without a change", page + "/edit",
+			url.Values{"revision": {"1"}, "answer": {"Anger readies."}, "from": {"queue"}},
+			"/rulings/queue?error=same"},
+		{"empty edit", page + "/edit",
+			url.Values{"revision": {"1"}, "answer": {" "}, "from": {"ruling"}},
+			page + "?error=empty"},
+		{"stale edit", page + "/edit",
+			url.Values{"revision": {"2"}, "answer": {"New."}, "from": {"ruling"}},
+			page + "?error=stale"},
+	}
+
+	for _, tc := range cases {
+		rec := postAs(h, tc.path, judge, tc.form, "same-origin")
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != tc.location {
+			t.Errorf("%s: %d %q", tc.name, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+
+	if len(edits) != 1 || edits[0] != rulingID+" 1 |Anger readies a creature.|Clearer. u1" {
+		t.Errorf("edits %q", edits)
+	}
+
+	if rec := postAs(h, page+"/edit", judge, url.Values{"revision": {"1"}, "answer": {"x"}},
+		"cross-site"); rec.Code != http.StatusForbidden {
+		t.Errorf("a cross-site edit: %d", rec.Code)
+	}
+}
+
 func TestBotAssessments(t *testing.T) {
 	c, err := content.Load()
 	if err != nil {
@@ -442,9 +557,10 @@ func TestBotAssessments(t *testing.T) {
 
 	store := fakeRulings{reported: &[]rulings.Server{}, list: []rulings.Ruling{{
 		ID: rulingID, Kind: "commentary", Status: "draft", Revisions: 1,
-		Latest: rulings.Revision{Number: 1, Content: rulings.Content{
+		Latest: rulings.Revision{Number: 1, Change: rulings.ChangeNew, Content: rulings.Content{
 			Question: "Does [[Anger]] ready?", Answer: "Yes.",
 		}},
+		Origin: rulings.Origin{Title: "Bad Penny Press: Issue #9", URL: "https://example.com/9"},
 	}}}
 
 	get := func(o Options, auth string) *httptest.ResponseRecorder {
@@ -497,7 +613,10 @@ func TestBotAssessments(t *testing.T) {
 	if len(out.Items) != 1 || out.Items[0].Question != "Does Anger ready?" ||
 		out.Items[0].Step != "judge" ||
 		out.Items[0].Needed != 2 ||
-		out.Items[0].URL != "https://learn.keyforge.cards/rulings/review/"+rulingID {
+		out.Items[0].URL != "https://learn.keyforge.cards/rulings/review/"+rulingID ||
+		!strings.HasPrefix(out.Items[0].Why, "New ruling proposal.") ||
+		out.Items[0].OriginTitle != "Bad Penny Press: Issue #9" ||
+		out.Items[0].OriginURL != "https://example.com/9" {
 		t.Errorf("items %+v", out.Items)
 	}
 }

@@ -27,6 +27,7 @@ type Ruling struct {
 	// Revisions is the number of revisions.
 	Revisions int
 	Latest    Revision
+	Origin    Origin
 }
 
 // Revision is one version of a ruling.
@@ -129,9 +130,11 @@ func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = tx.QueryRow(ctx,
-			`INSERT INTO keyforge_learn.rulings (kind, authority, status, import_key)
-			 VALUES ($1, $2, $3, $4) RETURNING id`,
+			`INSERT INTO keyforge_learn.rulings
+			 (kind, authority, status, import_key, origin_title, origin_url, origin_text)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
 			im.Kind, im.Authority, im.Status, im.ImportKey,
+			im.Origin.Title, im.Origin.URL, im.Origin.Text,
 		).Scan(&id)
 		if err != nil {
 			return 0, fmt.Errorf("insert the ruling: %w", err)
@@ -161,6 +164,16 @@ func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error
 		}
 	}
 
+	// The origin is context for the reviewers, not content: a change of it
+	// adds no revision.
+	_, err = tx.Exec(ctx,
+		`UPDATE keyforge_learn.rulings SET origin_title = $2, origin_url = $3, origin_text = $4
+		 WHERE id = $1 AND (origin_title, origin_url, origin_text) IS DISTINCT FROM ($2, $3, $4)`,
+		id, im.Origin.Title, im.Origin.URL, im.Origin.Text)
+	if err != nil {
+		return 0, fmt.Errorf("update the origin: %w", err)
+	}
+
 	latest, err := latestRevision(ctx, tx, id)
 	if err != nil {
 		return 0, err
@@ -168,6 +181,18 @@ func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error
 
 	if latest.Same(im.Revision) {
 		return importSame, nil
+	}
+
+	// A reviewer edit wins over the source until the source changes.
+	if latest.AuthorID != "" {
+		imp, err := lastImported(ctx, tx, id)
+		if err != nil {
+			return 0, err
+		}
+
+		if imp.Same(im.Revision) {
+			return importSame, nil
+		}
 	}
 
 	change := ChangeMetadata
@@ -274,9 +299,22 @@ func latestRevision(ctx context.Context, tx pgx.Tx, rulingID string) (Revision, 
 	return v, nil
 }
 
+// lastImported returns the newest revision that an import wrote, the one
+// without an author.
+func lastImported(ctx context.Context, tx pgx.Tx, rulingID string) (Revision, error) {
+	v, err := scanRevision(tx.QueryRow(ctx,
+		`SELECT `+revisionColumns+` FROM keyforge_learn.ruling_revisions v
+		 WHERE v.ruling_id = $1 AND v.author_id IS NULL ORDER BY v.number DESC LIMIT 1`, rulingID))
+	if err != nil {
+		return Revision{}, fmt.Errorf("read the newest imported revision: %w", err)
+	}
+
+	return v, nil
+}
+
 // rulingQuery reads each ruling with its newest revision.
 const rulingQuery = `SELECT r.id, r.kind, r.authority, r.status, coalesce(r.import_key, ''),
-	r.updated_at,
+	r.updated_at, r.origin_title, r.origin_url, r.origin_text,
 	(SELECT count(*) FROM keyforge_learn.ruling_revisions n WHERE n.ruling_id = r.id),
 	` + revisionColumns + `
 	FROM keyforge_learn.rulings r
@@ -287,7 +325,8 @@ func scanRuling(row pgx.Row) (Ruling, error) {
 	var r Ruling
 
 	v, err := scanRevision(row,
-		&r.ID, &r.Kind, &r.Authority, &r.Status, &r.ImportKey, &r.UpdatedAt, &r.Revisions)
+		&r.ID, &r.Kind, &r.Authority, &r.Status, &r.ImportKey, &r.UpdatedAt,
+		&r.Origin.Title, &r.Origin.URL, &r.Origin.Text, &r.Revisions)
 	if err != nil {
 		return Ruling{}, err
 	}

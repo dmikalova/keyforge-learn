@@ -1862,6 +1862,21 @@ ol.steps li::before {
   gap: 0.25rem;
 }
 
+.ruling-why {
+  margin: 1rem 0;
+}
+
+.ruling-origin {
+  margin: 0.5rem 0;
+  padding: 0.5rem 1rem;
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+}
+
+.ruling-origin p {
+  margin: 0.25rem 0;
+}
+
 .queue-actions {
   display: flex;
   flex-wrap: wrap;

@@ -1,5 +1,7 @@
 package web
 
+import "github.com/dmikalova/keyforge-learn/internal/rulings"
+
 // QueuePage shows the next ruling for the signed-in reviewer, with the
 // verdict form.
 templ QueuePage(v PageView, q QueueView) {
@@ -7,44 +9,133 @@ templ QueuePage(v PageView, q QueueView) {
 		<div class="review">
 			<h1>Review draft rulings</h1>
 			@reviewTabs(q.Tabs)
-			if q.Error != "" {
-				<p class="review-notice" role="alert">{ q.Error }</p>
-			}
-			if q.Done != "" {
-				<p class="review-done" role="status">{ q.Done }</p>
-			}
+			@notices(q.Error, q.Done)
 			if q.Empty {
 				<p>No ruling waits for you. Thank you!</p>
 			} else {
 				<p class="small muted">
-					{ itoa(q.Waiting) } rulings wait for you. Rulings that are further along come first.
+					{ itoa(q.Waiting) } rulings wait for you. Rulings that are further along come first. Rulings that you put off come last.
 				</p>
-				<p class="queue-step">
-					if q.Role == "editor" {
-						Editor approval: approve to publish this ruling.
-					} else {
-						Judge approval { itoa(q.Approvals + 1) } of { itoa(q.Needed()) }.
-					}
-				</p>
+				@stepLine(q.Role, q.Approvals)
 				@rulingCard(q.Item, true)
-				if len(q.Item.Latest.Note) > 0 {
-					<p class="small muted">Note of revision { itoa(q.Item.Latest.Number) }: { q.Item.Latest.Note }</p>
-				}
+				@whyBox(q.Item)
 				@reviewList(q.Reviews)
-				<form class="queue-form" method="post" action={ templ.SafeURL(QueuePath + "/" + q.Item.ID) }>
-					<input type="hidden" name="revision" value={ itoa(q.Item.Latest.Number) }/>
-					<label>
-						Note
-						<textarea name="note" rows="3" placeholder="Needed to ask for changes. Optional for an approval."></textarea>
-					</label>
-					<div class="queue-actions">
-						<button type="submit" class="button primary" name="verdict" value="approve">Approve</button>
-						<button type="submit" class="button" name="verdict" value="changes">Ask for changes</button>
-						<button type="submit" class="button" name="verdict" value="skip">Skip</button>
-					</div>
-				</form>
+				@verdictForm(q.Item, "queue")
+				@editForm(q.Item, "queue")
+				@relatedList(q.Related)
 			}
 		</div>
+	}
+}
+
+templ notices(err, done string) {
+	if err != "" {
+		<p class="review-notice" role="alert">{ err }</p>
+	}
+	if done != "" {
+		<p class="review-done" role="status">{ done }</p>
+	}
+}
+
+templ stepLine(role string, approvals int) {
+	<p class="queue-step">
+		if role == rulings.RoleEditor {
+			Editor approval: approve to publish this ruling.
+		} else {
+			Judge approval { itoa(approvals + 1) } of { itoa(rulings.JudgeApprovals) }.
+		}
+	</p>
+}
+
+// whyBox says why the ruling is in the review and shows the text that it
+// rewrites.
+templ whyBox(r RulingItem) {
+	<section class="ruling-why">
+		<h2>Why this ruling</h2>
+		<p>{ r.Why() }</p>
+		if r.Latest.Note != "" {
+			<p class="small">Note of revision { itoa(r.Latest.Number) }: { r.Latest.Note }</p>
+		}
+		if r.Origin.Title != "" {
+			<p class="small">
+				It rewrites this judge answer from
+				if r.Origin.URL != "" {
+					<a href={ templ.SafeURL(r.Origin.URL) } rel="noopener" target="_blank">{ r.Origin.Title }</a>.
+				} else {
+					{ r.Origin.Title }.
+				}
+			</p>
+			<blockquote class="ruling-origin">
+				for _, p := range r.Origin.Paragraphs {
+					<p>{ p }</p>
+				}
+			</blockquote>
+		}
+	</section>
+}
+
+// verdictForm records a verdict on the newest revision. from is the page to
+// come back to: "queue" or "ruling".
+templ verdictForm(r RulingItem, from string) {
+	<form class="queue-form" method="post" action={ templ.SafeURL(QueuePath + "/" + r.ID) }>
+		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
+		<input type="hidden" name="from" value={ from }/>
+		<label>
+			Note
+			<textarea name="note" rows="3" placeholder="Needed to ask for changes. Optional for an approval."></textarea>
+		</label>
+		<div class="queue-actions">
+			<button type="submit" class="button primary" name="verdict" value="approve">Approve</button>
+			<button type="submit" class="button" name="verdict" value="changes">Ask for changes</button>
+			<button type="submit" class="button" name="verdict" value="skip" title="Move this ruling to the back of your queue">Later</button>
+		</div>
+	</form>
+}
+
+// editForm saves new wording as a new revision.
+templ editForm(r RulingItem, from string) {
+	<section class="ruling-edit" id="edit">
+		<h2>Propose a change</h2>
+		<p class="small muted">Your text becomes a new revision. It needs { itoa(rulings.JudgeApprovals) } new judge approvals, and the approvals of the old revision do not count.</p>
+		<form class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/edit") }>
+			<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
+			<input type="hidden" name="from" value={ from }/>
+			if r.Latest.RawQuestion != "" {
+				<label>
+					Question
+					<textarea name="question" rows="3" required>{ r.Latest.RawQuestion }</textarea>
+				</label>
+			}
+			<label>
+				if r.Latest.RawQuestion != "" {
+					Answer
+				} else {
+					Text
+				}
+				<textarea name="answer" rows="5" required>{ r.Latest.RawAnswer }</textarea>
+			</label>
+			<label>
+				Why
+				<input name="note" type="text" placeholder="What the change fixes" autocomplete="off"/>
+			</label>
+			<div class="queue-actions">
+				<button type="submit" class="button">Save the change</button>
+			</div>
+		</form>
+	</section>
+}
+
+// relatedList shows the other rulings on the cards of a ruling.
+templ relatedList(items []RulingItem) {
+	if len(items) > 0 {
+		<h2>Other rulings on these cards</h2>
+		<ol class="ruling-list">
+			for _, r := range items {
+				<li>
+					@rulingCard(r, true)
+				</li>
+			}
+		</ol>
 	}
 }
 

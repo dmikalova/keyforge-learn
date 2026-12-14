@@ -37,7 +37,12 @@ const (
 // Each row is a draft, keyed by its line in the sheet. The import skips
 // the uploaded rows, because the commentary page has them. The reviews of
 // the sheet go into the revision note: the reviewers have no accounts.
-func FromSheet(r io.Reader, m *Matcher) ([]Imported, SheetStats, error) {
+// bpp gives the origin of a row whose comment names a Bad Penny Press issue.
+func FromSheet(
+	r io.Reader,
+	m *Matcher,
+	bpp map[int]Origin,
+) ([]Imported, SheetStats, error) {
 	// The sheet has no quoting: a quote mark is part of the text.
 	raw, err := io.ReadAll(r)
 	if err != nil {
@@ -84,6 +89,11 @@ func FromSheet(r io.Reader, m *Matcher) ([]Imported, SheetStats, error) {
 			cards = mergeSorted(cards, extra)
 		}
 
+		var origin Origin
+		if n, ok := SheetIssue(row[sheetComments]); ok {
+			origin = bpp[n]
+		}
+
 		out = append(out, Imported{
 			// The line number of the row in the sheet, counting the header.
 			ImportKey: PageSheet + ":" + itoa(i+1),
@@ -92,6 +102,7 @@ func FromSheet(r io.Reader, m *Matcher) ([]Imported, SheetStats, error) {
 			Status:    StatusDraft,
 			Change:    ChangeNew,
 			Note:      sheetNote(row),
+			Origin:    origin,
 			Revision: Content{
 				Answer:  text,
 				AAType:  "Commentary",

@@ -60,28 +60,45 @@ templ ReviewPage(v PageView, l ReviewList) {
 	}
 }
 
-// RulingPage is one ruling with every revision, the newest first.
-templ RulingPage(v PageView, r RulingItem, revs []RevisionItem, reviews []ReviewItem) {
+// RulingPage is one ruling: why it exists, the review step, the forms and
+// every revision, the newest first.
+templ RulingPage(v PageView, r RulingView) {
 	@page(v) {
 		<div class="review">
 			<p class="small"><a href={ templ.SafeURL(ReviewPath) }>All rulings</a></p>
-			<h1>Ruling { r.ImportKey }</h1>
-			@rulingCard(r, false)
-			@reviewList(reviews)
-			<h2>History</h2>
-			<ol class="revision-list">
-				for _, rev := range revs {
-					<li>
-						<p class="small muted">
-							Revision { itoa(rev.Number) } · { rev.Change } · { rev.Created }
-							if rev.Note != "" {
-								· { rev.Note }
-							}
-						</p>
-						@revisionBody(rev)
-					</li>
-				}
-			</ol>
+			<h1>Ruling { r.Item.ImportKey }</h1>
+			@notices(r.Error, r.Done)
+			if r.Step.Role != "" {
+				@stepLine(r.Step.Role, r.Step.Approvals)
+			} else if r.Step.Changes {
+				<p class="queue-step">A reviewer asked for changes. Propose a change to start a new revision.</p>
+			}
+			@rulingCard(r.Item, false)
+			@whyBox(r.Item)
+			@reviewList(r.Reviews)
+			if r.Step.Role != "" {
+				@verdictForm(r.Item, "ruling")
+			}
+			if r.Editable {
+				@editForm(r.Item, "ruling")
+			}
+			@relatedList(r.Related)
+			if len(r.Revisions) > 1 {
+				<h2>History</h2>
+				<ol class="revision-list">
+					for _, rev := range r.Revisions {
+						<li>
+							<p class="small muted">
+								Revision { itoa(rev.Number) } · { rev.Change } · { rev.Created }
+								if rev.Note != "" {
+									· { rev.Note }
+								}
+							</p>
+							@revisionBody(rev)
+						</li>
+					}
+				</ol>
+			}
 		</div>
 	}
 }

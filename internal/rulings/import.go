@@ -52,6 +52,8 @@ type Imported struct {
 	// Note is the note of each revision that the import adds.
 	Note     string
 	Revision Content
+	// Origin is the source text that a proposal rewrites.
+	Origin Origin
 }
 
 // Content is the content of one revision.

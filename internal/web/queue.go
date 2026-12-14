@@ -46,6 +46,8 @@ type QueueView struct {
 	// Done tells what the last verdict did.
 	Done string
 	Tabs Tabs
+	// Related are other rulings on the cards of the ruling.
+	Related []RulingItem
 }
 
 // Needed is the number of judge approvals that a draft needs.
@@ -56,6 +58,8 @@ var QueueErrors = map[string]string{
 	"note":  "Write a note that says what to change.",
 	"stale": "The ruling changed after you opened it. Read the new revision.",
 	"step":  "The ruling does not wait for you now. Somebody may have reviewed it first.",
+	"same":  "The edit does not change the text.",
+	"empty": "Write the text of the ruling.",
 }
 
 // QueueDone are the messages of a verdict that worked.
@@ -63,6 +67,8 @@ var QueueDone = map[string]string{
 	rulings.StatusDraft:     "Saved.",
 	rulings.StatusInReview:  "Saved. The ruling has its judge approvals and waits for an editor.",
 	rulings.StatusPublished: "Saved. The ruling is published.",
+	"later":                 "Saved. The ruling moved to the back of your queue.",
+	"edited":                "Saved. Your edit is a new revision, and it needs new judge approvals.",
 }
 
 func verdictLabel(v string) string {
@@ -72,7 +78,7 @@ func verdictLabel(v string) string {
 	case rulings.VerdictChanges:
 		return "asked for changes"
 	case rulings.VerdictSkip:
-		return "skipped"
+		return "put off"
 	}
 
 	return v

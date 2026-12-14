@@ -27,6 +27,8 @@ var (
 	ErrStale = errors.New("the ruling has a newer revision")
 	// ErrNotYourStep is a verdict that the reviewer cannot give now.
 	ErrNotYourStep = errors.New("the ruling does not wait for this reviewer")
+	// ErrNoChange is an edit that keeps the text of the newest revision.
+	ErrNoChange = errors.New("the edit does not change the ruling")
 )
 
 // Reviewer is the person who gives a verdict, with their login roles.
@@ -61,13 +63,17 @@ type Queued struct {
 // queueQuery picks the rulings that wait for a reviewer, the step furthest
 // down the process first, then the oldest. $1 is the reviewer ID, $2 and $3
 // are true for a judge and an editor. A ruling with a "changes" verdict on
-// its newest revision waits for a new revision.
+// its newest revision waits for a new revision. A ruling that the reviewer
+// put off with a skip goes to the back of their queue, the oldest skip first.
 const queueQuery = `WITH q AS (
 	SELECT r.id,
 		(SELECT count(*) FROM keyforge_learn.ruling_reviews a
 		 WHERE a.ruling_id = r.id AND a.revision = v.number
 		   AND a.role = 'judge' AND a.verdict = 'approve') AS approvals,
-		CASE WHEN r.status = 'in_review' THEN 0 ELSE 1 END AS stage
+		CASE WHEN r.status = 'in_review' THEN 0 ELSE 1 END AS stage,
+		(SELECT s.created_at FROM keyforge_learn.ruling_reviews s
+		 WHERE s.ruling_id = r.id AND s.revision = v.number
+		   AND s.reviewer_id = $1 AND s.verdict = 'skip') AS skipped
 	FROM keyforge_learn.rulings r
 	JOIN LATERAL (SELECT number, author_id FROM keyforge_learn.ruling_revisions x
 	              WHERE x.ruling_id = r.id ORDER BY x.number DESC LIMIT 1) v ON true
@@ -75,11 +81,12 @@ const queueQuery = `WITH q AS (
 	    OR (r.status = 'draft' AND $2))
 	  AND NOT EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews d
 	                  WHERE d.ruling_id = r.id AND d.revision = v.number
-	                    AND (d.reviewer_id = $1 OR d.verdict = 'changes'))
+	                    AND ((d.reviewer_id = $1 AND d.verdict <> 'skip')
+	                         OR d.verdict = 'changes'))
 )
 SELECT q.id, q.approvals, count(*) OVER () FROM q
 JOIN keyforge_learn.rulings r ON r.id = q.id
-ORDER BY q.stage, q.approvals DESC, r.created_at,
+ORDER BY q.skipped NULLS FIRST, q.stage, q.approvals DESC, r.created_at,
 	nullif(split_part(r.import_key, ':', 2), '')::int
 LIMIT 1`
 
@@ -375,4 +382,117 @@ func byIDs[T any](
 	}
 
 	return out, rows.Err()
+}
+
+// Step is what a ruling waits for from one reviewer.
+type Step struct {
+	// Role is RoleJudge or RoleEditor, or "" if the ruling does not wait
+	// for the reviewer.
+	Role string
+	// Approvals is the number of judge approvals of the newest revision.
+	Approvals int
+	// Changes is true if somebody asked for changes to the newest revision.
+	Changes bool
+}
+
+// StepFor returns the step that a ruling waits for from a reviewer. reviews
+// are the verdicts on the ruling, in any order.
+func StepFor(r Ruling, reviews []Review, rv Reviewer) Step {
+	var st Step
+
+	done := false
+
+	for _, v := range reviews {
+		if v.Revision != r.Latest.Number {
+			continue
+		}
+
+		switch {
+		case v.Verdict == VerdictChanges:
+			st.Changes = true
+		case v.Role == RoleJudge && v.Verdict == VerdictApprove:
+			st.Approvals++
+		}
+
+		if v.ReviewerID == rv.ID && v.Verdict != VerdictSkip {
+			done = true
+		}
+	}
+
+	if !done && !st.Changes {
+		st.Role = stepRole(r.Status, r.Latest.AuthorID, rv)
+	}
+
+	return st
+}
+
+// Revise saves new wording for a ruling in review as a new revision by the
+// reviewer. The new revision needs its own approvals, so the ruling goes
+// back to draft. base is the revision that the reviewer edited.
+func (s *Store) Revise(
+	ctx context.Context,
+	id string,
+	base int,
+	rv Reviewer,
+	question, answer, note string,
+) error {
+	if !isUUID(id) {
+		return ErrNotFound
+	}
+
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var status string
+
+		err := tx.QueryRow(ctx,
+			`SELECT status FROM keyforge_learn.rulings WHERE id = $1 FOR UPDATE`, id,
+		).Scan(&status)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+
+		if err != nil {
+			return fmt.Errorf("find the ruling: %w", err)
+		}
+
+		if status != StatusDraft && status != StatusInReview {
+			return ErrNotYourStep
+		}
+
+		latest, err := latestRevision(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+
+		if latest.Number != base {
+			return ErrStale
+		}
+
+		c := latest.Content
+		c.Question, c.Answer = question, answer
+
+		if c.Same(latest.Content) {
+			return ErrNoChange
+		}
+
+		err = addRevision(ctx, tx, id, base+1, ChangeWording, note, c)
+		if err != nil {
+			return err
+		}
+
+		_, err = tx.Exec(ctx,
+			`UPDATE keyforge_learn.ruling_revisions SET author_id = $3
+			 WHERE ruling_id = $1 AND number = $2`, id, base+1, rv.ID)
+		if err != nil {
+			return fmt.Errorf("set the author: %w", err)
+		}
+
+		_, err = tx.Exec(ctx,
+			`UPDATE keyforge_learn.rulings SET status = 'draft', updated_at = now() WHERE id = $1`,
+			id)
+		if err != nil {
+			return fmt.Errorf("update the ruling: %w", err)
+		}
+
+		return nil
+	})
 }
