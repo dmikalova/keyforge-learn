@@ -16,6 +16,7 @@ templ QueuePage(v PageView, q QueueView) {
 				<p class="small muted">
 					{ itoa(q.Waiting) } rulings wait for you. Rulings that are further along come first. Rulings that you put off come last.
 				</p>
+				@showCards()
 				@stepLine(q.Role, q.Approvals)
 				@rulingCard(q.Item, true)
 				@whyBox(q.Item)

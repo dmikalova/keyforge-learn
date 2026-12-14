@@ -33,11 +33,22 @@ type ExportView struct {
 // ExportPages are the pages of the export links.
 var ExportPages = rulings.AAPages
 
-// CardRef is a card of a ruling.
+// CardRef is a card of a ruling. A card without a dataset entry has no
+// image and shows its ID.
 type CardRef struct {
 	ID    string
 	Title string
-	House string
+	Image string
+}
+
+// View is the card as a peek trigger: its view shows on a hover and in a
+// dialog on a click.
+func (c CardRef) View() CardView {
+	if c.Image == "" {
+		return CardView{Title: c.Title}
+	}
+
+	return CardView{Title: c.Title, Image: c.Image, Gallery: galleryURL(c.ID)}
 }
 
 // RulingItem is one ruling as the review shows it.
@@ -208,7 +219,7 @@ func NewRevisionItem(v rulings.Revision, snap *cards.Snapshot) RevisionItem {
 	for _, id := range v.Cards {
 		ref := CardRef{ID: id, Title: id}
 		if c, ok := snap.Card(id); ok {
-			ref.Title, ref.House = c.Title, c.HouseName
+			ref.Title, ref.Image = c.Title, c.Image("")
 		}
 
 		out.Cards = append(out.Cards, ref)

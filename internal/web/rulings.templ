@@ -11,6 +11,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 			</p>
 			@reviewTabs(l.Tabs)
 			@exportLinks("")
+			@showCards()
 			<form class="review-filters" method="get" action={ templ.SafeURL(ReviewPath) }>
 				<label>
 					Kind
@@ -68,6 +69,7 @@ templ RulingPage(v PageView, r RulingView) {
 			<p class="small"><a href={ templ.SafeURL(ReviewPath) }>All rulings</a></p>
 			<h1>Ruling { r.Item.ImportKey }</h1>
 			@notices(r.Error, r.Done)
+			@showCards()
 			if r.Step.Role != "" {
 				@stepLine(r.Step.Role, r.Step.Approvals)
 			} else if r.Step.Changes {
@@ -104,7 +106,7 @@ templ RulingPage(v PageView, r RulingView) {
 }
 
 templ rulingCard(r RulingItem, link bool) {
-	<article class={ "ruling", "status-" + r.Status }>
+	<article class={ "ruling", "status-" + r.Status } data-mk-peek-group>
 		<p class="ruling-meta small">
 			<span class="tag">{ r.Kind }</span>
 			<span class="tag">{ statusLabel(r.Status) }</span>
@@ -118,6 +120,37 @@ templ rulingCard(r RulingItem, link bool) {
 		</p>
 		@revisionBody(r.Latest)
 	</article>
+}
+
+// cardLink is a card name that shows the card on a hover and opens the card
+// view on a click.
+templ cardLink(c CardRef) {
+	if v := c.View(); v.Gallery != "" {
+		<a class="ruling-card" href={ templ.SafeURL(v.Gallery) } { v.peekAttrs()... }>{ c.Title }</a>
+	} else {
+		<span>{ c.Title }</span>
+	}
+}
+
+// cardImages are the images of the cards of a revision. They show only
+// after a press of the show cards button.
+templ cardImages(cs []CardRef) {
+	if len(cs) > 0 {
+		<div class="ruling-card-images">
+			for _, c := range cs {
+				if v := c.View(); v.Gallery != "" {
+					<a href={ templ.SafeURL(v.Gallery) } title={ c.Title } { v.peekAttrs()... }>
+						<img src={ v.Image } alt={ c.Title } loading="lazy" width="150" height="210"/>
+					</a>
+				}
+			}
+		</div>
+	}
+}
+
+// showCards is the button that shows or hides the card images of the page.
+templ showCards() {
+	<button type="button" class="button" data-show-cards aria-pressed="false">Show card images</button>
 }
 
 templ revisionBody(rev RevisionItem) {
@@ -137,10 +170,7 @@ templ revisionBody(rev RevisionItem) {
 				if i > 0 {
 					,
 				}
-				<a href={ templ.SafeURL(CardFilterURL(c.Title)) }>{ c.Title }</a>
-				if c.House != "" {
-					<span class="muted">({ c.House })</span>
-				}
+				@cardLink(c)
 			}
 		</dd>
 		<dt>Date</dt>
@@ -166,6 +196,7 @@ templ revisionBody(rev RevisionItem) {
 			<dd>{ rev.AAPages }</dd>
 		}
 	</dl>
+	@cardImages(rev.Cards)
 }
 
 // exportLinks are the links to the export of each Archon Arcana page.

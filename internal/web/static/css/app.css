@@ -1862,6 +1862,28 @@ ol.steps li::before {
   gap: 0.25rem;
 }
 
+.ruling-card {
+  text-decoration-style: dotted;
+}
+
+.ruling-card-images {
+  display: none;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.show-cards .ruling-card-images {
+  display: flex;
+}
+
+.ruling-card-images img {
+  display: block;
+  width: 150px;
+  height: auto;
+  border-radius: 0.5rem;
+}
+
 .ruling-why {
   margin: 1rem 0;
 }
