@@ -239,7 +239,7 @@ func TestStepFor(t *testing.T) {
 		}, Step{Role: RoleJudge}},
 		{"own approval", []Review{
 			{Revision: 2, ReviewerID: "j", Role: RoleJudge, Verdict: VerdictApprove},
-		}, Step{Approvals: 1}},
+		}, Step{Approvals: 1, Done: true}},
 		{"changes asked", []Review{
 			{Revision: 2, ReviewerID: "x", Role: RoleJudge, Verdict: VerdictChanges},
 		}, Step{Changes: true}},

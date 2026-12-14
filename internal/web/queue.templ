@@ -7,23 +7,16 @@ import "github.com/dmikalova/keyforge-learn/internal/rulings"
 templ QueuePage(v PageView, q QueueView) {
 	@page(v) {
 		<div class="review">
-			<h1>Review draft rulings</h1>
 			@reviewTabs(q.Tabs)
+			<h1>Review draft rulings</h1>
 			@notices(q.Error, q.Done)
 			if q.Empty {
 				<p>No ruling waits for you. Thank you!</p>
 			} else {
 				<p class="small muted">
-					{ itoa(q.Waiting) } rulings wait for you. Rulings that are further along come first. Rulings that you put off come last.
+					{ waitingText(q.Waiting) } Rulings that are further along come first, then edits, then new proposals. Rulings that you put off come last.
 				</p>
-				@stepLine(q.Role, q.Approvals)
-				@rulingCard(q.Item, true)
-				@whyBox(q.Item)
-				@diffBox(q.Item)
-				@reviewList(q.Reviews)
-				@verdictForm(q.Item, "queue")
-				@editForm(q.Item, "queue", q.EditOpen)
-				@relatedList(q.Related)
+				@rulingDetail(q.Ruling, "queue")
 			}
 		</div>
 	}

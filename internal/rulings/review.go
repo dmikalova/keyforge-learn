@@ -406,6 +406,9 @@ type Step struct {
 	Approvals int
 	// Changes is true if somebody asked for changes to the newest revision.
 	Changes bool
+	// Done is true if the reviewer gave a verdict other than a skip on the
+	// newest revision.
+	Done bool
 }
 
 // StepFor returns the step that a ruling waits for from a reviewer. reviews
@@ -432,6 +435,7 @@ func StepFor(r Ruling, reviews []Review, rv Reviewer) Step {
 		}
 	}
 
+	st.Done = done
 	if !done && !st.Changes {
 		st.Role = stepRole(r.Status, r.Latest.AuthorID, rv)
 	}

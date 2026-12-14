@@ -28,6 +28,7 @@ type ExportView struct {
 	Imported string
 	// Missing is true when no import saved the page source.
 	Missing bool
+	Tabs    Tabs
 }
 
 // ExportPages are the pages of the export links.
@@ -134,6 +135,54 @@ type RulingView struct {
 	Done     string
 	// EditOpen shows the edit form open, after an error of the form.
 	EditOpen bool
+	Tabs     Tabs
+}
+
+// Heading names the ruling by its label and its cards, as the Discord post
+// does: "New Commentary: Anger".
+func (r RulingItem) Heading() string {
+	titles := make([]string, 0, len(r.Latest.Cards))
+	for _, c := range r.Latest.Cards {
+		titles = append(titles, c.Title)
+	}
+
+	if len(titles) == 0 {
+		return r.Label()
+	}
+
+	return r.Label() + ": " + strings.Join(titles, ", ")
+}
+
+// waitText says why the review form is not there for the signed-in user.
+func waitText(r RulingView) string {
+	switch {
+	case r.Step.Done:
+		return "You gave your verdict on this revision."
+	case r.Item.Status == rulings.StatusDraft:
+		return "It waits for judge approvals."
+	case r.Item.Status == rulings.StatusInReview:
+		return "It waits for an editor who did not write it."
+	case r.Item.Status == rulings.StatusWithdrawn:
+		return "It is withdrawn."
+	}
+
+	return "It is published. Propose a change to start a new revision."
+}
+
+// changeLabel is the name of a revision change for people.
+func changeLabel(c string) string {
+	switch c {
+	case rulings.ChangeImport:
+		return "imported"
+	case rulings.ChangeNew:
+		return "new proposal"
+	case rulings.ChangeWording:
+		return "wording change"
+	case rulings.ChangeMetadata:
+		return "cards, date or source change"
+	}
+
+	return c
 }
 
 // Why says how the newest revision came to be.
@@ -319,11 +368,17 @@ func itoa(n int) string { return strconv.Itoa(n) }
 // statusLabel is the name of a status for people.
 func statusLabel(s string) string {
 	switch s {
+	case rulings.StatusDraft:
+		return "Draft"
 	case rulings.StatusInReview:
-		return "in review"
-	default:
-		return s
+		return "In review"
+	case rulings.StatusPublished:
+		return "Published"
+	case rulings.StatusWithdrawn:
+		return "Withdrawn"
 	}
+
+	return s
 }
 
 // authorityLabel is the name of an authority for people.

@@ -40,40 +40,19 @@ func NewReviewItem(v rulings.Review) ReviewItem {
 	return out
 }
 
-// QueueView is the queue page: the next ruling and the step it waits for.
+// QueueView is the queue page: the next ruling and the number that wait.
 type QueueView struct {
 	// Empty is true when no ruling waits for the reviewer.
 	Empty bool
-	Item  RulingItem
-	// Role is the step: rulings.RoleJudge or rulings.RoleEditor.
-	Role      string
-	Approvals int
-	Waiting   int
-	Reviews   []ReviewItem
+	// Ruling is the next ruling, with the step that it waits for.
+	Ruling  RulingView
+	Waiting int
 	// Error explains why the last verdict failed.
 	Error string
 	// Done tells what the last verdict did.
 	Done string
 	Tabs Tabs
-	// Related are other rulings on the cards of the ruling.
-	Related []RulingItem
-	// EditOpen shows the edit form open, after an error of the form.
-	EditOpen bool
 }
-
-// EditErrors are the error codes of the edit form.
-var EditErrors = map[string]bool{"same": true, "empty": true}
-
-func boolText(b bool) string {
-	if b {
-		return "true"
-	}
-
-	return "false"
-}
-
-// Needed is the number of judge approvals that a draft needs.
-func (QueueView) Needed() int { return rulings.JudgeApprovals }
 
 // QueueErrors are the messages of the error codes of a failed verdict.
 var QueueErrors = map[string]string{
@@ -104,4 +83,23 @@ func verdictLabel(v string) string {
 	}
 
 	return v
+}
+
+// EditErrors are the error codes of the edit form.
+var EditErrors = map[string]bool{"same": true, "empty": true}
+
+func boolText(b bool) string {
+	if b {
+		return "true"
+	}
+
+	return "false"
+}
+
+func waitingText(n int) string {
+	if n == 1 {
+		return "1 ruling waits for you."
+	}
+
+	return itoa(n) + " rulings wait for you."
 }

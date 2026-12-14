@@ -36,5 +36,6 @@ type Tabs struct {
 const (
 	TabRulings = "rulings"
 	TabQueue   = "queue"
+	TabExport  = "export"
 	TabServers = "servers"
 )

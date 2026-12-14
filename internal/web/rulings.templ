@@ -5,19 +5,18 @@ package web
 templ ReviewPage(v PageView, l ReviewList) {
 	@page(v) {
 		<div class="review">
-			<h1>Rulings review</h1>
-			<p class="muted small">
-				{ itoa(l.Total("")) } rulings: { itoa(l.Total("faq")) } FAQ, { itoa(l.Total("ruling")) } FFG rulings and { itoa(l.Total("commentary")) } commentary. The text comes from the Archon Arcana import. Only judges and editors see this page.
-			</p>
 			@reviewTabs(l.Tabs)
-			@exportLinks("")
+			<h1>All rulings</h1>
+			<p class="muted small">
+				{ itoa(l.Total("")) } rulings: { itoa(l.Total("faq")) } FAQ, { itoa(l.Total("ruling")) } FFG rulings and { itoa(l.Total("commentary")) } commentary. Only judges and editors see these pages.
+			</p>
 			<form class="review-filters" method="get" action={ templ.SafeURL(ReviewPath) }>
 				<label>
 					Kind
 					<select name="kind">
 						<option value="">Any</option>
 						for _, k := range ReviewKinds {
-							<option value={ k } selected?={ l.Kind == k }>{ k }</option>
+							<option value={ k } selected?={ l.Kind == k }>{ rulingKindLabel(k) }</option>
 						}
 					</select>
 				</label>
@@ -60,49 +59,56 @@ templ ReviewPage(v PageView, l ReviewList) {
 	}
 }
 
-// RulingPage is one ruling: why it exists, the review step, the forms and
-// every revision, the newest first.
+// RulingPage is one ruling: why it is in the review, what changes, the
+// review of the signed-in user and the history.
 templ RulingPage(v PageView, r RulingView) {
 	@page(v) {
 		<div class="review">
-			<p class="small"><a href={ templ.SafeURL(ReviewPath) }>All rulings</a></p>
-			<h1>{ r.Item.Label() }</h1>
-			<p class="small muted">{ r.Item.ImportKey }</p>
+			@reviewTabs(r.Tabs)
+			<h1>{ r.Item.Heading() }</h1>
 			@notices(r.Error, r.Done)
-			if r.Step.Role != "" {
-				@stepLine(r.Step.Role, r.Step.Approvals)
-			}
-			@rulingCard(r.Item, false)
-			@whyBox(r.Item)
-			@diffBox(r.Item)
-			@reviewList(r.Reviews)
-			if r.Step.Role != "" {
-				@verdictForm(r.Item, "ruling")
-			}
-			if r.Step.Changes && r.Editable {
-				@dismissForm(r.Item, "ruling")
-			}
-			if r.Editable {
-				@editForm(r.Item, "ruling", r.EditOpen)
-			}
-			@relatedList(r.Related)
-			if len(r.Revisions) > 1 {
-				<h2>History</h2>
-				<ol class="revision-list">
-					for _, rev := range r.Revisions {
-						<li>
-							<p class="small muted">
-								Revision { itoa(rev.Number) } · { rev.Change } · { rev.Created }
-								if rev.Note != "" {
-									· { rev.Note }
-								}
-							</p>
-							@revisionBody(rev)
-						</li>
-					}
-				</ol>
-			}
+			@rulingDetail(r, "ruling")
 		</div>
+	}
+}
+
+// rulingDetail is the review of one ruling, on its page and in the queue.
+// from is the page that the forms come back to.
+templ rulingDetail(r RulingView, from string) {
+	@rulingCard(r.Item, from != "ruling")
+	@whyBox(r.Item)
+	@diffBox(r.Item)
+	<section class="ruling-act" aria-label="Your review">
+		<h2>Your review</h2>
+		if r.Step.Role != "" {
+			@stepLine(r.Step.Role, r.Step.Approvals)
+			@verdictForm(r.Item, from)
+		} else if r.Step.Changes && r.Editable {
+			@dismissForm(r.Item, from)
+		} else {
+			<p class="small muted">{ waitText(r) }</p>
+		}
+		if r.Editable {
+			@editForm(r.Item, from, r.EditOpen)
+		}
+	</section>
+	@reviewList(r.Reviews)
+	@relatedList(r.Related)
+	if len(r.Revisions) > 1 {
+		<h2>History</h2>
+		<ol class="revision-list">
+			for _, rev := range r.Revisions {
+				<li>
+					<p class="small muted">
+						Revision { itoa(rev.Number) } · { changeLabel(rev.Change) } · { rev.Created }
+						if rev.Note != "" {
+							· { rev.Note }
+						}
+					</p>
+					@revisionBody(rev)
+				</li>
+			}
+		</ol>
 	}
 }
 
@@ -112,11 +118,12 @@ templ rulingCard(r RulingItem, link bool) {
 			<span class="tag">{ r.Label() }</span>
 			<span class={ "tag", "status-tag", "status-" + r.Status }>{ statusLabel(r.Status) }</span>
 			<span>{ authorityLabel(r.Authority) }</span>
-			if link {
-				<a href={ templ.SafeURL(RulingURL(r.ID)) }>{ r.ImportKey }</a>
-			}
 			if r.Revisions > 1 {
 				<span class="muted">{ itoa(r.Revisions) } revisions</span>
+			}
+			<span class="muted ruling-key">{ r.ImportKey }</span>
+			if link {
+				<a class="ruling-open" href={ templ.SafeURL(RulingURL(r.ID)) }>Open</a>
 			}
 		</p>
 		@revisionBody(r.Latest)
@@ -183,16 +190,13 @@ templ revisionBody(rev RevisionItem) {
 				@showCards()
 			}
 		</dd>
-		<dt>Date</dt>
-		<dd>
-			if rev.RuledOn != "" {
-				{ rev.RuledOn }
-			} else if rev.DateRaw != "" {
-				{ rev.DateRaw }
-			} else {
-				<span class="muted">None</span>
-			}
-		</dd>
+		if rev.RuledOn != "" {
+			<dt>Date</dt>
+			<dd>{ rev.RuledOn }</dd>
+		} else if rev.DateRaw != "" {
+			<dt>Date</dt>
+			<dd>{ rev.DateRaw }</dd>
+		}
 		if rev.AASource != "" {
 			<dt>Source</dt>
 			<dd>{ rev.AASource }</dd>
@@ -211,8 +215,7 @@ templ revisionBody(rev RevisionItem) {
 
 // exportLinks are the links to the export of each Archon Arcana page.
 templ exportLinks(current string) {
-	<nav class="review-exports" aria-label="Archon Arcana exports">
-		Export to Archon Arcana:
+	<nav class="review-exports" aria-label="Archon Arcana pages">
 		for _, p := range ExportPages {
 			<a
 				class="button"
@@ -230,8 +233,8 @@ templ exportLinks(current string) {
 templ ExportPage(v PageView, e ExportView) {
 	@page(v) {
 		<div class="review">
-			<h1>Export: { e.Page.Name }</h1>
-			<p><a href={ templ.SafeURL(ReviewPath) }>Rulings review</a></p>
+			@reviewTabs(e.Tabs)
+			<h1>Export to Archon Arcana</h1>
 			@exportLinks(e.Page.Key)
 			if e.Missing {
 				<p class="review-notice" role="status">No import saved this page yet. Run the rulings import with -write.</p>

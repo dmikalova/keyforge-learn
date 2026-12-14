@@ -144,10 +144,9 @@ func reviewer(r *http.Request) rulings.Reviewer {
 func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := web.QueueView{
-		Error:    web.QueueErrors[r.URL.Query().Get("error")],
-		Done:     web.QueueDone[r.URL.Query().Get("done")],
-		Tabs:     tabs(r, web.TabQueue),
-		EditOpen: web.EditErrors[r.URL.Query().Get("error")],
+		Error: web.QueueErrors[r.URL.Query().Get("error")],
+		Done:  web.QueueDone[r.URL.Query().Get("done")],
+		Tabs:  tabs(r, web.TabQueue),
 	}
 
 	next, err := s.rulings.Next(ctx, reviewer(r))
@@ -156,13 +155,8 @@ func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err == nil && !q.Empty {
-		q.Item = web.NewRulingItem(next.Ruling, s.snapshot())
-		q.Role, q.Approvals, q.Waiting = next.Role, next.Approvals, next.Waiting
-		q.Reviews, err = s.reviewItems(ctx, next.Ruling.ID)
-	}
-
-	if err == nil && !q.Empty {
-		q.Related, err = s.related(ctx, next.Ruling)
+		q.Waiting = next.Waiting
+		q.Ruling, err = s.rulingView(r, next.Ruling, nil)
 	}
 
 	if err != nil {
@@ -176,15 +170,42 @@ func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 	s.renderPrivate(w, r, web.QueuePage(v, q))
 }
 
-func (s *Server) reviewItems(ctx context.Context, id string) ([]web.ReviewItem, error) {
-	reviews, err := s.rulings.Reviews(ctx, id)
+// rulingView is the review of one ruling for the signed-in reviewer: its
+// reviews, the step that it waits for, the other rulings on its cards and
+// its revisions.
+func (s *Server) rulingView(
+	r *http.Request,
+	ru rulings.Ruling,
+	revs []rulings.Revision,
+) (web.RulingView, error) {
+	ctx := r.Context()
+
+	reviews, err := s.rulings.Reviews(ctx, ru.ID)
 	if err != nil {
-		return nil, err
+		return web.RulingView{}, err
 	}
 
-	out := make([]web.ReviewItem, 0, len(reviews))
+	related, err := s.related(ctx, ru)
+	if err != nil {
+		return web.RulingView{}, err
+	}
+
+	snap := s.snapshot()
+	q := r.URL.Query()
+	out := web.RulingView{
+		Item:     web.NewRulingItem(ru, snap),
+		Related:  related,
+		Step:     rulings.StepFor(ru, reviews, reviewer(r)),
+		Editable: ru.Status != rulings.StatusWithdrawn,
+		EditOpen: web.EditErrors[q.Get("error")],
+	}
+
+	for _, v := range revs {
+		out.Revisions = append(out.Revisions, web.NewRevisionItem(v, snap))
+	}
+
 	for _, v := range reviews {
-		out = append(out, web.NewReviewItem(v))
+		out.Reviews = append(out.Reviews, web.NewReviewItem(v))
 	}
 
 	return out, nil
@@ -358,7 +379,7 @@ func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	e := web.ExportView{Page: p}
+	e := web.ExportView{Page: p, Tabs: tabs(r, web.TabExport)}
 
 	source, at, err := s.rulings.Page(ctx, p.Key)
 	if errors.Is(err, rulings.ErrNoPage) {
@@ -458,15 +479,7 @@ func (s *Server) reviewRuling(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx := r.Context()
-
-	reviews, err := s.rulings.Reviews(ctx, ru.ID)
-
-	var related []web.RulingItem
-	if err == nil {
-		related, err = s.related(ctx, ru)
-	}
-
+	page, err := s.rulingView(r, ru, revs)
 	if err != nil {
 		s.log.Error("read the reviews", "error", err)
 		http.Error(w, "the ruling could not be read", http.StatusInternalServerError)
@@ -474,26 +487,11 @@ func (s *Server) reviewRuling(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	snap := s.snapshot()
 	q := r.URL.Query()
-	page := web.RulingView{
-		Item:     web.NewRulingItem(ru, snap),
-		Related:  related,
-		Step:     rulings.StepFor(ru, reviews, reviewer(r)),
-		Editable: ru.Status != rulings.StatusWithdrawn,
-		Error:    web.QueueErrors[q.Get("error")],
-		Done:     web.QueueDone[q.Get("done")],
-		EditOpen: web.EditErrors[q.Get("error")],
-	}
+	page.Error = web.QueueErrors[q.Get("error")]
+	page.Done = web.QueueDone[q.Get("done")]
+	page.Tabs = tabs(r, "")
 
-	for _, v := range revs {
-		page.Revisions = append(page.Revisions, web.NewRevisionItem(v, snap))
-	}
-
-	for _, v := range reviews {
-		page.Reviews = append(page.Reviews, web.NewReviewItem(v))
-	}
-
-	v := s.view(r, "Ruling "+ru.ImportKey, "A KeyForge ruling and its history.", "")
+	v := s.view(r, page.Item.Heading(), "A KeyForge ruling in the review.", "")
 	s.renderPrivate(w, r, web.RulingPage(v, page))
 }

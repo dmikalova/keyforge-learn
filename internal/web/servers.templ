@@ -1,11 +1,12 @@
 package web
 
-// reviewTabs are the tabs of the rulings pages. Only an admin sees the
-// servers tab.
+// reviewTabs are the tabs of the rulings pages, at the top of each one.
+// Only an admin sees the servers tab. A ruling page has no current tab.
 templ reviewTabs(t Tabs) {
 	<nav class="review-tabs" aria-label="Rulings pages">
 		@reviewTab(ReviewPath, "All rulings", t.Current == TabRulings)
 		@reviewTab(QueuePath, "Review draft rulings", t.Current == TabQueue)
+		@reviewTab(ExportPath+"/"+ExportPages[0].Key, "Export", t.Current == TabExport)
 		if t.Admin {
 			@reviewTab(ServersPath, "Discord servers", t.Current == TabServers)
 		}
@@ -27,8 +28,8 @@ templ reviewTab(href, label string, current bool) {
 templ ServersPage(v PageView, t Tabs, servers []ServerItem) {
 	@page(v) {
 		<div class="review">
-			<h1>Discord servers</h1>
 			@reviewTabs(t)
+			<h1>Discord servers</h1>
 			<p>
 				The bot posts the rulings that wait for review in the forum channel named <code>assessments</code> of each server that is on. It posts at most 10 at a time and checks once a minute. A server needs the forum and must let the bot post in it.
 			</p>
@@ -48,7 +49,7 @@ templ ServersPage(v PageView, t Tabs, servers []ServerItem) {
 							</span>
 							<span class="small muted">{ s.ID } · seen { s.Seen }</span>
 							if s.Assessments {
-								<span class="tag">on</span>
+								<span class="tag status-tag status-published">On</span>
 								<button type="submit" class="button" name="assessments" value="off">Turn off</button>
 							} else {
 								<button type="submit" class="button primary" name="assessments" value="on">Turn on</button>
