@@ -13,6 +13,9 @@ import (
 const (
 	KindFAQ        = "faq"
 	KindCommentary = "commentary"
+	// KindRuling is an official ruling of FFG outside the FAQ, such as an
+	// email answer.
+	KindRuling = "ruling"
 
 	AuthorityMBR       = "mbr"
 	AuthorityGG        = "gg"
@@ -34,6 +37,7 @@ const (
 const (
 	PageFAQ        = "aa-faq"
 	PageCommentary = "aa-commentary"
+	PageFFG        = "aa-ffg"
 )
 
 // Imported is one ruling as an import writes it: the ruling and the content
@@ -72,8 +76,10 @@ func (c Content) Same(o Content) bool {
 }
 
 // FromRuleData maps the templates of an Archon Arcana page to rulings. The
-// FAQ page is the FAQ of the master rulebook. The commentary page is
-// community commentary, and its archived entries are withdrawn.
+// FAQ page is the FAQ of the master rulebook. The FFG page holds the
+// official FFG rulings: some of its entries have no RulesType, so the page
+// sets the kind. The commentary page is community commentary, and its
+// archived entries are withdrawn.
 func FromRuleData(page string, rds []RuleData, m *Matcher) []Imported {
 	out := make([]Imported, 0, len(rds))
 
@@ -85,8 +91,11 @@ func FromRuleData(page string, rds []RuleData, m *Matcher) []Imported {
 			Status:    StatusPublished,
 		}
 
-		if page == PageFAQ {
+		switch page {
+		case PageFAQ:
 			im.Kind, im.Authority = KindFAQ, AuthorityMBR
+		case PageFFG:
+			im.Kind, im.Authority = KindRuling, AuthorityFFG
 		}
 
 		if strings.HasPrefix(rd.Type, "Archived") {

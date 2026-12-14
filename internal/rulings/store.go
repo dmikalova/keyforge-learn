@@ -447,3 +447,40 @@ func isUUID(s string) bool {
 
 	return true
 }
+
+// ErrNoPage is an Archon Arcana page that no import saved.
+var ErrNoPage = errors.New("no import saved the page")
+
+// SavePage keeps the source of an Archon Arcana page for the export.
+func (s *Store) SavePage(ctx context.Context, page, source string) error {
+	_, err := s.db.Exec(ctx,
+		`INSERT INTO keyforge_learn.aa_pages (page, source) VALUES ($1, $2)
+		 ON CONFLICT (page) DO UPDATE SET source = $2, imported_at = now()`,
+		page, source)
+	if err != nil {
+		return fmt.Errorf("save the page %s: %w", page, err)
+	}
+
+	return nil
+}
+
+// Page returns the saved source of an Archon Arcana page and its import time.
+func (s *Store) Page(ctx context.Context, page string) (string, time.Time, error) {
+	var (
+		source string
+		at     time.Time
+	)
+
+	err := s.db.QueryRow(ctx,
+		`SELECT source, imported_at FROM keyforge_learn.aa_pages WHERE page = $1`, page,
+	).Scan(&source, &at)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", time.Time{}, ErrNoPage
+	}
+
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("read the page %s: %w", page, err)
+	}
+
+	return source, at, nil
+}

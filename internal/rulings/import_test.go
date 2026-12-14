@@ -77,6 +77,13 @@ func TestFromRuleData(t *testing.T) {
 		archived.Authority != AuthorityCommunity || archived.Status != StatusWithdrawn {
 		t.Errorf("archived = %+v", archived)
 	}
+
+	// An FFG page entry without a RulesType is still an FFG ruling.
+	ffg := FromRuleData(PageFFG, []RuleData{{Index: 4, Text: "Q//A", Date: "04-19-2021"}}, m)[0]
+	if ffg.ImportKey != "aa-ffg:4" || ffg.Kind != KindRuling || ffg.Authority != AuthorityFFG ||
+		ffg.Status != StatusPublished || ffg.Revision.AAType != "" || ffg.Revision.RuledOn == nil {
+		t.Errorf("ffg = %+v", ffg)
+	}
 }
 
 func TestContentSame(t *testing.T) {

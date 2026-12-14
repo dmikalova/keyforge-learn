@@ -45,6 +45,16 @@ func (f fakeRulings) Counts(context.Context) (map[string]map[string]int, error) 
 	return map[string]map[string]int{"faq": {"published": len(f.list)}}, nil
 }
 
+func (f fakeRulings) Page(_ context.Context, page string) (string, time.Time, error) {
+	if page != rulings.PageFAQ {
+		return "", time.Time{}, rulings.ErrNoPage
+	}
+
+	return "==FAQ==\n{{RuleData\n|RulesText=Does [[Anger]] ready?//No.\n|RulesType=FAQ\n}}\n", t0, nil
+}
+
+var t0 = time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
+
 const rulingID = "11111111-2222-3333-4444-555555555555"
 
 func reviewHandler(t *testing.T, store Rulings) (http.Handler, ed25519.PrivateKey) {
@@ -157,6 +167,28 @@ func TestReviewAccess(t *testing.T) {
 			http.StatusOK,
 			"Revision 1",
 		},
+		{
+			"export",
+			"/rulings/export/aa-faq",
+			token(t, priv, client.RoleRulingsEditor),
+			http.StatusOK,
+			"|RulesText=Does [[Anger]] ready?//&#39;&#39;&#39;Yes.&#39;&#39;&#39;",
+		},
+		{
+			"export without a source",
+			"/rulings/export/aa-ffg",
+			token(t, priv, client.RoleRulingsJudge),
+			http.StatusOK,
+			"No import saved this page yet",
+		},
+		{
+			"export of no page",
+			"/rulings/export/nope",
+			token(t, priv, client.RoleRulingsJudge),
+			http.StatusNotFound,
+			"",
+		},
+		{"export signed out", "/rulings/export/aa-faq", "", http.StatusUnauthorized, ""},
 		{
 			"no ruling",
 			"/rulings/review/nope",

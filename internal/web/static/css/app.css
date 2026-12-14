@@ -1847,6 +1847,32 @@ ol.steps li::before {
   gap: 0.4rem;
 }
 
+.review-exports {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+.review-exports a[aria-current] {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.export-label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.export-text {
+  width: 100%;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+  white-space: pre;
+}
+
 .review-notice {
   padding: 0.5rem 0.75rem;
   border-radius: var(--radius);

@@ -14,6 +14,25 @@ import (
 // role of the login service sees it.
 const ReviewPath = "/rulings/review"
 
+// ExportPath is the path of the Archon Arcana export of a page.
+const ExportPath = "/rulings/export"
+
+// ExportView is the export of one Archon Arcana page.
+type ExportView struct {
+	Page rulings.AAPage
+	// Text is the page source with the newest rulings.
+	Text string
+	// Changed and Added count the changed blocks and the new rulings.
+	Changed, Added int
+	// Imported is the day of the import that saved the page source.
+	Imported string
+	// Missing is true when no import saved the page source.
+	Missing bool
+}
+
+// ExportPages are the pages of the export links.
+var ExportPages = rulings.AAPages
+
 // CardRef is a card of a ruling.
 type CardRef struct {
 	ID    string
@@ -61,7 +80,7 @@ type ReviewList struct {
 
 // Kinds, Statuses are the choices of the review filters.
 var (
-	ReviewKinds    = []string{rulings.KindFAQ, rulings.KindCommentary}
+	ReviewKinds    = []string{rulings.KindFAQ, rulings.KindRuling, rulings.KindCommentary}
 	ReviewStatuses = []string{
 		rulings.StatusDraft, rulings.StatusInReview, rulings.StatusPublished,
 		rulings.StatusWithdrawn,

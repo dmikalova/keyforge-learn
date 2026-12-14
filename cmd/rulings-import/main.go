@@ -63,16 +63,16 @@ func run(args []string, out io.Writer) error {
 
 	var all []rulings.Imported
 
-	for _, src := range []struct{ page, file string }{
-		{rulings.PageFAQ, "archon-arcana-faqs.wiki"},
-		{rulings.PageCommentary, "archon-arcana-card-commentary.wiki"},
-	} {
-		text, err := os.ReadFile(*sources + "/" + src.file)
+	pages := map[string]string{}
+
+	for _, src := range rulings.AAPages {
+		text, err := os.ReadFile(*sources + "/" + src.File)
 		if err != nil {
-			return fmt.Errorf("read %s: %w", src.file, err)
+			return fmt.Errorf("read %s: %w", src.File, err)
 		}
 
-		ims := rulings.FromRuleData(src.page, rulings.ParseRuleData(string(text)), m)
+		pages[src.Key] = string(text)
+		ims := rulings.FromRuleData(src.Key, rulings.ParseRuleData(string(text)), m)
 
 		unmatched := 0
 
@@ -85,7 +85,7 @@ func run(args []string, out io.Writer) error {
 		_, _ = fmt.Fprintf(
 			out,
 			"%s: %d rulings, %d without a card\n",
-			src.page,
+			src.Key,
 			len(ims),
 			unmatched,
 		)
@@ -112,6 +112,12 @@ func run(args []string, out io.Writer) error {
 	st, err := s.Import(ctx, all)
 	if err != nil {
 		return err
+	}
+
+	for _, p := range rulings.AAPages {
+		if err := s.SavePage(ctx, p.Key, pages[p.Key]); err != nil {
+			return err
+		}
 	}
 
 	_, _ = fmt.Fprintf(out, "added %d, changed %d, unchanged %d\n", st.Added, st.Changed, st.Same)

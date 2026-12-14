@@ -7,8 +7,9 @@ templ ReviewPage(v PageView, l ReviewList) {
 		<div class="review">
 			<h1>Rulings review</h1>
 			<p class="muted small">
-				{ itoa(l.Total("")) } rulings: { itoa(l.Total("faq")) } FAQ and { itoa(l.Total("commentary")) } commentary. The text comes from the Archon Arcana import. Only judges and editors see this page.
+				{ itoa(l.Total("")) } rulings: { itoa(l.Total("faq")) } FAQ, { itoa(l.Total("ruling")) } FFG rulings and { itoa(l.Total("commentary")) } commentary. The text comes from the Archon Arcana import. Only judges and editors see this page.
 			</p>
+			@exportLinks("")
 			<form class="review-filters" method="get" action={ templ.SafeURL(ReviewPath) }>
 				<label>
 					Kind
@@ -146,4 +147,50 @@ templ revisionBody(rev RevisionItem) {
 			<dd>{ rev.AAPages }</dd>
 		}
 	</dl>
+}
+
+// exportLinks are the links to the export of each Archon Arcana page.
+templ exportLinks(current string) {
+	<nav class="review-exports" aria-label="Archon Arcana exports">
+		Export to Archon Arcana:
+		for _, p := range ExportPages {
+			<a
+				class="button"
+				href={ templ.SafeURL(ExportPath + "/" + p.Key) }
+				if p.Key == current {
+					aria-current="page"
+				}
+			>{ p.Name }</a>
+		}
+	</nav>
+}
+
+// ExportPage shows the wikitext of one Archon Arcana page with the newest
+// rulings, ready to paste into the wiki editor.
+templ ExportPage(v PageView, e ExportView) {
+	@page(v) {
+		<div class="review">
+			<h1>Export: { e.Page.Name }</h1>
+			<p><a href={ templ.SafeURL(ReviewPath) }>Rulings review</a></p>
+			@exportLinks(e.Page.Key)
+			if e.Missing {
+				<p class="review-notice" role="status">No import saved this page yet. Run the rulings import with -write.</p>
+			} else {
+				<p>
+					This is the source of the Archon Arcana page <a href={ templ.SafeURL(e.Page.URL()) }>{ e.Page.Title }</a>, as the import of { e.Imported } read it. Each published ruling replaces its block. A block without a change keeps its exact text. A ruling in review keeps its old block. New published rulings go at the end.
+				</p>
+				<p class="small" role="status">{ itoa(e.Changed) } changed blocks, { itoa(e.Added) } new rulings.</p>
+				<ol class="small">
+					<li>Open the <a href={ templ.SafeURL(e.Page.EditURL()) }>editor of { e.Page.Title }</a>.</li>
+					<li>Compare the editor text with the import. If somebody edited the page after the import, import again first.</li>
+					<li>Select all of the text below, then copy it into the editor.</li>
+					<li>Use "Show changes" to check the diff, then save.</li>
+				</ol>
+				<label class="export-label">
+					Wikitext
+					<textarea class="export-text" readonly rows="30" spellcheck="false">{ e.Text }</textarea>
+				</label>
+			}
+		</div>
+	}
 }

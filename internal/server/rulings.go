@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/dmikalova/login/client"
 
@@ -18,6 +19,7 @@ type Rulings interface {
 	List(ctx context.Context, f rulings.Filter) ([]rulings.Ruling, error)
 	Get(ctx context.Context, id string) (rulings.Ruling, []rulings.Revision, error)
 	Counts(ctx context.Context) (map[string]map[string]int, error)
+	Page(ctx context.Context, page string) (string, time.Time, error)
 }
 
 // reviewRoles are the login roles that open the review.
@@ -38,6 +40,48 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 
 	mux.Handle("GET "+web.ReviewPath, guard(s.reviewList))
 	mux.Handle("GET "+web.ReviewPath+"/{id}", guard(s.reviewRuling))
+	mux.Handle("GET "+web.ExportPath+"/{page}", guard(s.reviewExport))
+}
+
+// reviewExport shows the wikitext of an Archon Arcana page with the newest
+// rulings, to copy into the wiki editor.
+func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
+	p, ok := rulings.PageByKey(r.PathValue("page"))
+	if !ok {
+		http.Error(w, "no Archon Arcana page has this name", http.StatusNotFound)
+
+		return
+	}
+
+	ctx := r.Context()
+	e := web.ExportView{Page: p}
+
+	source, at, err := s.rulings.Page(ctx, p.Key)
+	if errors.Is(err, rulings.ErrNoPage) {
+		e.Missing, err = true, nil
+	}
+
+	var list []rulings.Ruling
+	if err == nil && !e.Missing {
+		list, err = s.rulings.List(ctx, rulings.Filter{Kind: p.Kind})
+	}
+
+	if err != nil {
+		s.log.Error("read the export", "page", p.Key, "error", err)
+		http.Error(w, "the export could not be read", http.StatusInternalServerError)
+
+		return
+	}
+
+	if !e.Missing {
+		byIndex, added := rulings.ExportParts(p, list)
+		e.Text, e.Changed = rulings.Export(source, p, byIndex, added)
+		e.Added = len(added)
+		e.Imported = at.UTC().Format(time.DateOnly)
+	}
+
+	v := s.view(r, "Export "+p.Name, "The Archon Arcana wikitext of the rulings.", "")
+	s.renderPrivate(w, r, web.ExportPage(v, e))
 }
 
 func (s *Server) snapshot() *cards.Snapshot {

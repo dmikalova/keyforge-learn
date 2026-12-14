@@ -219,3 +219,31 @@ func TestStoreList(t *testing.T) {
 		t.Fatalf("counts = %v, %v", counts, err)
 	}
 }
+
+func TestSavePage(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+
+	t.Cleanup(func() {
+		_, _ = s.db.Exec(
+			context.Background(),
+			"DELETE FROM keyforge_learn.aa_pages WHERE page = 'aa-test'",
+		)
+	})
+
+	if err := s.SavePage(ctx, "aa-test", "one"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.SavePage(ctx, "aa-test", "two"); err != nil {
+		t.Fatal(err)
+	}
+
+	if src, at, err := s.Page(ctx, "aa-test"); err != nil || src != "two" || at.IsZero() {
+		t.Fatalf("page = %q, %v, %v", src, at, err)
+	}
+
+	if _, _, err := s.Page(ctx, "aa-none"); !errors.Is(err, ErrNoPage) {
+		t.Fatalf("missing page: %v", err)
+	}
+}

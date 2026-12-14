@@ -64,7 +64,7 @@ table "rulings" {
   }
 
   check "rulings_kind" {
-    expr = "kind IN ('faq', 'commentary')"
+    expr = "kind IN ('faq', 'commentary', 'ruling')"
   }
 
   check "rulings_authority" {
@@ -208,5 +208,32 @@ table "revision_cards" {
 
   index "revision_cards_card" {
     columns = [column.card_id]
+  }
+}
+
+// The source of each Archon Arcana page, as the last import read it. The
+// export puts the newest rulings into it, so the page keeps its layout.
+table "aa_pages" {
+  schema = schema.keyforge_learn
+
+  // The import key prefix of the page, such as "aa-faq".
+  column "page" {
+    type = text
+    null = false
+  }
+
+  column "source" {
+    type = text
+    null = false
+  }
+
+  column "imported_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.page]
   }
 }
