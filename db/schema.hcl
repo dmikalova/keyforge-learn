@@ -310,6 +310,23 @@ table "ruling_reviews" {
     default = ""
   }
 
+  // A "changes" verdict that a judge or an editor dismissed no longer
+  // holds the ruling back. NULL for a verdict that holds.
+  column "dismissed_by" {
+    type = text
+    null = true
+  }
+
+  column "dismissed_name" {
+    type = text
+    null = true
+  }
+
+  column "dismissed_at" {
+    type = timestamptz
+    null = true
+  }
+
   column "created_at" {
     type    = timestamptz
     null    = false

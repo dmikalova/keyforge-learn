@@ -67,22 +67,25 @@ templ RulingPage(v PageView, r RulingView) {
 	@page(v) {
 		<div class="review">
 			<p class="small"><a href={ templ.SafeURL(ReviewPath) }>All rulings</a></p>
-			<h1>Ruling { r.Item.ImportKey }</h1>
+			<h1>{ r.Item.Label() }</h1>
+			<p class="small muted">{ r.Item.ImportKey }</p>
 			@notices(r.Error, r.Done)
 			@showCards()
 			if r.Step.Role != "" {
 				@stepLine(r.Step.Role, r.Step.Approvals)
-			} else if r.Step.Changes {
-				<p class="queue-step">A reviewer asked for changes. Propose a change to start a new revision.</p>
 			}
 			@rulingCard(r.Item, false)
 			@whyBox(r.Item)
+			@diffBox(r.Item)
 			@reviewList(r.Reviews)
 			if r.Step.Role != "" {
 				@verdictForm(r.Item, "ruling")
 			}
+			if r.Step.Changes && r.Editable {
+				@dismissForm(r.Item, "ruling")
+			}
 			if r.Editable {
-				@editForm(r.Item, "ruling")
+				@editForm(r.Item, "ruling", r.EditOpen)
 			}
 			@relatedList(r.Related)
 			if len(r.Revisions) > 1 {
@@ -108,7 +111,7 @@ templ RulingPage(v PageView, r RulingView) {
 templ rulingCard(r RulingItem, link bool) {
 	<article class={ "ruling", "status-" + r.Status } data-mk-peek-group>
 		<p class="ruling-meta small">
-			<span class="tag">{ r.Kind }</span>
+			<span class="tag">{ r.Label() }</span>
 			<span class="tag">{ statusLabel(r.Status) }</span>
 			<span>{ authorityLabel(r.Authority) }</span>
 			if link {

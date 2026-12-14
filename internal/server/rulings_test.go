@@ -33,6 +33,24 @@ type fakeRulings struct {
 	edits *[]string
 }
 
+func (f fakeRulings) DismissChanges(
+	_ context.Context, id string, revision int, rv rulings.Reviewer,
+) error {
+	if id != rulingID {
+		return rulings.ErrNotFound
+	}
+
+	if revision != 1 {
+		return rulings.ErrStale
+	}
+
+	if f.edits != nil {
+		*f.edits = append(*f.edits, fmt.Sprintf("dismiss %s %d %s", id, revision, rv.ID))
+	}
+
+	return nil
+}
+
 func (f fakeRulings) Revise(
 	_ context.Context, id string, base int, rv rulings.Reviewer, question, answer, note string,
 ) error {
@@ -372,6 +390,7 @@ func TestReviewQueue(t *testing.T) {
 			Status:    "draft",
 			ImportKey: "sheet:2",
 			Revisions: 1,
+			First:     rulings.ChangeNew,
 			Latest: rulings.Revision{
 				Number: 1,
 				Change: "new",
@@ -464,7 +483,7 @@ func TestRulingPageReview(t *testing.T) {
 
 	draft := rulings.Ruling{
 		ID: rulingID, Kind: "commentary", Authority: "community", Status: "draft",
-		ImportKey: "sheet:2", Revisions: 1,
+		ImportKey: "sheet:2", Revisions: 1, First: rulings.ChangeNew,
 		Latest: rulings.Revision{Number: 1, Change: "new", Content: rulings.Content{
 			Answer: "Anger readies.",
 		}},
@@ -481,6 +500,7 @@ func TestRulingPageReview(t *testing.T) {
 
 	body := getAs(h, page, judge).Body.String()
 	for _, want := range []string{
+		"<h1>New Commentary</h1>",
 		"New ruling proposal. Archon Arcana does not have it yet",
 		`href="https://example.com/9"`,
 		"<p>A: Yes.</p>",
@@ -498,6 +518,19 @@ func TestRulingPageReview(t *testing.T) {
 
 	if strings.Contains(body, "<h2>History</h2>") {
 		t.Error("a ruling with one revision shows a history")
+	}
+
+	if !strings.Contains(
+		body,
+		`id="edit-form" class="queue-form" method="post" action="/rulings/review/`+
+			rulingID+`/edit" hidden`,
+	) {
+		t.Error("the edit form is open without a press of the button")
+	}
+
+	if b := getAs(h, page+"?error=same", judge).Body.String(); strings.Contains(b,
+		`/edit" hidden`) || !strings.Contains(b, "The edit does not change the text.") {
+		t.Error("the edit form is closed after an error")
 	}
 
 	// An editor has no step on a draft, but can still propose a change.
@@ -530,6 +563,12 @@ func TestRulingPageReview(t *testing.T) {
 		{"stale edit", page + "/edit",
 			url.Values{"revision": {"2"}, "answer": {"New."}, "from": {"ruling"}},
 			page + "?error=stale"},
+		{"dismiss", page + "/dismiss",
+			url.Values{"revision": {"1"}, "from": {"ruling"}},
+			page + "?done=dismissed"},
+		{"stale dismiss", page + "/dismiss",
+			url.Values{"revision": {"2"}, "from": {"queue"}},
+			"/rulings/queue?error=stale"},
 	}
 
 	for _, tc := range cases {
@@ -539,7 +578,8 @@ func TestRulingPageReview(t *testing.T) {
 		}
 	}
 
-	if len(edits) != 1 || edits[0] != rulingID+" 1 |Anger readies a creature.|Clearer. u1" {
+	if len(edits) != 2 || edits[0] != rulingID+" 1 |Anger readies a creature.|Clearer. u1" ||
+		edits[1] != "dismiss "+rulingID+" 1 u1" {
 		t.Errorf("edits %q", edits)
 	}
 
@@ -556,7 +596,7 @@ func TestBotAssessments(t *testing.T) {
 	}
 
 	store := fakeRulings{reported: &[]rulings.Server{}, list: []rulings.Ruling{{
-		ID: rulingID, Kind: "commentary", Status: "draft", Revisions: 1,
+		ID: rulingID, Kind: "commentary", Status: "draft", Revisions: 1, First: rulings.ChangeNew,
 		Latest: rulings.Revision{Number: 1, Change: rulings.ChangeNew, Content: rulings.Content{
 			Question: "Does [[Anger]] ready?", Answer: "Yes.",
 		}},
@@ -616,7 +656,9 @@ func TestBotAssessments(t *testing.T) {
 		out.Items[0].URL != "https://learn.keyforge.cards/rulings/review/"+rulingID ||
 		!strings.HasPrefix(out.Items[0].Why, "New ruling proposal.") ||
 		out.Items[0].OriginTitle != "Bad Penny Press: Issue #9" ||
-		out.Items[0].OriginURL != "https://example.com/9" {
+		out.Items[0].OriginURL != "https://example.com/9" ||
+		out.Items[0].Label != "New Commentary" || out.Items[0].Proposal != "new" ||
+		out.Items[0].Revision != 1 || out.Items[0].AnswerDiff != nil {
 		t.Errorf("items %+v", out.Items)
 	}
 }

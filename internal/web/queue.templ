@@ -20,9 +20,10 @@ templ QueuePage(v PageView, q QueueView) {
 				@stepLine(q.Role, q.Approvals)
 				@rulingCard(q.Item, true)
 				@whyBox(q.Item)
+				@diffBox(q.Item)
 				@reviewList(q.Reviews)
 				@verdictForm(q.Item, "queue")
-				@editForm(q.Item, "queue")
+				@editForm(q.Item, "queue", q.EditOpen)
 				@relatedList(q.Related)
 			}
 		</div>
@@ -75,6 +76,39 @@ templ whyBox(r RulingItem) {
 	</section>
 }
 
+// diffBox shows the word changes of the newest revision from its base.
+templ diffBox(r RulingItem) {
+	if r.Changes() {
+		<section class="ruling-diff">
+			<h2>What changes</h2>
+			if rulings.Changed(r.QuestionDiff) {
+				<p class="ruling-q"><strong>Q:</strong> @diffText(r.QuestionDiff)</p>
+			}
+			if rulings.Changed(r.AnswerDiff) {
+				<p class="ruling-a">
+					if r.Latest.Question != "" {
+						<strong>A:</strong>
+					}
+					@diffText(r.AnswerDiff)
+				</p>
+			}
+		</section>
+	}
+}
+
+templ diffText(parts []rulings.DiffPart) {
+	for _, p := range parts {
+		switch p.Op {
+			case rulings.DiffDelete:
+				<del>{ p.Text }</del>
+			case rulings.DiffInsert:
+				<ins>{ p.Text }</ins>
+			default:
+				{ p.Text }
+		}
+	}
+}
+
 // verdictForm records a verdict on the newest revision. from is the page to
 // come back to: "queue" or "ruling".
 templ verdictForm(r RulingItem, from string) {
@@ -93,12 +127,21 @@ templ verdictForm(r RulingItem, from string) {
 	</form>
 }
 
-// editForm saves new wording as a new revision.
-templ editForm(r RulingItem, from string) {
+// editForm saves new wording as a new revision. A button opens it. It is
+// open after an error of the form.
+templ editForm(r RulingItem, from string, open bool) {
 	<section class="ruling-edit" id="edit">
-		<h2>Propose a change</h2>
-		<p class="small muted">Your text becomes a new revision. It needs { itoa(rulings.JudgeApprovals) } new judge approvals, and the approvals of the old revision do not count.</p>
-		<form class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/edit") }>
+		<button
+			type="button"
+			class="button"
+			data-reveal="edit-form"
+			aria-controls="edit-form"
+			aria-expanded={ boolText(open) }
+			hidden?={ open }
+		>Propose a change</button>
+		<form id="edit-form" class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/edit") } hidden?={ !open }>
+			<h2>Propose a change</h2>
+			<p class="small muted">Your text becomes a new revision. It needs { itoa(rulings.JudgeApprovals) } new judge approvals, and the approvals of the old revision do not count.</p>
 			<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
 			<input type="hidden" name="from" value={ from }/>
 			if r.Latest.RawQuestion != "" {
@@ -120,10 +163,23 @@ templ editForm(r RulingItem, from string) {
 				<input name="note" type="text" placeholder="What the change fixes" autocomplete="off"/>
 			</label>
 			<div class="queue-actions">
-				<button type="submit" class="button">Save the change</button>
+				<button type="submit" class="button primary">Save the change</button>
+				<button type="button" class="button" data-reveal="edit-form" aria-controls="edit-form">Cancel</button>
 			</div>
 		</form>
 	</section>
+}
+
+// dismissForm dismisses the requests for changes of the newest revision.
+templ dismissForm(r RulingItem, from string) {
+	<form class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/dismiss") }>
+		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
+		<input type="hidden" name="from" value={ from }/>
+		<p class="queue-step">A reviewer asked for changes, so the ruling waits. Propose a change, or dismiss the request if the ruling is fine as it is.</p>
+		<div class="queue-actions">
+			<button type="submit" class="button">Dismiss the request for changes</button>
+		</div>
+	</form>
 }
 
 // relatedList shows the other rulings on the cards of a ruling.
@@ -148,6 +204,9 @@ templ reviewList(reviews []ReviewItem) {
 			for _, r := range reviews {
 				<li>
 					{ r.Reviewer } ({ r.Role }) { r.Verdict } revision { itoa(r.Revision) } · { r.Created }
+					if r.Dismissed != "" {
+						· dismissed by { r.Dismissed }
+					}
 					if r.Note != "" {
 						<br/>
 						{ r.Note }

@@ -46,6 +46,10 @@ type Review struct {
 	Verdict      string
 	Note         string
 	CreatedAt    time.Time
+	// DismissedName and DismissedAt are set for a "changes" verdict that a
+	// judge or an editor dismissed.
+	DismissedName string
+	DismissedAt   *time.Time
 }
 
 // Queued is the next ruling for a reviewer and the step it waits for.
@@ -82,7 +86,7 @@ const queueQuery = `WITH q AS (
 	  AND NOT EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews d
 	                  WHERE d.ruling_id = r.id AND d.revision = v.number
 	                    AND ((d.reviewer_id = $1 AND d.verdict <> 'skip')
-	                         OR d.verdict = 'changes'))
+	                         OR (d.verdict = 'changes' AND d.dismissed_at IS NULL)))
 )
 SELECT q.id, q.approvals, count(*) OVER () FROM q
 JOIN keyforge_learn.rulings r ON r.id = q.id
@@ -267,7 +271,8 @@ func (s *Store) Reviews(ctx context.Context, id string) ([]Review, error) {
 	}
 
 	rows, err := s.db.Query(ctx,
-		`SELECT revision, reviewer_id, reviewer_name, role, verdict, note, created_at
+		`SELECT revision, reviewer_id, reviewer_name, role, verdict, note, created_at,
+		        coalesce(dismissed_name, ''), dismissed_at
 		 FROM keyforge_learn.ruling_reviews WHERE ruling_id = $1
 		 ORDER BY created_at DESC`, id)
 	if err != nil {
@@ -278,7 +283,7 @@ func (s *Store) Reviews(ctx context.Context, id string) ([]Review, error) {
 		var v Review
 
 		err := row.Scan(&v.Revision, &v.ReviewerID, &v.ReviewerName, &v.Role, &v.Verdict, &v.Note,
-			&v.CreatedAt)
+			&v.CreatedAt, &v.DismissedName, &v.DismissedAt)
 
 		return v, err
 	})
@@ -301,7 +306,8 @@ JOIN LATERAL (SELECT number FROM keyforge_learn.ruling_revisions x
               WHERE x.ruling_id = r.id ORDER BY x.number DESC LIMIT 1) v ON true
 WHERE r.status IN ('draft', 'in_review')
   AND NOT EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews d
-                  WHERE d.ruling_id = r.id AND d.revision = v.number AND d.verdict = 'changes')
+                  WHERE d.ruling_id = r.id AND d.revision = v.number
+                    AND d.verdict = 'changes' AND d.dismissed_at IS NULL)
 ORDER BY CASE WHEN r.status = 'in_review' THEN 0 ELSE 1 END, approvals DESC, r.created_at,
 	nullif(split_part(r.import_key, ':', 2), '')::int`
 
@@ -408,7 +414,7 @@ func StepFor(r Ruling, reviews []Review, rv Reviewer) Step {
 		}
 
 		switch {
-		case v.Verdict == VerdictChanges:
+		case v.Verdict == VerdictChanges && v.DismissedAt == nil:
 			st.Changes = true
 		case v.Role == RoleJudge && v.Verdict == VerdictApprove:
 			st.Approvals++
@@ -426,9 +432,11 @@ func StepFor(r Ruling, reviews []Review, rv Reviewer) Step {
 	return st
 }
 
-// Revise saves new wording for a ruling in review as a new revision by the
-// reviewer. The new revision needs its own approvals, so the ruling goes
-// back to draft. base is the revision that the reviewer edited.
+// Revise saves new wording for a ruling as a new revision by the reviewer.
+// The new revision needs its own approvals, so the ruling goes back to
+// draft. The Archon Arcana export keeps the old block of a published ruling
+// until the edit is published. base is the revision that the reviewer
+// edited. A withdrawn ruling cannot change.
 func (s *Store) Revise(
 	ctx context.Context,
 	id string,
@@ -454,7 +462,7 @@ func (s *Store) Revise(
 			return fmt.Errorf("find the ruling: %w", err)
 		}
 
-		if status != StatusDraft && status != StatusInReview {
+		if status == StatusWithdrawn {
 			return ErrNotYourStep
 		}
 
@@ -491,6 +499,59 @@ func (s *Store) Revise(
 			id)
 		if err != nil {
 			return fmt.Errorf("update the ruling: %w", err)
+		}
+
+		return nil
+	})
+}
+
+// DismissChanges dismisses the "changes" verdicts on the newest revision of
+// a ruling, so that it waits for the review again. Each judge and editor can
+// dismiss them.
+func (s *Store) DismissChanges(ctx context.Context, id string, revision int, rv Reviewer) error {
+	if !isUUID(id) {
+		return ErrNotFound
+	}
+
+	if !rv.Judge && !rv.Editor {
+		return ErrNotYourStep
+	}
+
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var status string
+
+		err := tx.QueryRow(ctx,
+			`SELECT status FROM keyforge_learn.rulings WHERE id = $1 FOR UPDATE`, id,
+		).Scan(&status)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+
+		if err != nil {
+			return fmt.Errorf("find the ruling: %w", err)
+		}
+
+		latest, err := latestRevision(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+
+		if latest.Number != revision {
+			return ErrStale
+		}
+
+		tag, err := tx.Exec(ctx,
+			`UPDATE keyforge_learn.ruling_reviews
+			 SET dismissed_by = $3, dismissed_name = $4, dismissed_at = now()
+			 WHERE ruling_id = $1 AND revision = $2 AND verdict = 'changes'
+			   AND dismissed_at IS NULL`,
+			id, revision, rv.ID, rv.Name)
+		if err != nil {
+			return fmt.Errorf("dismiss the changes: %w", err)
+		}
+
+		if tag.RowsAffected() == 0 {
+			return ErrNotYourStep
 		}
 
 		return nil

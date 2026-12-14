@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"time"
 
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
@@ -17,11 +18,13 @@ type ReviewItem struct {
 	Verdict  string
 	Note     string
 	Created  string
+	// Dismissed names who dismissed a "changes" verdict, or is empty.
+	Dismissed string
 }
 
 // NewReviewItem makes the view of a verdict.
 func NewReviewItem(v rulings.Review) ReviewItem {
-	return ReviewItem{
+	out := ReviewItem{
 		Revision: v.Revision,
 		Reviewer: v.ReviewerName,
 		Role:     v.Role,
@@ -29,6 +32,12 @@ func NewReviewItem(v rulings.Review) ReviewItem {
 		Note:     v.Note,
 		Created:  v.CreatedAt.UTC().Format(time.DateOnly),
 	}
+
+	if v.DismissedAt != nil {
+		out.Dismissed = cmp.Or(v.DismissedName, "a reviewer")
+	}
+
+	return out
 }
 
 // QueueView is the queue page: the next ruling and the step it waits for.
@@ -48,6 +57,19 @@ type QueueView struct {
 	Tabs Tabs
 	// Related are other rulings on the cards of the ruling.
 	Related []RulingItem
+	// EditOpen shows the edit form open, after an error of the form.
+	EditOpen bool
+}
+
+// EditErrors are the error codes of the edit form.
+var EditErrors = map[string]bool{"same": true, "empty": true}
+
+func boolText(b bool) string {
+	if b {
+		return "true"
+	}
+
+	return "false"
 }
 
 // Needed is the number of judge approvals that a draft needs.
@@ -69,6 +91,7 @@ var QueueDone = map[string]string{
 	rulings.StatusPublished: "Saved. The ruling is published.",
 	"later":                 "Saved. The ruling moved to the back of your queue.",
 	"edited":                "Saved. Your edit is a new revision, and it needs new judge approvals.",
+	"dismissed":             "Saved. The request for changes is dismissed, and the ruling waits for the review again.",
 }
 
 func verdictLabel(v string) string {

@@ -28,6 +28,25 @@ type Ruling struct {
 	Revisions int
 	Latest    Revision
 	Origin    Origin
+	// First is the change of the first revision: ChangeNew for a proposal,
+	// ChangeImport for a ruling from Archon Arcana.
+	First string
+	// Base is the revision that the newest revision changes, or 0. For an
+	// imported ruling it is the newest import, the text on Archon Arcana.
+	// For a proposal it is the revision before the newest.
+	Base         int
+	BaseQuestion string
+	BaseAnswer   string
+}
+
+// Proposal is "new" for a ruling that Archon Arcana does not have, and
+// "edit" for a change of a ruling that it has.
+func (r Ruling) Proposal() string {
+	if r.First == ChangeNew {
+		return "new"
+	}
+
+	return "edit"
 }
 
 // Revision is one version of a ruling.
@@ -263,18 +282,21 @@ const revisionColumns = `v.number, v.change, coalesce(v.author_id, ''), v.note, 
 // revisionFields is the number of columns in revisionColumns.
 const revisionFields = 14
 
-func scanRevision(row pgx.Row, extra ...any) (Revision, error) {
+// scanRevision reads the revisionColumns of a row. before and after are the
+// columns of the row around them.
+func scanRevision(row pgx.Row, before []any, after ...any) (Revision, error) {
 	var (
 		v       Revision
 		ruledOn *time.Time
 	)
 
-	dest := make([]any, 0, len(extra)+revisionFields)
-	dest = append(dest, extra...)
+	dest := make([]any, 0, len(before)+revisionFields+len(after))
+	dest = append(dest, before...)
 	dest = append(dest,
 		&v.Number, &v.Change, &v.AuthorID, &v.Note, &v.CreatedAt,
 		&v.Question, &v.Answer, &ruledOn, &v.DateRaw, &v.AAType, &v.AASource, &v.AAPages,
 		&v.AAOption1, &v.Cards)
+	dest = append(dest, after...)
 
 	if err := row.Scan(dest...); err != nil {
 		return Revision{}, err
@@ -291,7 +313,7 @@ func scanRevision(row pgx.Row, extra ...any) (Revision, error) {
 func latestRevision(ctx context.Context, tx pgx.Tx, rulingID string) (Revision, error) {
 	v, err := scanRevision(tx.QueryRow(ctx,
 		`SELECT `+revisionColumns+` FROM keyforge_learn.ruling_revisions v
-		 WHERE v.ruling_id = $1 ORDER BY v.number DESC LIMIT 1`, rulingID))
+		 WHERE v.ruling_id = $1 ORDER BY v.number DESC LIMIT 1`, rulingID), nil)
 	if err != nil {
 		return Revision{}, fmt.Errorf("read the newest revision: %w", err)
 	}
@@ -304,7 +326,8 @@ func latestRevision(ctx context.Context, tx pgx.Tx, rulingID string) (Revision, 
 func lastImported(ctx context.Context, tx pgx.Tx, rulingID string) (Revision, error) {
 	v, err := scanRevision(tx.QueryRow(ctx,
 		`SELECT `+revisionColumns+` FROM keyforge_learn.ruling_revisions v
-		 WHERE v.ruling_id = $1 AND v.author_id IS NULL ORDER BY v.number DESC LIMIT 1`, rulingID))
+		 WHERE v.ruling_id = $1 AND v.author_id IS NULL ORDER BY v.number DESC LIMIT 1`, rulingID),
+		nil)
 	if err != nil {
 		return Revision{}, fmt.Errorf("read the newest imported revision: %w", err)
 	}
@@ -317,16 +340,25 @@ const rulingQuery = `SELECT r.id, r.kind, r.authority, r.status, coalesce(r.impo
 	r.updated_at, r.origin_title, r.origin_url, r.origin_text,
 	(SELECT count(*) FROM keyforge_learn.ruling_revisions n WHERE n.ruling_id = r.id),
 	` + revisionColumns + `
+	, f.change, coalesce(b.number, 0), coalesce(b.question, ''), coalesce(b.answer, '')
 	FROM keyforge_learn.rulings r
 	JOIN LATERAL (SELECT * FROM keyforge_learn.ruling_revisions x
-	              WHERE x.ruling_id = r.id ORDER BY x.number DESC LIMIT 1) v ON true`
+	              WHERE x.ruling_id = r.id ORDER BY x.number DESC LIMIT 1) v ON true
+	JOIN keyforge_learn.ruling_revisions f ON f.ruling_id = r.id AND f.number = 1
+	LEFT JOIN LATERAL (SELECT number, question, answer FROM keyforge_learn.ruling_revisions y
+	                   WHERE y.ruling_id = r.id AND y.number < v.number
+	                     AND (f.change = 'new' OR y.author_id IS NULL)
+	                   ORDER BY y.number DESC LIMIT 1) b ON true`
 
 func scanRuling(row pgx.Row) (Ruling, error) {
 	var r Ruling
 
 	v, err := scanRevision(row,
-		&r.ID, &r.Kind, &r.Authority, &r.Status, &r.ImportKey, &r.UpdatedAt,
-		&r.Origin.Title, &r.Origin.URL, &r.Origin.Text, &r.Revisions)
+		[]any{
+			&r.ID, &r.Kind, &r.Authority, &r.Status, &r.ImportKey, &r.UpdatedAt,
+			&r.Origin.Title, &r.Origin.URL, &r.Origin.Text, &r.Revisions,
+		},
+		&r.First, &r.Base, &r.BaseQuestion, &r.BaseAnswer)
 	if err != nil {
 		return Ruling{}, err
 	}
@@ -430,7 +462,7 @@ func (s *Store) Get(ctx context.Context, id string) (Ruling, []Revision, error) 
 	var revs []Revision
 
 	for rows.Next() {
-		v, err := scanRevision(rows)
+		v, err := scanRevision(rows, nil)
 		if err != nil {
 			return Ruling{}, nil, fmt.Errorf("read a revision: %w", err)
 		}

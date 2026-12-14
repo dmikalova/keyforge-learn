@@ -61,6 +61,46 @@ type RulingItem struct {
 	Revisions int
 	Latest    RevisionItem
 	Origin    OriginItem
+	// Proposal is "new" or "edit": see rulings.Ruling.Proposal.
+	Proposal string
+	// Base is the revision that the diffs start from, or 0.
+	Base int
+	// QuestionDiff and AnswerDiff are the word changes from Base.
+	QuestionDiff []rulings.DiffPart
+	AnswerDiff   []rulings.DiffPart
+}
+
+// Label names the ruling by what it is in the review, such as "New
+// Commentary" or "Edit FAQ". A ruling out of the review has its kind only.
+func (r RulingItem) Label() string {
+	kind := rulingKindLabel(r.Kind)
+	if r.Status != rulings.StatusDraft && r.Status != rulings.StatusInReview {
+		return kind
+	}
+
+	if r.Proposal == "new" {
+		return "New " + kind
+	}
+
+	return "Edit " + kind
+}
+
+// Changes reports whether the diffs from Base change the text.
+func (r RulingItem) Changes() bool {
+	return r.Base > 0 && (rulings.Changed(r.QuestionDiff) || rulings.Changed(r.AnswerDiff))
+}
+
+func rulingKindLabel(k string) string {
+	switch k {
+	case rulings.KindFAQ:
+		return "FAQ"
+	case rulings.KindRuling:
+		return "FFG Ruling"
+	case rulings.KindCommentary:
+		return "Commentary"
+	}
+
+	return k
 }
 
 // OriginItem is the source text that a proposal rewrites.
@@ -82,27 +122,36 @@ type RulingView struct {
 	Editable bool
 	Error    string
 	Done     string
+	// EditOpen shows the edit form open, after an error of the form.
+	EditOpen bool
 }
 
 // Why says how the newest revision came to be.
 func (r RulingItem) Why() string {
 	n := r.Latest.Number
+	from := "revision " + itoa(r.Base)
 
-	switch r.Latest.Change {
-	case rulings.ChangeNew:
-		return "New ruling proposal. Archon Arcana does not have it yet, so it is not an edit " +
-			"of a ruling there."
-	case rulings.ChangeImport:
-		return "Imported from Archon Arcana without a change."
-	case rulings.ChangeWording:
-		return "Revision " + itoa(n) + " changes the wording of revision " + itoa(n-1) +
-			". The history shows both."
-	case rulings.ChangeMetadata:
-		return "Revision " + itoa(n) + " changes the cards, the date or the source of revision " +
-			itoa(n-1) + ". The wording is the same."
+	if r.Proposal == "edit" {
+		from = "the Archon Arcana text (revision " + itoa(r.Base) + ")"
 	}
 
-	return ""
+	switch {
+	case n == 1 && r.Proposal == "new":
+		return "New ruling proposal. Archon Arcana does not have it yet, so it is not an edit " +
+			"of a ruling there."
+	case n == 1:
+		return "Imported from Archon Arcana without a change."
+	case r.Latest.Change == rulings.ChangeImport:
+		return "Archon Arcana changed this ruling. The import added revision " + itoa(n) + "."
+	case r.Latest.Change == rulings.ChangeMetadata:
+		return "Revision " + itoa(n) + " changes the cards, the date or the source. The wording " +
+			"is the same."
+	case r.Proposal == "new":
+		return "New ruling proposal, revision " + itoa(n) + ". What changes shows the change " +
+			"from " + from + "."
+	}
+
+	return "Edit of a ruling on Archon Arcana. What changes shows the change from " + from + "."
 }
 
 // RevisionItem is one revision as the review shows it.
@@ -178,6 +227,12 @@ func NewRulingItem(r rulings.Ruling, snap *cards.Snapshot) RulingItem {
 			URL:        r.Origin.URL,
 			Paragraphs: lines(r.Origin.Text),
 		},
+		Proposal: r.Proposal(),
+		Base:     r.Base,
+		QuestionDiff: rulings.Diff(
+			rulings.Plain(r.BaseQuestion), rulings.Plain(r.Latest.Question),
+		),
+		AnswerDiff: rulings.Diff(rulings.Plain(r.BaseAnswer), rulings.Plain(r.Latest.Answer)),
 	}
 }
 

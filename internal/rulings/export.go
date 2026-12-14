@@ -50,11 +50,11 @@ func PageByKey(key string) (AAPage, bool) {
 	return AAPage{}, false
 }
 
-const aaBase = "https://archonarcana.com/"
+const aaBase = "https://www.archonarcana.com/"
 
 // URL is the address of the page on Archon Arcana.
 func (p AAPage) URL() string {
-	return aaBase + url.PathEscape(strings.ReplaceAll(p.Title, " ", "_"))
+	return aaBase + "wiki/" + url.PathEscape(strings.ReplaceAll(p.Title, " ", "_"))
 }
 
 // EditURL is the address of the source editor of the page.

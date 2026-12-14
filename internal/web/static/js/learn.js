@@ -570,3 +570,25 @@
     });
   }
 })();
+
+// A button with data-reveal="<id>" shows or hides the element with that id,
+// such as the edit form of a ruling. The opener hides while the form shows.
+(() => {
+  "use strict";
+
+  for (const b of document.querySelectorAll("[data-reveal]")) {
+    b.addEventListener("click", () => {
+      const target = document.getElementById(b.dataset.reveal);
+      if (!target) return;
+      const open = target.hidden;
+      target.hidden = !open;
+      for (const x of document.querySelectorAll(`[data-reveal="${b.dataset.reveal}"]`)) {
+        if (x.hasAttribute("aria-expanded")) {
+          x.setAttribute("aria-expanded", String(open));
+          x.hidden = open;
+        }
+      }
+      if (open) target.querySelector("textarea, input:not([type=hidden])")?.focus();
+    });
+  }
+})();

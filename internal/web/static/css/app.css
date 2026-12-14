@@ -1884,6 +1884,18 @@ ol.steps li::before {
   border-radius: 0.5rem;
 }
 
+.ruling-diff del {
+  background: var(--error-container);
+  color: var(--on-error-container);
+  text-decoration: line-through;
+}
+
+.ruling-diff ins {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  text-decoration: none;
+}
+
 .ruling-why {
   margin: 1rem 0;
 }

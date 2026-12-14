@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 )
 
 func draft(key string) Imported {
@@ -178,6 +179,38 @@ func TestReviewFlow(t *testing.T) {
 		t.Fatalf("waiting %+v, %v", w, err)
 	}
 
+	// A dismissal of the changes puts the ruling back in the queues. The
+	// judge who asked for changes has given a verdict already.
+	if err := s.DismissChanges(ctx, other, 2, ed); !errors.Is(err, ErrStale) {
+		t.Fatalf("a dismissal of an old revision: %v", err)
+	}
+
+	if err := s.DismissChanges(ctx, other, 1, Reviewer{ID: "x"}); !errors.Is(err, ErrNotYourStep) {
+		t.Fatalf("a dismissal without a role: %v", err)
+	}
+
+	if err := s.DismissChanges(ctx, other, 1, ed); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.DismissChanges(ctx, other, 1, ed); !errors.Is(err, ErrNotYourStep) {
+		t.Fatalf("a second dismissal: %v", err)
+	}
+
+	if q := next(j1); q.Ruling.ID != other {
+		t.Fatalf("j1 after the dismissal %+v", q)
+	}
+
+	if _, err := s.Next(ctx, j2); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("the judge who asked for changes got the ruling again: %v", err)
+	}
+
+	dis, err := s.Reviews(ctx, other)
+	if err != nil || len(dis) != 1 || dis[0].DismissedName != "Editor" ||
+		dis[0].DismissedAt == nil {
+		t.Fatalf("dismissed reviews %+v, %v", dis, err)
+	}
+
 	revs, err := s.Reviews(ctx, id)
 	if err != nil || len(revs) != 3 || revs[0].Role != RoleEditor || revs[1].Note != "Good." ||
 		revs[1].ReviewerName != "Judge Two" {
@@ -210,6 +243,10 @@ func TestStepFor(t *testing.T) {
 		{"changes asked", []Review{
 			{Revision: 2, ReviewerID: "x", Role: RoleJudge, Verdict: VerdictChanges},
 		}, Step{Changes: true}},
+		{"changes dismissed", []Review{
+			{Revision: 2, ReviewerID: "x", Role: RoleJudge, Verdict: VerdictChanges,
+				DismissedAt: &time.Time{}},
+		}, Step{Role: RoleJudge}},
 	}
 
 	for _, tc := range cases {
@@ -267,7 +304,8 @@ func TestRevise(t *testing.T) {
 	}
 
 	r, revs, err := s.Get(ctx, id)
-	if err != nil || len(revs) != 2 || r.Status != StatusDraft ||
+	if err != nil || len(revs) != 2 || r.Status != StatusDraft || r.First != ChangeNew ||
+		r.Proposal() != "new" || r.Base != 1 || r.BaseAnswer != "A note on sheet:4" ||
 		r.Latest.Answer != "A better note." || r.Latest.Change != ChangeWording ||
 		r.Latest.AuthorID != "j2" || r.Latest.Note != "Clearer." {
 		t.Fatalf("after the edit %+v, %d revisions, %v", r, len(revs), err)
@@ -287,6 +325,38 @@ func TestRevise(t *testing.T) {
 	im.Origin.Text = "Q: B?"
 	if st, err := s.Import(ctx, []Imported{im}); err != nil || st.Same != 1 {
 		t.Fatalf("import after the edit %+v, %v", st, err)
+	}
+}
+
+func TestReviseImported(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+
+	if _, err := s.Import(ctx, []Imported{imported("aa-commentary:1", "Old text.")}); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := s.List(ctx, Filter{Text: "Old text."})
+	if err != nil || len(list) != 1 || list[0].Proposal() != "edit" || list[0].Base != 0 {
+		t.Fatalf("list %+v, %v", list, err)
+	}
+
+	id := list[0].ID
+	ed := Reviewer{ID: "e1", Name: "Editor", Editor: true}
+
+	if err := s.Revise(ctx, id, 1, ed, "Q aa-commentary:1", "New text.", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Revise(ctx, id, 2, ed, "Q aa-commentary:1", "Newer text.", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	// The base of an edit is the text on Archon Arcana: the import.
+	r, _, err := s.Get(ctx, id)
+	if err != nil || r.Status != StatusDraft || r.Proposal() != "edit" || r.Base != 1 ||
+		r.BaseAnswer != "Old text." || r.Latest.Answer != "Newer text." {
+		t.Fatalf("after the edits %+v, %v", r, err)
 	}
 }
 

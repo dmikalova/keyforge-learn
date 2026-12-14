@@ -36,6 +36,16 @@ type Assessment struct {
 	// rewrites.
 	OriginTitle string `json:"origin_title,omitempty"`
 	OriginURL   string `json:"origin_url,omitempty"`
+	// Label names the ruling in the review, such as "New Commentary".
+	Label string `json:"label"`
+	// Proposal is "new" or "edit".
+	Proposal string `json:"proposal"`
+	// Revision is the number of the newest revision.
+	Revision int `json:"revision"`
+	// QuestionDiff and AnswerDiff are the word changes of the newest
+	// revision, for a revision that changes the wording.
+	QuestionDiff []rulings.DiffPart `json:"question_diff,omitempty"`
+	AnswerDiff   []rulings.DiffPart `json:"answer_diff,omitempty"`
 }
 
 // botRoutes adds the bot API. It needs the bot secret and a store.
@@ -131,6 +141,11 @@ func (s *Server) assessments(w http.ResponseWriter, r *http.Request) {
 			Cards: make([]string, 0, len(item.Latest.Cards)),
 			URL:   siteURL + web.RulingURL(q.Ruling.ID),
 			Why:   item.Why(), OriginTitle: item.Origin.Title, OriginURL: item.Origin.URL,
+			Label: item.Label(), Proposal: item.Proposal, Revision: item.Latest.Number,
+		}
+
+		if item.Changes() {
+			a.QuestionDiff, a.AnswerDiff = item.QuestionDiff, item.AnswerDiff
 		}
 
 		for _, c := range item.Latest.Cards {
