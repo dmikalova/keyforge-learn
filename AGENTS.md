@@ -63,14 +63,19 @@ stub in `accountStubs` for a new live URL of a page.
 - **Import the rulings with `cmd/rulings-import`.** It reads
   `../keyforge-data/sources/rulings`. Without `-write` it only counts. With
   `-write` it writes to `LEARN_DATABASE_URL`. A second run adds a revision
-  only for a changed ruling, and it never changes a draft or in_review
-  status.
+  only for a changed ruling. Archon Arcana is the source of truth: a changed
+  block publishes at once, also over an edit in the review. The import moves
+  the import keys first, so a block that Archon Arcana added or removed does
+  not shift them.
 - **Read Archon Arcana as raw wikitext.** A normal page sends a script to a
   bot challenge. The API is at `/w139/api.php`. See
   [docs/archon-arcana.md](docs/archon-arcana.md) for the addresses and the
   bot account.
 - **Keep the FAQ of the master rulebook word for word.** A ruling with the
   authority `mbr` gets no wording change.
+- **Publish the rulings for the other sites as one JSON file.** Learn writes
+  it to the public bucket. See [docs/rulings-feed.md](docs/rulings-feed.md)
+  for the format and the rules for readers.
 
 - **The guide is for a new player.** Keep a chapter short. Explain a word
   the first time it is used. Link to the glossary for detail.

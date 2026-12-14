@@ -17,6 +17,7 @@ import (
 
 	"github.com/dmikalova/keyforge-learn/internal/cards"
 	"github.com/dmikalova/keyforge-learn/internal/content"
+	"github.com/dmikalova/keyforge-learn/internal/feed"
 	"github.com/dmikalova/keyforge-learn/internal/groups"
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 	"github.com/dmikalova/keyforge-learn/internal/server"
@@ -27,6 +28,9 @@ const (
 	shutdownTimeout   = 20 * time.Second
 	defaultPort       = "8080"
 	datasetTimeout    = 60 * time.Second
+	// feedPeriod is how often the rulings feed checks for a change that no
+	// request of this instance made, such as an import or another instance.
+	feedPeriod = 10 * time.Minute
 )
 
 func main() {
@@ -116,6 +120,16 @@ func run() error {
 		defer rs.Close()
 
 		store = rs
+
+		// The other keyforge.cards sites read the published rulings from
+		// the public bucket. Without a bucket, as in local work, the feed
+		// is off.
+		if bucket := os.Getenv("RULINGS_FEED_BUCKET"); bucket != "" {
+			pub := feed.NewPublisher(rs, feed.GCS{Bucket: bucket}, feedPeriod, log)
+			store = server.NotifyChanges(rs, pub.Kick)
+
+			go pub.Run(ctx)
+		}
 	} else {
 		log.Warn("no database URL: the rulings review is off")
 	}

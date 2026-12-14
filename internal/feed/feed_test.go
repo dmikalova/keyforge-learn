@@ -1,0 +1,131 @@
+package feed
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"mime"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
+)
+
+type fakeSource struct{ list *[]rulings.Ruling }
+
+func (f fakeSource) Published(context.Context) ([]rulings.Ruling, error) { return *f.list, nil }
+
+type fakeSink struct{ puts *[][]byte }
+
+func (f fakeSink) Put(_ context.Context, data []byte) error {
+	*f.puts = append(*f.puts, data)
+
+	return nil
+}
+
+func ruling(answer string) rulings.Ruling {
+	day := time.Date(2024, 3, 5, 0, 0, 0, 0, time.UTC)
+
+	return rulings.Ruling{
+		ID: "r1", Kind: rulings.KindFAQ, Authority: rulings.AuthorityMBR,
+		Latest: rulings.Revision{Content: rulings.Content{
+			Question: "Does [[Anger]] ready?", Answer: answer, RuledOn: &day,
+			Cards: []string{"anger"},
+		}},
+	}
+}
+
+func TestBuild(t *testing.T) {
+	f := Build([]rulings.Ruling{ruling("Yes, see [[Rule of Six|the rule]].")}, time.Now())
+
+	r := f.Rulings[0]
+	if f.Version != Version || r.Question != "Does Anger ready?" ||
+		r.Answer != "Yes, see the rule." ||
+		r.AnswerWiki != "Yes, see [[Rule of Six|the rule]]." ||
+		r.Date != "2024-03-05" ||
+		len(r.Cards) != 1 ||
+		r.Kind != "faq" {
+		t.Errorf("ruling = %+v", r)
+	}
+}
+
+func TestPublisher(t *testing.T) {
+	list := []rulings.Ruling{ruling("Yes.")}
+
+	var puts [][]byte
+
+	p := NewPublisher(fakeSource{&list}, fakeSink{&puts}, time.Hour, slog.New(slog.DiscardHandler))
+	ctx := context.Background()
+
+	for range 2 {
+		if err := p.Publish(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if len(puts) != 1 {
+		t.Fatalf("puts = %d, want 1 for the same rulings", len(puts))
+	}
+
+	list[0].Latest.Answer = "No."
+	if err := p.Publish(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	var f File
+	if err := json.Unmarshal(
+		puts[len(puts)-1],
+		&f,
+	); err != nil || len(puts) != 2 ||
+		f.Rulings[0].Answer != "No." {
+		t.Errorf("puts = %d, file = %+v, %v", len(puts), f, err)
+	}
+}
+
+func TestGCSPut(t *testing.T) {
+	var meta map[string]string
+
+	var data, auth string
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/token" {
+			if r.Header.Get("Metadata-Flavor") != "Google" {
+				http.Error(w, "no flavor", http.StatusForbidden)
+
+				return
+			}
+
+			_, _ = io.WriteString(w, `{"access_token":"tok"}`)
+
+			return
+		}
+
+		auth = r.Header.Get("Authorization")
+
+		_, params, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		mr := multipart.NewReader(r.Body, params["boundary"])
+
+		part, _ := mr.NextPart()
+		_ = json.NewDecoder(part).Decode(&meta)
+
+		part, _ = mr.NextPart()
+		b, _ := io.ReadAll(part)
+		data = string(b)
+	}))
+	defer srv.Close()
+
+	g := GCS{Bucket: "b", UploadURL: srv.URL + "/upload", TokenURL: srv.URL + "/token"}
+	if err := g.Put(context.Background(), []byte(`{"version":1}`)); err != nil {
+		t.Fatal(err)
+	}
+
+	if auth != "Bearer tok" || meta["name"] != Path || meta["cacheControl"] != cacheControl ||
+		!strings.Contains(data, `"version":1`) {
+		t.Errorf("auth %q, meta %v, data %q", auth, meta, data)
+	}
+}
