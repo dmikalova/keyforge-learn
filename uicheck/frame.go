@@ -75,8 +75,8 @@ func (c *checker) header() {
 		)
 		c.expect(
 			"menu button opens the menu with Sign in first",
-			shown == "true Sign in|Feedback|About|Theme|Help" ||
-				shown == "true Sign in|About|Theme|Help",
+			shown == "true Sign in|Feedback|About|Theme" ||
+				shown == "true Sign in|About|Theme",
 			shown,
 		)
 		c.shot("menu")
@@ -164,17 +164,15 @@ func (c *checker) aboutDialog() {
 	c.eval(`(() => { document.getElementById('mk-about').close(); return '' })()`)
 }
 
-// helpDialog checks that ? opens the help and the keys.
-func (c *checker) helpDialog() {
+// noHelp checks that the site has no Help dialog and no Help item, so ?
+// opens nothing.
+func (c *checker) noHelp() {
 	c.open("/")
 	c.key("?")
 	got := c.eval(
-		`(() => { const d = document.getElementById('mk-help'); return d.open + ' ' + (d.querySelector('.mk-help-content')?.innerText.includes('glossary') ? 'text' : 'no text') + ' ' + d.querySelectorAll('.mk-keys kbd').length })()`,
+		`(() => [document.getElementById('mk-help') === null, document.querySelector('dialog[open]') === null, document.querySelector('[data-mk-open="mk-help"]') === null].join(' '))()`,
 	)
-	c.expect("? opens the help with the text and the keys",
-		strings.HasPrefix(got, "true text ") && !strings.HasSuffix(got, " 0"), got)
-	c.shot("help")
-	c.eval(`(() => { document.getElementById('mk-help').close(); return '' })()`)
+	c.expect("the site has no Help dialog and ? opens nothing", got == "true true true", got)
 }
 
 // modes renders the pages in dark and in light with no cookie: the System
@@ -247,8 +245,8 @@ func (c *checker) notFound() {
 	c.shot("404")
 }
 
-// scrolledHeader checks that the phone header is one line after a scroll
-// down, and that it stays at the top.
+// scrolledHeader checks that the phone header keeps its two lines after a
+// scroll down, and that it stays at the top.
 func (c *checker) scrolledHeader() {
 	c.open("/glossary")
 	c.eval(`(() => { window.scrollTo(0, 900); return '' })()`)
@@ -256,7 +254,11 @@ func (c *checker) scrolledHeader() {
 	got := c.eval(
 		`(() => { const b = document.querySelector('.mk-brand'); const q = document.getElementById('q').getBoundingClientRect(); const m = document.getElementById('mk-menu-button').getBoundingClientRect(); const h = document.getElementById('mk-header').getBoundingClientRect(); return (b.offsetParent === null ? 'hidden' : 'shown') + ' ' + (Math.abs((q.top + q.bottom) / 2 - (m.top + m.bottom) / 2) < 6 ? 'inline' : 'apart') + ' ' + (Math.abs(h.top) < 1 ? 'top' : 'moved ' + h.top) + ' ' + (q.width >= 120 ? 'wide' : 'narrow ' + q.width) })()`,
 	)
-	c.expect("scrolled phone header is one line at the top", got == "hidden inline top wide", got)
+	c.expect(
+		"scrolled phone header keeps its two lines at the top",
+		got == "shown apart top wide",
+		got,
+	)
 	c.shot("scrolled")
 	c.eval(`(() => { window.scrollTo(0, 0); return '' })()`)
 	c.wait(400 * time.Millisecond)

@@ -118,7 +118,7 @@ func run(base, out string, w width) bool {
 	c.progress()
 	c.themeDialog()
 	c.aboutDialog()
-	c.helpDialog()
+	c.noHelp()
 	c.noScriptMode()
 	c.notFound()
 	c.modes()
