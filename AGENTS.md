@@ -65,6 +65,10 @@ stub in `accountStubs` for a new live URL of a page.
   `-write` it writes to `LEARN_DATABASE_URL`. A second run adds a revision
   only for a changed ruling, and it never changes a draft or in_review
   status.
+- **Read Archon Arcana as raw wikitext.** A normal page sends a script to a
+  bot challenge. The API is at `/w139/api.php`. See
+  [docs/archon-arcana.md](docs/archon-arcana.md) for the addresses and the
+  bot account.
 - **Keep the FAQ of the master rulebook word for word.** A ruling with the
   authority `mbr` gets no wording change.
 
