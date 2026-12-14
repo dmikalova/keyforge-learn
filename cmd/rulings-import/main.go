@@ -50,7 +50,16 @@ func run(args []string, out io.Writer) error {
 		return fmt.Errorf("load the card dataset: %w", err)
 	}
 
-	m := rulings.NewMatcher(loader.Current().Titles())
+	snap := loader.Current()
+	match := map[string]rulings.MatchCard{}
+
+	for id := range snap.Titles() {
+		if c, ok := snap.Card(id); ok {
+			match[id] = rulings.MatchCard{Title: c.Title, Text: c.Text, Type: c.Type}
+		}
+	}
+
+	m := rulings.NewMatcher(match)
 
 	var all []rulings.Imported
 

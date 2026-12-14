@@ -6,14 +6,32 @@ import (
 )
 
 func testMatcher() *Matcher {
-	return NewMatcher(map[string]string{
-		"anger-brobnar":    "Anger",
-		"anger-untamed":    "Anger",
-		"bumpsy":           "Bumpsy",
-		"aemberlution":     "Æmberlution",
-		"ant":              "Ant",
-		"danger-zone":      "Danger Zone",
-		"anger-management": "Anger Management",
+	return NewMatcher(map[string]MatchCard{
+		"anger-brobnar": {
+			Title: "Anger",
+			Text:  "Ready and fight with a friendly creature.",
+			Type:  "action",
+		},
+		"anger-untamed": {
+			Title: "Anger",
+			Text:  "Ready and fight with a friendly creature.",
+			Type:  "action",
+		},
+		"bumpsy": {
+			Title: "Bumpsy",
+			Text:  "Play: Your opponent loses 1A.",
+			Type:  "creature",
+		},
+		"aemberlution": {Title: "Æmberlution", Type: "action"},
+		"ant":          {Title: "Ant", Type: "creature"},
+		"danger-zone": {
+			Title: "Danger Zone",
+			Text:  "Each creature gains Reap: Steal 1A.",
+			Type:  "artifact",
+		},
+		"anger-management":       {Title: "Anger Management", Type: "upgrade"},
+		"oldegad-logos":          {Title: "Old Egad", Type: "creature"},
+		"oldegad-logos-eviltwin": {Title: "Old Egad", Type: "creature"},
 	})
 }
 
@@ -73,5 +91,59 @@ func TestContentSame(t *testing.T) {
 	b.Answer += "!"
 	if a.Same(b) {
 		t.Error("a changed answer is the same")
+	}
+}
+
+func TestMatcherVariantsAndLinks(t *testing.T) {
+	m := testMatcher()
+
+	cases := []struct {
+		rd   RuleData
+		want []string
+	}{
+		{RuleData{Pages: "•Old Egad (Evil Twin)•"}, []string{"oldegad-logos-eviltwin"}},
+		{RuleData{Pages: "•Anger (Redemption)•"}, []string{"anger-brobnar", "anger-untamed"}},
+		{
+			RuleData{Pages: "•Ward•", Text: "Play [[Bumpsy]] with [[Ward|a ward]]."},
+			[]string{"bumpsy"},
+		},
+		{RuleData{Pages: "•Ward•Bumpsy•", Text: "Play [[Anger]]."}, []string{"bumpsy"}},
+	}
+
+	for _, tc := range cases {
+		if got := m.Cards(tc.rd); !slices.Equal(got, tc.want) {
+			t.Errorf("%q %q: cards = %v, want %v", tc.rd.Pages, tc.rd.Text, got, tc.want)
+		}
+	}
+}
+
+func TestMatcherCargoQuery(t *testing.T) {
+	m := testMatcher()
+
+	query := func(where string) RuleData {
+		return RuleData{Pages: "{{#cargo_query:\ntables=CardData\n|fields=CardData.Name\n|where=" +
+			where + "\n|limit=2500\n}}"}
+	}
+
+	cases := []struct {
+		where string
+		want  []string
+	}{
+		{
+			`CardData.Text LIKE '%Reap:%' AND CardData.Type NOT LIKE '%Creature%'`,
+			[]string{"danger-zone"},
+		},
+		{
+			`(CardData.Text LIKE '%ready and fight%' OR CardData.Name = 'Bumpsy') AND CardData.Name NOT LIKE 'Anger'`,
+			[]string{"bumpsy"},
+		},
+		{`CardData.Text LIKE '%[[Cannot_vs_Must|cannot]] play%'`, []string{}},
+		{`CardData.Power > 3`, []string{}},
+	}
+
+	for _, tc := range cases {
+		if got := m.Cards(query(tc.where)); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: cards = %v, want %v", tc.where, got, tc.want)
+		}
 	}
 }

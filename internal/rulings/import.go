@@ -129,11 +129,17 @@ func itoa(n int) string {
 	return string(b)
 }
 
+// MatchCard is what the matcher reads of a card.
+type MatchCard struct {
+	Title, Text, Type string
+}
+
 // Matcher finds the cards of a ruling by card title.
 type Matcher struct {
 	// byTitle maps a folded title to the IDs of every card with it.
 	byTitle map[string][]string
 	titles  []string
+	cards   map[string]MatchCard
 }
 
 // minTitle is the shortest title that a text match finds. Shorter titles
@@ -142,11 +148,11 @@ const minTitle = 4
 
 // NewMatcher indexes the cards by title. A title can name more than one
 // card, such as the same card in two houses.
-func NewMatcher(titles map[string]string) *Matcher {
-	m := &Matcher{byTitle: map[string][]string{}}
+func NewMatcher(cards map[string]MatchCard) *Matcher {
+	m := &Matcher{byTitle: map[string][]string{}, cards: cards}
 
-	for id, title := range titles {
-		f := fold(title)
+	for id, c := range cards {
+		f := fold(c.Title)
 		if _, ok := m.byTitle[f]; !ok {
 			m.titles = append(m.titles, f)
 		}
@@ -166,24 +172,37 @@ func NewMatcher(titles map[string]string) *Matcher {
 
 // Cards returns the sorted card IDs of a ruling, as Archon Arcana attaches
 // a ruling to a card page: the pages of RulesPages, or else every card
-// title that RulesText names as a whole word.
+// title that RulesText names as a whole word. A card query in RulesPages
+// runs against the card text of the dataset. When RulesPages names only
+// rules pages, such as Ward, the cards that RulesText links count.
 func (m *Matcher) Cards(rd RuleData) []string {
 	set := map[string]bool{}
 
-	if strings.TrimSpace(rd.Pages) != "" {
-		for _, name := range rd.PageNames() {
-			for _, id := range m.byTitle[fold(name)] {
-				set[id] = true
+	switch {
+	case CargoWhere(rd.Pages) != "":
+		if f, ok := parseWhere(CargoWhere(rd.Pages)); ok {
+			for id, c := range m.cards {
+				if f(c) {
+					set[id] = true
+				}
 			}
+		}
+	case strings.TrimSpace(rd.Pages) != "":
+		for _, name := range rd.PageNames() {
+			m.addName(set, name)
 		}
 
 		// A RulesPages entry can be a bare name between bullets.
 		for name := range strings.SplitSeq(rd.Pages, "•") {
-			for _, id := range m.byTitle[fold(strings.Trim(name, "[] "))] {
-				set[id] = true
+			m.addName(set, strings.Trim(name, "[] "))
+		}
+
+		if len(set) == 0 {
+			for _, name := range (RuleData{Text: rd.Text}).PageNames() {
+				m.addName(set, name)
 			}
 		}
-	} else {
+	default:
 		text := fold(rd.Text)
 
 		for _, t := range m.titles {
@@ -203,6 +222,29 @@ func (m *Matcher) Cards(rd RuleData) []string {
 	slices.Sort(out)
 
 	return out
+}
+
+// addName adds the cards of a page name. A name such as "Old Egad (Evil
+// Twin)" or "Master of the Grey (Redemption)" is the page of a variant: an
+// evil twin is the card with that flag, and another variant is the card.
+func (m *Matcher) addName(set map[string]bool, name string) {
+	ids := m.byTitle[fold(name)]
+
+	if len(ids) == 0 {
+		if i := strings.LastIndex(name, " ("); i > 0 && strings.HasSuffix(name, ")") {
+			ids = m.byTitle[fold(name[:i])]
+
+			if fold(name[i+2:len(name)-1]) == "evil twin" {
+				ids = slices.DeleteFunc(slices.Clone(ids), func(id string) bool {
+					return !strings.HasSuffix(id, "-eviltwin")
+				})
+			}
+		}
+	}
+
+	for _, id := range ids {
+		set[id] = true
+	}
 }
 
 // fold lowercases a title and spells Æ as ae, as the wiki links sometimes do.
