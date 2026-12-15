@@ -1863,6 +1863,31 @@ ol.steps li::before {
   gap: 0.25rem;
 }
 
+/* A grid item keeps its content width unless min-width is 0, so a long
+   field ran past the right edge on a phone. */
+.queue-form,
+.queue-form label {
+  min-width: 0;
+}
+
+.queue-form :is(textarea, input[type="text"], input:not([type])) {
+  width: 100%;
+  max-width: 100%;
+}
+
+/* A text box grows with its lines. learn.js sizes it in a browser without
+   field-sizing. */
+.queue-form textarea {
+  field-sizing: content;
+  min-height: 3lh;
+  resize: vertical;
+}
+
+.draft-note {
+  margin: 0;
+  color: var(--primary);
+}
+
 .ruling-card {
   text-decoration-style: dotted;
 }

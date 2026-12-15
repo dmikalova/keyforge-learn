@@ -67,7 +67,7 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 			})
 		}
 
-		return s.auth.Middleware(s.auth.RequireRole(h, reviewRoles...))
+		return s.auth.Middleware(s.backToForm(s.auth.RequireRole(h, reviewRoles...)))
 	}
 
 	mux.Handle("GET "+web.ReviewPath, guard(s.reviewList))
@@ -141,6 +141,41 @@ func (s *Server) switchServer(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.Redirect(w, r, web.ServersPath, http.StatusSeeOther)
 	}
+}
+
+// backToForm sends a form post without a signed-in user back to the page of
+// the form, through the token refresh or the sign-in. A bare 401 would
+// lose the page, and learn.js keeps the text of the form for the return.
+func (s *Server) backToForm(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || client.UserFrom(r.Context()) != nil {
+			next.ServeHTTP(w, r)
+
+			return
+		}
+
+		ret := formPage(r)
+		if client.StateFrom(r.Context()) == client.Expired {
+			http.Redirect(w, r, s.auth.RefreshURL(ret), http.StatusSeeOther)
+		} else {
+			http.Redirect(w, r, s.auth.SignInURL(ret), http.StatusSeeOther)
+		}
+	})
+}
+
+// formPage is the absolute URL of the page that posted a form: the referrer
+// when it is on this site, else the rulings list.
+func formPage(r *http.Request) string {
+	self, err := url.Parse(client.RequestURL(r))
+	if err != nil {
+		return web.ReviewPath
+	}
+
+	if ref, err := url.Parse(r.Referer()); err == nil && ref.Host == self.Host {
+		return ref.String()
+	}
+
+	return self.Scheme + "://" + self.Host + web.ReviewPath
 }
 
 // sameSite refuses a form post from another site.

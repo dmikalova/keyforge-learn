@@ -710,3 +710,114 @@
     });
   }
 })();
+
+// The review forms keep their text in local storage as the reviewer types,
+// and a reload or a sign-in brings it back. The access token lasts 15
+// minutes, so a post renews it first: a long edit then posts signed in.
+(() => {
+  "use strict";
+
+  const forms = [...document.querySelectorAll("main form[method=post]")];
+  if (forms.length === 0) return;
+
+  const account = document.querySelector("[data-mk-account]")?.dataset ?? {};
+  const PREFIX = "learn-draft:";
+  const SENT = "learn-sent";
+  const MAX_AGE = 30 * 24 * 3600 * 1000;
+
+  const keyOf = (form) => PREFIX + location.pathname + "|" + (form.getAttribute("action") || "");
+  const fields = (form) =>
+    [...form.querySelectorAll("textarea[name], input[name]")].filter(
+      (el) => !["hidden", "checkbox", "radio", "submit", "button"].includes(el.type),
+    );
+
+  const read = (key) => {
+    try {
+      const d = JSON.parse(localStorage.getItem(key) || "null");
+      if (d && Date.now() - d.at < MAX_AGE) return d.values;
+    } catch {
+      // A bad entry is dropped below.
+    }
+    localStorage.removeItem(key);
+    return null;
+  };
+
+  const save = (form) => {
+    const values = {};
+    let any = false;
+    for (const el of fields(form)) {
+      values[el.name] = el.value;
+      if (el.value !== el.defaultValue) any = true;
+    }
+    const key = keyOf(form);
+    if (any) localStorage.setItem(key, JSON.stringify({ at: Date.now(), values }));
+    else localStorage.removeItem(key);
+  };
+
+  // A post that went through ends with a page without an error: its draft
+  // is done.
+  const sent = sessionStorage.getItem(SENT);
+  sessionStorage.removeItem(SENT);
+  if (sent && !new URLSearchParams(location.search).has("error")) localStorage.removeItem(sent);
+
+  for (const k of Object.keys(localStorage)) if (k.startsWith(PREFIX)) read(k);
+
+  const grow = (el) => {
+    if (el.tagName !== "TEXTAREA" || CSS.supports("field-sizing", "content")) return;
+    el.style.height = "auto";
+    el.style.height = el.scrollHeight + 2 + "px";
+  };
+
+  for (const form of forms) {
+    const values = read(keyOf(form));
+    let restored = false;
+    if (values) {
+      for (const el of fields(form)) {
+        if (el.name in values && values[el.name] !== el.value) {
+          el.value = values[el.name];
+          restored = true;
+        }
+      }
+    }
+    if (restored) {
+      const note = document.createElement("p");
+      note.className = "small draft-note";
+      note.textContent = "Your unsaved text is back from this browser.";
+      form.prepend(note);
+      const box = form.closest("[id]");
+      if (box?.hidden) document.querySelector(`[data-reveal="${box.id}"]`)?.click();
+    }
+
+    let timer = 0;
+    form.addEventListener("input", (e) => {
+      grow(e.target);
+      clearTimeout(timer);
+      timer = setTimeout(() => save(form), 300);
+    });
+    for (const el of fields(form)) grow(el);
+
+    form.addEventListener("submit", async (e) => {
+      if (form.dataset.renewed) return;
+      e.preventDefault();
+      clearTimeout(timer);
+      save(form);
+      const submitter = e.submitter;
+      let signedIn = true;
+      if (account.refresh) {
+        try {
+          const r = await fetch(account.refresh, { method: "POST", credentials: "include" });
+          signedIn = r.ok;
+        } catch {
+          // Without an answer the post goes on: the server decides.
+        }
+      }
+      if (!signedIn && account.signin) {
+        location.href = account.signin + encodeURIComponent(location.href);
+        return;
+      }
+      sessionStorage.setItem(SENT, keyOf(form));
+      form.dataset.renewed = "1";
+      form.requestSubmit(submitter);
+    });
+  }
+})();
