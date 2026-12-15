@@ -225,9 +225,16 @@ func (f fakeRulings) SetAssessments(_ context.Context, id string, on bool, by st
 }
 
 func (f fakeRulings) Next(_ context.Context, rv rulings.Reviewer) (rulings.Queued, error) {
-	for _, r := range f.list {
+	for i := range f.list {
+		r := &f.list[i]
+
 		if r.Status == rulings.StatusDraft && rv.Judge {
-			return rulings.Queued{Ruling: r, Role: rulings.RoleJudge, Approvals: 1, Waiting: 1}, nil
+			return rulings.Queued{
+				Ruling:    *r,
+				Role:      rulings.RoleJudge,
+				Approvals: 1,
+				Waiting:   1,
+			}, nil
 		}
 	}
 
@@ -256,9 +263,11 @@ func (f fakeRulings) AddReview(
 func (f fakeRulings) Waiting(context.Context) ([]rulings.Queued, error) {
 	var out []rulings.Queued
 
-	for _, r := range f.list {
+	for i := range f.list {
+		r := &f.list[i]
+
 		if r.Status == rulings.StatusDraft {
-			out = append(out, rulings.Queued{Ruling: r, Role: rulings.RoleJudge, Approvals: 1})
+			out = append(out, rulings.Queued{Ruling: *r, Role: rulings.RoleJudge, Approvals: 1})
 		}
 	}
 
@@ -275,10 +284,12 @@ func (f fakeRulings) Reviews(context.Context, string) ([]rulings.Review, error) 
 func (f fakeRulings) List(_ context.Context, fl rulings.Filter) ([]rulings.Ruling, error) {
 	var out []rulings.Ruling
 
-	for _, r := range f.list {
+	for i := range f.list {
+		r := &f.list[i]
+
 		hidden := rulings.Removed(r.Status) && !fl.Removed && fl.Status == ""
 		if (fl.Kind == "" || r.Kind == fl.Kind) && !hidden {
-			out = append(out, r)
+			out = append(out, *r)
 		}
 	}
 
@@ -302,7 +313,9 @@ func editMark(e rulings.Ending) string {
 }
 
 func (f fakeRulings) IDByKey(_ context.Context, key string) (string, error) {
-	for _, r := range f.list {
+	for i := range f.list {
+		r := &f.list[i]
+
 		if r.ImportKey == key {
 			return r.ID, nil
 		}
@@ -319,9 +332,11 @@ func (f fakeRulings) IDByKey(_ context.Context, key string) (string, error) {
 }
 
 func (f fakeRulings) Get(_ context.Context, id string) (rulings.Ruling, []rulings.Revision, error) {
-	for _, r := range f.list {
+	for i := range f.list {
+		r := &f.list[i]
+
 		if r.ID == id {
-			return r, []rulings.Revision{r.Latest}, nil
+			return *r, []rulings.Revision{r.Latest}, nil
 		}
 	}
 

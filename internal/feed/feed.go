@@ -69,7 +69,9 @@ func Build(list []rulings.Ruling, titles map[string]string, now time.Time) File 
 
 	out := File{Version: Version, Generated: now.UTC(), Rulings: make([]Ruling, 0, len(list))}
 
-	for _, r := range list {
+	for i := range list {
+		r := &list[i]
+
 		v := r.Latest
 		f := Ruling{
 			ID: r.ID, Kind: r.Kind, Authority: r.Authority,

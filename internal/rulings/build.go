@@ -116,7 +116,9 @@ func Build(live, imported string, p AAPage, list []Ruling) Built {
 	text := b.String()
 	if len(added) > 0 {
 		text = strings.TrimRight(text, "\n") + "\n"
-		for _, r := range added {
+		for i := range added {
+			r := &added[i]
+
 			w := r.Latest.Wikitext()
 			text += "\n==" + p.Heading + "==\n" + w + "\n"
 			out.Changes = append(out.Changes, BlockChange{

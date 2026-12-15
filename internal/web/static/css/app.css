@@ -1909,6 +1909,10 @@ ol.steps li::before {
   color: var(--muted);
 }
 
+.ruling-meta .approvals {
+  font-weight: 600;
+}
+
 .ruling-card-images {
   display: flex;
   flex-wrap: wrap;

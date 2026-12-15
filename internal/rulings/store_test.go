@@ -99,7 +99,9 @@ func TestStoreImport(t *testing.T) {
 	}
 
 	var keys []string
-	for _, r := range all {
+	for i := range all {
+		r := &all[i]
+
 		keys = append(keys, r.ImportKey)
 	}
 
@@ -240,7 +242,9 @@ func TestStoreList(t *testing.T) {
 		}
 
 		var keys []string
-		for _, r := range got {
+		for i := range got {
+			r := &got[i]
+
 			keys = append(keys, r.ImportKey)
 		}
 
@@ -323,7 +327,9 @@ func TestSyncPage(t *testing.T) {
 	}
 
 	keys := map[string]string{}
-	for _, r := range list {
+	for i := range list {
+		r := &list[i]
+
 		keys[r.Latest.Answer] = r.ImportKey
 	}
 

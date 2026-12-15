@@ -238,6 +238,8 @@ func (c CardRef) View() CardView {
 
 // RulingItem is one ruling as the review shows it.
 type RulingItem struct {
+	// Approvers are the judges who approved the newest revision.
+	Approvers []string
 	ID        string
 	Kind      string
 	Authority string
@@ -337,7 +339,10 @@ type OriginItem struct {
 // RulingView is the page of one ruling: the step it waits for from the
 // signed-in reviewer, the forms and the history.
 type RulingView struct {
-	Item RulingItem
+	// Viewer is the signed-in reviewer: waitText says why a ruling does
+	// not wait for them.
+	Viewer rulings.Reviewer
+	Item   RulingItem
 	// History is each revision with its reviews, the newest first.
 	History []HistoryEntry
 	// Related are other rulings on the cards of the ruling.
@@ -397,6 +402,13 @@ func waitText(r RulingView) string {
 	case rulings.StatusDraft:
 		return "It waits for judge approvals."
 	case rulings.StatusInReview:
+		switch {
+		case !r.Viewer.Editor:
+			return "It has its judge approvals and waits for an editor to publish it."
+		case r.Item.Latest.AuthorID == r.Viewer.ID:
+			return "You wrote this revision, so another editor publishes it."
+		}
+
 		return "It waits for an editor who did not write it."
 	case rulings.StatusWithdrawn:
 		return "It is withdrawn."
@@ -489,6 +501,10 @@ func mineText(r RulingView) string {
 		return "You asked for changes to this revision."
 	}
 
+	if r.Item.Status == rulings.StatusInReview && r.Viewer.Editor {
+		return "You approved this revision as a judge, so another editor publishes it."
+	}
+
 	return "You approved this revision."
 }
 
@@ -550,6 +566,8 @@ func (r RulingItem) Why() string {
 
 // RevisionItem is one revision as the review shows it.
 type RevisionItem struct {
+	// AuthorID is the login user ID of the author, or "" for an import.
+	AuthorID string
 	Number   int
 	Change   string
 	Author   string
@@ -614,6 +632,7 @@ func (l ReviewList) Total(kind string) int {
 // snap shows the card IDs.
 func NewRulingItem(r rulings.Ruling, snap *cards.Snapshot) RulingItem {
 	return RulingItem{
+		Approvers: r.Approvers,
 		ID:        r.ID,
 		Kind:      r.Kind,
 		Authority: r.Authority,
@@ -634,6 +653,21 @@ func NewRulingItem(r rulings.Ruling, snap *cards.Snapshot) RulingItem {
 		),
 		AnswerDiff: rulings.Diff(rulings.Plain(r.BaseAnswer), rulings.Plain(r.Latest.Answer)),
 	}
+}
+
+// ApprovalText is the judge approvals of an open ruling, such as
+// "Approvals 1 of 2: Ann", or "" for a ruling out of the review.
+func (r RulingItem) ApprovalText() string {
+	if r.Status != rulings.StatusDraft && r.Status != rulings.StatusInReview {
+		return ""
+	}
+
+	out := "Approvals " + itoa(len(r.Approvers)) + " of " + itoa(rulings.JudgeApprovals)
+	if len(r.Approvers) > 0 {
+		out += ": " + strings.Join(r.Approvers, ", ")
+	}
+
+	return out
 }
 
 // aaTypeURL is the Archon Arcana page that holds the rulings of a
@@ -736,7 +770,9 @@ func NewHistory(
 		out = append(out, e)
 	}
 
-	for _, d := range dups {
+	for i := range dups {
+		d := &dups[i]
+
 		out = append(out, HistoryEntry{
 			Rev: NewRevisionItem(d.Latest, snap), Duplicate: d.ID, at: d.UpdatedAt,
 		})
@@ -790,6 +826,7 @@ func NewRevisionItem(v rulings.Revision, snap *cards.Snapshot) RevisionItem {
 		Number:   v.Number,
 		Change:   v.Change,
 		Author:   v.AuthorName,
+		AuthorID: v.AuthorID,
 		Note:     v.Note,
 		Created:  v.CreatedAt.UTC().Format(time.DateOnly),
 		Question: rulings.Plain(v.Question),
@@ -861,7 +898,7 @@ func statusLabel(s string) string {
 	case rulings.StatusDraft:
 		return "Draft"
 	case rulings.StatusInReview:
-		return "In review"
+		return "Ready to publish"
 	case rulings.StatusPublished:
 		return "Published"
 	case rulings.StatusWithdrawn:

@@ -67,9 +67,11 @@ func Find(list []Ruling, query string, n int) []Ruling {
 		return nil
 	}
 
-	for _, r := range list {
+	for i := range list {
+		r := &list[i]
+
 		if strings.EqualFold(r.ImportKey, query) || strings.EqualFold(r.ID, query) {
-			return []Ruling{r}
+			return []Ruling{*r}
 		}
 	}
 
@@ -81,10 +83,12 @@ func Find(list []Ruling, query string, n int) []Ruling {
 
 	var hits []hit
 
-	for _, r := range list {
+	for i := range list {
+		r := &list[i]
+
 		ws := words(TextOf(r.Latest.Content) + " " + r.Latest.AAPages + " " + r.Latest.AASource)
 		if score := prefixHits(terms, ws); score == len(terms) {
-			hits = append(hits, hit{r, len(ws)})
+			hits = append(hits, hit{*r, len(ws)})
 		}
 	}
 
@@ -92,7 +96,10 @@ func Find(list []Ruling, query string, n int) []Ruling {
 	slices.SortStableFunc(hits, func(a, b hit) int { return a.score - b.score })
 
 	out := make([]Ruling, 0, min(n, len(hits)))
-	for _, h := range hits[:min(n, len(hits))] {
+	hs := hits[:min(n, len(hits))]
+	for i := range hs {
+		h := &hs[i]
+
 		out = append(out, h.r)
 	}
 

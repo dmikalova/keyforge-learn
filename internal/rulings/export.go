@@ -75,7 +75,9 @@ func (p AAPage) EditURL() string {
 func exportRulings(p AAPage, list []Ruling) (byIndex map[int]Ruling, added []Ruling) {
 	byIndex = map[int]Ruling{}
 
-	for _, r := range list {
+	for i := range list {
+		r := &list[i]
+
 		if r.Kind != p.Kind {
 			continue
 		}
@@ -83,7 +85,7 @@ func exportRulings(p AAPage, list []Ruling) (byIndex map[int]Ruling, added []Rul
 		prefix, n, _ := strings.Cut(r.ImportKey, ":")
 		if _, onPage := PageByKey(prefix); !onPage {
 			if r.Status == StatusPublished {
-				added = append(added, r)
+				added = append(added, *r)
 			}
 
 			continue
@@ -94,7 +96,7 @@ func exportRulings(p AAPage, list []Ruling) (byIndex map[int]Ruling, added []Rul
 		}
 
 		if i, ok := atoi(n); ok {
-			byIndex[i] = r
+			byIndex[i] = *r
 		}
 	}
 

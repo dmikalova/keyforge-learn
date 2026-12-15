@@ -22,8 +22,10 @@ func TestPublished(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, r := range all {
-		byKey[r.ImportKey] = r
+	for i := range all {
+		r := &all[i]
+
+		byKey[r.ImportKey] = *r
 	}
 
 	j1 := Reviewer{ID: "j1", Name: "Judge One", Judge: true}
@@ -67,7 +69,9 @@ func TestPublished(t *testing.T) {
 	}
 
 	got := map[string]string{}
-	for _, r := range pub {
+	for i := range pub {
+		r := &pub[i]
+
 		got[r.ImportKey] = r.Latest.Answer
 	}
 

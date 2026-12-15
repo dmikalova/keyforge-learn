@@ -259,6 +259,7 @@ func (s *Server) rulingView(
 	snap := s.snapshot()
 	q := r.URL.Query()
 	out := web.RulingView{
+		Viewer:   reviewer(r),
 		Item:     web.NewRulingItem(ru, snap),
 		Related:  related,
 		Step:     rulings.StepFor(ru, reviews, reviewer(r)),
@@ -581,8 +582,11 @@ func (s *Server) findRulings(w http.ResponseWriter, r *http.Request) {
 	snap := s.snapshot()
 	out := []web.Found{}
 
-	for _, x := range rulings.Find(list, q.Get("q"), findLimit) {
-		out = append(out, web.NewFound(web.NewRulingItem(x, snap)))
+	xs := rulings.Find(list, q.Get("q"), findLimit)
+	for i := range xs {
+		x := &xs[i]
+
+		out = append(out, web.NewFound(web.NewRulingItem(*x, snap)))
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -768,16 +772,18 @@ func (s *Server) related(ctx context.Context, ru rulings.Ruling) ([]web.RulingIt
 
 	var similar, others []web.RulingItem
 
-	for _, x := range list {
+	for i := range list {
+		x := &list[i]
+
 		if x.ID == ru.ID {
 			continue
 		}
 
-		item := web.NewRulingItem(x, snap)
+		item := web.NewRulingItem(*x, snap)
 		if p := rulings.Similarity(text, rulings.TextOf(x.Latest.Content)); p >= rulings.SimilarAt {
 			item.Similar = int(p * 100)
 			similar = append(similar, item)
-		} else if sharesCard(ru, x) {
+		} else if sharesCard(ru, *x) {
 			others = append(others, item)
 		}
 	}
@@ -806,13 +812,15 @@ func similarOpen(
 
 	var out []web.RulingItem
 
-	for _, x := range list {
+	for i := range list {
+		x := &list[i]
+
 		if !x.Open() {
 			continue
 		}
 
 		if p := rulings.Similarity(text, rulings.TextOf(x.Latest.Content)); p >= rulings.SimilarAt {
-			item := web.NewRulingItem(x, snap)
+			item := web.NewRulingItem(*x, snap)
 			item.Similar = int(p * 100)
 			out = append(out, item)
 		}
@@ -1062,6 +1070,7 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 
 	f := rulings.Filter{
 		Kind: l.Kind, Status: l.Status, Text: l.Text, Unmatched: l.Unmatched, Reviews: l.Reviews,
+		Me: reviewer(r).ID,
 	}
 	snap := s.snapshot()
 
@@ -1078,8 +1087,10 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		var list []rulings.Ruling
 
 		list, err = s.rulings.List(ctx, f)
-		for _, x := range list {
-			l.Items = append(l.Items, web.NewRulingItem(x, snap))
+		for i := range list {
+			x := &list[i]
+
+			l.Items = append(l.Items, web.NewRulingItem(*x, snap))
 		}
 	}
 

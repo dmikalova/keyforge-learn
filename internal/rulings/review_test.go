@@ -677,8 +677,10 @@ func TestProposeEnd(t *testing.T) {
 		}
 
 		out := map[string]Ruling{}
-		for _, r := range list {
-			out[r.ImportKey] = r
+		for i := range list {
+			r := &list[i]
+
+			out[r.ImportKey] = *r
 		}
 
 		return out
@@ -841,5 +843,42 @@ func TestProposeEnd(t *testing.T) {
 
 	if _, err := s.IDByKey(ctx, "aa-faq:99"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("IDByKey of a missing key: %v", err)
+	}
+}
+
+func TestListByMyReview(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	j1 := Reviewer{ID: "j1", Name: "Judge One", Judge: true}
+
+	id, err := s.Create(ctx, Proposed{Kind: KindFAQ, Question: "Q?", Answer: "Mine to test."}, j1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	j2 := Reviewer{ID: "j2", Name: "Judge Two", Judge: true}
+	if _, err := s.AddReview(ctx, id, 1, j2, VerdictApprove, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		reviews, me string
+		want        int
+	}{
+		{ReviewsByMe, "j2", 1},
+		{ReviewsByMe, "j1", 0},
+		{ReviewsNotByMe, "j2", 0},
+		{ReviewsNotByMe, "j3", 1},
+	} {
+		list, err := s.List(ctx, Filter{Text: "Mine to test.", Reviews: tc.reviews, Me: tc.me})
+		if err != nil || len(list) != tc.want {
+			t.Errorf("%s %s: %d rulings, %v", tc.reviews, tc.me, len(list), err)
+		}
+	}
+
+	list, err := s.List(ctx, Filter{Text: "Mine to test."})
+	if err != nil || len(list) != 1 || len(list[0].Approvers) != 1 ||
+		list[0].Approvers[0] != "Judge Two" {
+		t.Fatalf("approvers %+v, %v", list, err)
 	}
 }

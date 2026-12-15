@@ -56,7 +56,9 @@ func TestFind(t *testing.T) {
 
 	ids := func(rs []Ruling) string {
 		s := ""
-		for _, r := range rs {
+		for i := range rs {
+			r := &rs[i]
+
 			s += r.ID
 		}
 

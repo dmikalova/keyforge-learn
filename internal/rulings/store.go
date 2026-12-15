@@ -39,6 +39,9 @@ type Ruling struct {
 	Base         int
 	BaseQuestion string
 	BaseAnswer   string
+	// Approvers are the names of the judges who approved the newest
+	// revision, the first first.
+	Approvers []string
 }
 
 // Proposal is "new" for a ruling that Archon Arcana does not have, and
@@ -76,9 +79,13 @@ type Filter struct {
 	Text string
 	// Unmatched picks only the rulings without a card.
 	Unmatched bool
-	// Reviews is ReviewsNoted for the rulings with a review note, or
-	// ReviewsChanges for the rulings with an open ask for changes.
+	// Reviews is ReviewsNoted for the rulings with a review note,
+	// ReviewsChanges for the rulings with an open ask for changes,
+	// ReviewsByMe for the rulings whose newest revision Me reviewed, or
+	// ReviewsNotByMe for the open rulings whose newest revision Me did not.
 	Reviews string
+	// Me is the login user ID of the reviewer who lists the rulings.
+	Me string
 	// Removed adds the deleted and duplicate rulings, which a list without
 	// a Status hides.
 	Removed bool
@@ -88,6 +95,8 @@ type Filter struct {
 const (
 	ReviewsNoted   = "noted"
 	ReviewsChanges = "changes"
+	ReviewsByMe    = "mine"
+	ReviewsNotByMe = "notmine"
 )
 
 // ImportStats counts the result of an import.
@@ -385,7 +394,10 @@ const rulingQuery = `SELECT r.id, r.kind, r.authority, r.status, coalesce(r.impo
 	      FROM keyforge_learn.ruling_revisions v
 	      WHERE v.ruling_id = r.id AND v.author_id IS NOT NULL),
 	` + revisionColumns + `
-	, f.change, coalesce(b.number, 0), coalesce(b.question, ''), coalesce(b.answer, '')
+	, f.change, coalesce(b.number, 0), coalesce(b.question, ''), coalesce(b.answer, ''),
+	ARRAY(SELECT w.reviewer_name FROM keyforge_learn.ruling_reviews w
+	      WHERE w.ruling_id = r.id AND w.revision = v.number AND w.role = 'judge'
+	        AND w.verdict = 'approve' ORDER BY w.created_at)
 	FROM keyforge_learn.rulings r
 	JOIN LATERAL (SELECT * FROM keyforge_learn.ruling_revisions x
 	              WHERE x.ruling_id = r.id ORDER BY x.number DESC LIMIT 1) v ON true
@@ -403,7 +415,7 @@ func scanRuling(row pgx.Row) (Ruling, error) {
 			&r.ID, &r.Kind, &r.Authority, &r.Status, &r.ImportKey, &r.UpdatedAt,
 			&r.Origin.Title, &r.Origin.URL, &r.Origin.Text, &r.Revisions, &r.Editors,
 		},
-		&r.First, &r.Base, &r.BaseQuestion, &r.BaseAnswer)
+		&r.First, &r.Base, &r.BaseQuestion, &r.BaseAnswer, &r.Approvers)
 	if err != nil {
 		return Ruling{}, err
 	}
@@ -456,6 +468,15 @@ func (s *Store) List(ctx context.Context, f Filter) ([]Ruling, error) {
 		where = append(where, `EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews w
 			WHERE w.ruling_id = r.id AND w.revision = v.number AND w.verdict = 'changes'
 			  AND w.dismissed_at IS NULL)`)
+	case ReviewsByMe:
+		where = append(where, `EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews w
+			WHERE w.ruling_id = r.id AND w.revision = v.number AND w.verdict <> 'skip'
+			  AND w.reviewer_id = `+arg(f.Me)+`)`)
+	case ReviewsNotByMe:
+		where = append(where, `r.status IN ('draft', 'in_review') AND NOT EXISTS (
+			SELECT 1 FROM keyforge_learn.ruling_reviews w
+			WHERE w.ruling_id = r.id AND w.revision = v.number AND w.verdict <> 'skip'
+			  AND w.reviewer_id = `+arg(f.Me)+`)`)
 	}
 
 	if t := strings.TrimSpace(f.Text); t != "" {
