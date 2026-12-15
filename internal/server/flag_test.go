@@ -90,7 +90,7 @@ func TestRulingDeleteOwn(t *testing.T) {
 
 	rec := postAs(h, page+"/delete", judge, url.Values{}, "same-origin")
 	if rec.Code != http.StatusSeeOther ||
-		!strings.Contains(rec.Header().Get("Location"), "done=deleted") ||
+		!strings.Contains(rec.Header().Get("Location"), "done=deleted&name=%22Mine.%22") ||
 		len(edits) != 1 || edits[0] != "delete "+rulingID+" u1" {
 		t.Errorf("delete: %d %q %v", rec.Code, rec.Header().Get("Location"), edits)
 	}

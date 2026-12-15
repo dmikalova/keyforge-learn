@@ -208,7 +208,7 @@ func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := web.QueueView{
 		Error: web.QueueErrors[r.URL.Query().Get("error")],
-		Done:  web.QueueDone[r.URL.Query().Get("done")],
+		Done:  web.DoneText(r.URL.Query().Get("done"), r.URL.Query().Get("name")),
 		Last:  r.URL.Query().Get("last"),
 		Tabs:  tabs(r, web.TabQueue),
 	}
@@ -674,6 +674,12 @@ func (s *Server) reviewDiscard(w http.ResponseWriter, r *http.Request) {
 
 // reviewDeleteOwn deletes a proposal or draft that only its author touched.
 func (s *Server) reviewDeleteOwn(w http.ResponseWriter, r *http.Request) {
+	// The ruling is gone after the delete, so read its name first.
+	name := ""
+	if ru, _, err := s.rulings.Get(r.Context(), r.PathValue("id")); err == nil {
+		name = web.RulingName(ru)
+	}
+
 	err := s.rulings.DeleteOwn(r.Context(), r.PathValue("id"), reviewer(r))
 
 	switch {
@@ -685,7 +691,8 @@ func (s *Server) reviewDeleteOwn(w http.ResponseWriter, r *http.Request) {
 		s.log.Error("delete a ruling", "error", err)
 		http.Error(w, "the ruling could not be deleted", http.StatusInternalServerError)
 	default:
-		http.Redirect(w, r, web.QueuePath+"?done=deleted", http.StatusSeeOther)
+		q := url.Values{"done": {"deleted"}, "name": {name}}
+		http.Redirect(w, r, web.QueuePath+"?"+q.Encode(), http.StatusSeeOther)
 	}
 }
 

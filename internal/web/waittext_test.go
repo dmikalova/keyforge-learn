@@ -33,3 +33,23 @@ func TestOpenNote(t *testing.T) {
 		}
 	}
 }
+
+func TestDoneTextNamesTheDeletedRuling(t *testing.T) {
+	t.Parallel()
+
+	if got := DoneText(
+		"deleted",
+		RulingName(rulings.Ruling{ImportKey: "aa-commentary:150"}),
+	); got !=
+		"Deleted aa-commentary:150." {
+		t.Errorf("key: %q", got)
+	}
+
+	ru := rulings.Ruling{}
+	ru.Latest.Question = "Does Mark of Dis stay on a creature after its control changes?"
+
+	if got := DoneText("deleted", RulingName(ru)); got !=
+		`Deleted "Does Mark of Dis stay on a creature…".` {
+		t.Errorf("text: %q", got)
+	}
+}

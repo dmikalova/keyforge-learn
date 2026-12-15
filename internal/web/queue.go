@@ -2,6 +2,7 @@ package web
 
 import (
 	"cmp"
+	"strings"
 	"time"
 
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
@@ -75,7 +76,7 @@ var QueueDone = map[string]string{
 	"later":                 "Saved. The ruling moved to the back of your queue.",
 	"edited":                "Saved. Your edit is a new revision, and it needs new judge approvals.",
 	"created":               "Saved. The ruling is a draft and waits for the judges.",
-	"deleted":               "Deleted. Nobody else had worked on the ruling, so it is gone.",
+	"deleted":               "Deleted the ruling.",
 	"retracted":             "Saved. Your verdict is taken back, and you can review the ruling again.",
 	"ended":                 "Saved. The proposal is a new revision, and it needs judge approvals and an editor.",
 	"dismissed":             "Saved. The request for changes is dismissed, and the ruling waits for the review again.",
@@ -106,6 +107,36 @@ var EditErrors = map[string]bool{"same": true, "empty": true, "cards": true}
 func hasQuestion(r RulingItem) bool {
 	return r.Latest.RawQuestion != "" ||
 		(r.Status == rulings.StatusIdea && r.Kind != rulings.KindCommentary)
+}
+
+// DoneText is the message of a done code. A delete names the ruling, such as
+// "Deleted aa-commentary:150."
+func DoneText(done, name string) string {
+	if done == "deleted" && name != "" {
+		return "Deleted " + name + "."
+	}
+
+	return QueueDone[done]
+}
+
+// nameWords is the most words of the text that RulingName shows.
+const nameWords = 8
+
+// RulingName names a ruling in a message: its Archon Arcana key, or the
+// start of its text in quotes.
+func RulingName(ru rulings.Ruling) string {
+	if ru.ImportKey != "" {
+		return ru.ImportKey
+	}
+
+	text := cmp.Or(ru.Latest.Question, ru.Latest.Answer, ru.Latest.Note)
+	words := strings.Fields(text)
+
+	if len(words) > nameWords {
+		return `"` + strings.Join(words[:nameWords], " ") + `…"`
+	}
+
+	return `"` + strings.Join(words, " ") + `"`
 }
 
 func boolText(b bool) string {
