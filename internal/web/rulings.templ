@@ -41,6 +41,9 @@ templ ReviewPage(v PageView, l ReviewList) {
 						<option value="">Any</option>
 						<option value={ rulings.ReviewsNoted } selected?={ l.Reviews == rulings.ReviewsNoted }>With a review note</option>
 						<option value={ rulings.ReviewsChanges } selected?={ l.Reviews == rulings.ReviewsChanges }>Changes asked</option>
+						<option value={ rulings.ReviewsNoApproval } selected?={ l.Reviews == rulings.ReviewsNoApproval }>No approvals</option>
+						<option value={ rulings.ReviewsOneApproval } selected?={ l.Reviews == rulings.ReviewsOneApproval }>1 approval</option>
+						<option value={ rulings.ReviewsTwoApprovals } selected?={ l.Reviews == rulings.ReviewsTwoApprovals }>2+ approvals</option>
 						<option value={ rulings.ReviewsNotByMe } selected?={ l.Reviews == rulings.ReviewsNotByMe }>Not reviewed by me</option>
 						<option value={ rulings.ReviewsByMe } selected?={ l.Reviews == rulings.ReviewsByMe }>Reviewed by me</option>
 					</select>
@@ -155,6 +158,9 @@ templ rulingCard(r RulingItem, link bool) {
 				}
 			</p>
 		}
+		if n := r.OpenNote(); n != "" {
+			<p class="ruling-note small"><strong>{ noteBy(r.Latest.Author) }</strong> { n }</p>
+		}
 		@revisionBody(r.Latest)
 		{ children... }
 	</article>
@@ -188,8 +194,10 @@ templ cardImages(cs []CardRef) {
 templ revisionBody(rev RevisionItem) {
 	if rev.Question != "" {
 		<p class="ruling-q"><strong>Q:</strong> { rev.Question }</p>
-		<p class="ruling-a"><strong>A:</strong> { rev.Answer }</p>
-	} else {
+		if rev.Answer != "" {
+			<p class="ruling-a"><strong>A:</strong> { rev.Answer }</p>
+		}
+	} else if rev.Answer != "" {
 		<p class="ruling-a">{ rev.Answer }</p>
 	}
 	<dl class="ruling-facts small">

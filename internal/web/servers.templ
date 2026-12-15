@@ -6,7 +6,7 @@ templ reviewTabs(t Tabs) {
 	<nav class="review-tabs" aria-label="Rulings pages">
 		@reviewTab(ReviewPath, "All rulings", t.Current == TabRulings)
 		@reviewTab(QueuePath, "Review draft rulings", t.Current == TabQueue)
-		@reviewTab(NewRulingPath, "Propose a ruling", t.Current == TabNew)
+		@reviewTab(NewRulingPath, "New proposal", t.Current == TabNew)
 		@reviewTab(ExportPath+"/"+ExportPages[0].Key, "Export", t.Current == TabExport)
 		if t.Admin {
 			@reviewTab(ServersPath, "Discord servers", t.Current == TabServers)

@@ -21,29 +21,21 @@ func TestStepRole(t *testing.T) {
 	both := Reviewer{ID: "b", Judge: true, Editor: true}
 
 	cases := []struct {
-		status, author string
-		rv             Reviewer
-		want           string
+		status string
+		rv     Reviewer
+		want   string
 	}{
-		{StatusDraft, "", judge, RoleJudge},
-		{StatusDraft, "", editor, ""},
-		{StatusInReview, "", editor, RoleEditor},
-		{StatusInReview, "e", editor, ""},
-		{StatusInReview, "", judge, ""},
-		{StatusInReview, "", both, RoleEditor},
-		{StatusPublished, "", both, ""},
+		{StatusDraft, judge, RoleJudge},
+		{StatusDraft, editor, ""},
+		{StatusInReview, editor, RoleEditor},
+		{StatusInReview, judge, ""},
+		{StatusInReview, both, RoleEditor},
+		{StatusPublished, both, ""},
 	}
 
 	for _, tc := range cases {
-		if got := stepRole(tc.status, tc.author, tc.rv); got != tc.want {
-			t.Errorf(
-				"stepRole(%s, %q, %+v) = %q, want %q",
-				tc.status,
-				tc.author,
-				tc.rv,
-				got,
-				tc.want,
-			)
+		if got := stepRole(tc.status, tc.rv); got != tc.want {
+			t.Errorf("stepRole(%s, %+v) = %q, want %q", tc.status, tc.rv, got, tc.want)
 		}
 	}
 }
@@ -869,6 +861,9 @@ func TestListByMyReview(t *testing.T) {
 		{ReviewsByMe, "j1", 0},
 		{ReviewsNotByMe, "j2", 0},
 		{ReviewsNotByMe, "j3", 1},
+		{ReviewsNoApproval, "", 0},
+		{ReviewsOneApproval, "", 1},
+		{ReviewsTwoApprovals, "", 0},
 	} {
 		list, err := s.List(ctx, Filter{Text: "Mine to test.", Reviews: tc.reviews, Me: tc.me})
 		if err != nil || len(list) != tc.want {

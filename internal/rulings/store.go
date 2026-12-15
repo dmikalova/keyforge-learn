@@ -97,7 +97,17 @@ const (
 	ReviewsChanges = "changes"
 	ReviewsByMe    = "mine"
 	ReviewsNotByMe = "notmine"
+	// ReviewsNoApproval, ReviewsOneApproval and ReviewsTwoApprovals count
+	// the judge approvals of the newest revision: 0, 1, or 2 and more.
+	ReviewsNoApproval   = "approvals0"
+	ReviewsOneApproval  = "approvals1"
+	ReviewsTwoApprovals = "approvals2"
 )
+
+// approvalsOfNewest counts the judge approvals of the newest revision v.
+const approvalsOfNewest = `(SELECT count(*) FROM keyforge_learn.ruling_reviews a
+	WHERE a.ruling_id = r.id AND a.revision = v.number
+	  AND a.role = 'judge' AND a.verdict = 'approve')`
 
 // ImportStats counts the result of an import.
 type ImportStats struct {
@@ -472,6 +482,12 @@ func (s *Store) List(ctx context.Context, f Filter) ([]Ruling, error) {
 		where = append(where, `EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews w
 			WHERE w.ruling_id = r.id AND w.revision = v.number AND w.verdict <> 'skip'
 			  AND w.reviewer_id = `+arg(f.Me)+`)`)
+	case ReviewsNoApproval:
+		where = append(where, approvalsOfNewest+` = 0`)
+	case ReviewsOneApproval:
+		where = append(where, approvalsOfNewest+` = 1`)
+	case ReviewsTwoApprovals:
+		where = append(where, approvalsOfNewest+` >= 2`)
 	case ReviewsNotByMe:
 		where = append(where, `r.status IN ('draft', 'in_review') AND NOT EXISTS (
 			SELECT 1 FROM keyforge_learn.ruling_reviews w

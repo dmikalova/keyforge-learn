@@ -22,9 +22,9 @@ const (
 	AuthorityFFG       = "ffg"
 	AuthorityCommunity = "community"
 
-	// StatusIdea is a ruling that needs a write-up: an idea for a new
-	// ruling, or a published ruling that a reviewer brought up for review.
-	// Any reviewer can write its wording, which makes it a draft.
+	// StatusIdea is a proposal, which the site calls "Proposal": an idea
+	// for a new ruling, or a published ruling that a reviewer brought up for
+	// review. Any reviewer can write its wording, which makes it a draft.
 	StatusIdea      = "idea"
 	StatusDraft     = "draft"
 	StatusInReview  = "in_review"

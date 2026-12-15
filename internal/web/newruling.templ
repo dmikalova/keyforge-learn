@@ -5,7 +5,7 @@ templ NewRulingPage(v PageView, n NewRulingView) {
 	@page(v) {
 		<div class="review">
 			@reviewTabs(n.Tabs)
-			<h1>Propose a new ruling</h1>
+			<h1>New proposal</h1>
 			<p class="muted small">The ruling starts as a draft. It needs 2 judge approvals, then an editor who did not write it publishes it. The KF Cards bot posts it in the Discord assessments forum.</p>
 			@notices(n.Error, "")
 			<form class="queue-form new-ruling" method="post" action={ templ.SafeURL(NewRulingPath) }>
@@ -29,7 +29,7 @@ templ NewRulingPage(v PageView, n NewRulingView) {
 				<label>
 					Ruling
 					<textarea name="answer" rows="4">{ n.Answer }</textarea>
-					<span class="small muted">Wikitext: [[Card title]] links a card. Leave it empty to save an idea that needs a write-up: write the question or a note, and any reviewer can write the ruling later.</span>
+					<span class="small muted">Wikitext: [[Card title]] links a card. Leave it empty to save only a proposal, such as an idea: write the question or a note, and any reviewer can write the ruling later.</span>
 				</label>
 				<label>
 					Note

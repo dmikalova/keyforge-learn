@@ -42,7 +42,7 @@ func reviewTabs(t Tabs) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = reviewTab(NewRulingPath, "Propose a ruling", t.Current == TabNew).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = reviewTab(NewRulingPath, "New proposal", t.Current == TabNew).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

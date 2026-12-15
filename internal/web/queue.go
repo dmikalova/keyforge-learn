@@ -75,13 +75,14 @@ var QueueDone = map[string]string{
 	"later":                 "Saved. The ruling moved to the back of your queue.",
 	"edited":                "Saved. Your edit is a new revision, and it needs new judge approvals.",
 	"created":               "Saved. The ruling is a draft and waits for the judges.",
+	"deleted":               "Deleted. Nobody else had worked on the ruling, so it is gone.",
 	"retracted":             "Saved. Your verdict is taken back, and you can review the ruling again.",
 	"ended":                 "Saved. The proposal is a new revision, and it needs judge approvals and an editor.",
 	"dismissed":             "Saved. The request for changes is dismissed, and the ruling waits for the review again.",
 	"discarded":             "Saved. The proposed change is discarded, and the ruling has the Archon Arcana text again.",
-	"flagged":               "Saved. The ruling needs a write-up. Its published text stays until an edit is published.",
+	"flagged":               "Saved. The ruling is a proposal now. Its published text stays until an edit is published.",
 	"unflagged":             "Saved. The review request is closed, and the ruling is published again with no change.",
-	"idea":                  "Saved. The idea needs a write-up. Any reviewer can propose its wording.",
+	"idea":                  "Saved. The proposal waits for a draft: any reviewer can propose its wording.",
 }
 
 func verdictLabel(v string) string {

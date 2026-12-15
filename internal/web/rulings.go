@@ -362,6 +362,9 @@ type RulingView struct {
 	// Discardable is true for an open edit of a ruling from Archon Arcana,
 	// or a review request, that the reviewer wrote, or for an editor.
 	Discardable bool
+	// Deletable is true for a proposal or draft that only the reviewer
+	// wrote and nobody else reviewed: they can delete it at once.
+	Deletable bool
 	// Flaggable is true for a published ruling, which a reviewer can bring
 	// up for review with only a comment.
 	Flaggable bool
@@ -403,18 +406,11 @@ func (r RulingItem) Heading() string {
 func waitText(r RulingView) string {
 	switch r.Item.Status {
 	case rulings.StatusIdea:
-		return "It needs a write-up. Propose a change with its wording to send it to the judges."
+		return "It is a proposal. Propose a change with its full wording to make it a draft for the judges."
 	case rulings.StatusDraft:
 		return "It waits for judge approvals."
 	case rulings.StatusInReview:
-		switch {
-		case !r.Viewer.Editor:
-			return "It has its judge approvals and waits for an editor to publish it."
-		case r.Item.Latest.AuthorID == r.Viewer.ID:
-			return "You wrote this revision, so another editor publishes it."
-		}
-
-		return "It waits for an editor who did not write it."
+		return "It has its judge approvals and waits for an editor to publish it."
 	case rulings.StatusWithdrawn:
 		return "It is withdrawn."
 	case rulings.StatusDeleted:
@@ -506,10 +502,6 @@ func mineText(r RulingView) string {
 		return "You asked for changes to this revision."
 	}
 
-	if r.Item.Status == rulings.StatusInReview && r.Viewer.Editor {
-		return "You approved this revision as a judge, so another editor publishes it."
-	}
-
 	return "You approved this revision."
 }
 
@@ -569,6 +561,27 @@ func (r RulingItem) Why() string {
 	}
 
 	return "Edit of a ruling on Archon Arcana. What changes shows the change from " + from + "."
+}
+
+// OpenNote is the note of the newest revision while the ruling waits in the
+// review: a proposal, a draft or a ruling ready to publish. A published
+// ruling shows no note.
+func (r RulingItem) OpenNote() string {
+	switch r.Status {
+	case rulings.StatusIdea, rulings.StatusDraft, rulings.StatusInReview:
+		return r.Latest.Note
+	}
+
+	return ""
+}
+
+// noteBy is the label of a note: its author, or "Note" without one.
+func noteBy(author string) string {
+	if author == "" {
+		return "Note:"
+	}
+
+	return author + ":"
 }
 
 // RevisionItem is one revision as the review shows it.
@@ -903,7 +916,7 @@ func itoa(n int) string { return strconv.Itoa(n) }
 func statusLabel(s string) string {
 	switch s {
 	case rulings.StatusIdea:
-		return "Needs a write-up"
+		return "Proposal"
 	case rulings.StatusDraft:
 		return "Draft"
 	case rulings.StatusInReview:

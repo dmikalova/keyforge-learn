@@ -1892,12 +1892,18 @@ ol.steps li::before {
   text-decoration-style: dotted;
 }
 
+/* Each status has its own color, in the order of the process: a proposal
+   is blue, a draft amber, ready to publish purple, published green. */
+.status-tag.status-idea {
+  background: color-mix(in srgb, #3b7dd8 30%, var(--card));
+}
+
 .status-tag.status-draft {
   background: color-mix(in srgb, #e0a020 30%, var(--card));
 }
 
 .status-tag.status-in_review {
-  background: color-mix(in srgb, #3b7dd8 30%, var(--card));
+  background: color-mix(in srgb, #8a4fd0 30%, var(--card));
 }
 
 .status-tag.status-published {
@@ -1907,6 +1913,14 @@ ol.steps li::before {
 .status-tag.status-withdrawn {
   background: color-mix(in srgb, #888 25%, var(--card));
   color: var(--muted);
+}
+
+.status-tag.status-deleted {
+  background: color-mix(in srgb, #d0453b 30%, var(--card));
+}
+
+.status-tag.status-duplicate {
+  background: color-mix(in srgb, #1f9a9a 30%, var(--card));
 }
 
 .ruling-meta .approvals {
@@ -1976,6 +1990,14 @@ ol.steps li::before {
 .ruling-progress,
 .ruling-ask {
   margin: 0.25rem 0;
+}
+
+/* The note of an open revision says why it was proposed. */
+.ruling-note {
+  margin: 0.25rem 0 0.5rem;
+  padding: 0.35rem 0.6rem;
+  border-left: 3px solid var(--primary);
+  background: var(--surface-container);
 }
 
 .revision-list .review-verdicts {

@@ -79,7 +79,7 @@ templ verdictForm(r RulingItem, from string) {
 // edit, an end, or a merge into another ruling. A form is open after an
 // error of it.
 templ rulingTools(r RulingView, from string) {
-	if r.Editable || r.Endable || r.Discardable || r.Flaggable {
+	if r.Editable || r.Endable || r.Discardable || r.Flaggable || r.Deletable {
 		<section class="ruling-tools" aria-label="Change the ruling">
 			<div class="queue-actions" data-reveal-group>
 				if r.Editable {
@@ -90,6 +90,8 @@ templ rulingTools(r RulingView, from string) {
 				}
 				if r.Endable {
 					<button type="button" class="button" data-reveal="duplicate-form" aria-controls="duplicate-form" aria-expanded="false">Mark as a duplicate</button>
+				}
+				if r.Endable && !r.Deletable {
 					<button type="button" class="button" data-reveal="end-form" aria-controls="end-form" aria-expanded="false">
 						if canWithdraw(r.Item) {
 							Withdraw or delete
@@ -97,6 +99,12 @@ templ rulingTools(r RulingView, from string) {
 							Delete
 						}
 					</button>
+				}
+				if r.Deletable {
+					<form method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/delete") } data-confirm="Delete this ruling? It cannot come back.">
+						<input type="hidden" name="from" value={ from }/>
+						<button type="submit" class="button" title="Only you worked on it, so it goes at once">Delete my proposal</button>
+					</form>
 				}
 				if r.Discardable {
 					<form method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/discard") }>
@@ -119,7 +127,9 @@ templ rulingTools(r RulingView, from string) {
 			}
 			if r.Endable {
 				@duplicateForm(r, from)
-				@endForm(r.Item, from)
+				if !r.Deletable {
+					@endForm(r.Item, from)
+				}
 			}
 		</section>
 	}
@@ -129,7 +139,7 @@ templ rulingTools(r RulingView, from string) {
 templ flagForm(r RulingItem, from string) {
 	<form id="flag-form" class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/flag") } hidden>
 		<h2>Bring up for review</h2>
-		<p class="small muted">Say what is wrong before anyone writes new wording. The ruling then needs a write-up, and its published text stays until an edit is published.</p>
+		<p class="small muted">Say what is wrong before anyone writes new wording. The ruling becomes a proposal, and its published text stays until an edit is published.</p>
 		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
 		<input type="hidden" name="from" value={ from }/>
 		<label>

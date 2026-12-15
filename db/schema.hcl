@@ -366,7 +366,7 @@ table "ruling_reviews" {
 
   index "ruling_reviews_one" {
     unique  = true
-    columns = [column.ruling_id, column.revision, column.reviewer_id]
+    columns = [column.ruling_id, column.revision, column.reviewer_id, column.role]
   }
 
   check "ruling_reviews_role" {

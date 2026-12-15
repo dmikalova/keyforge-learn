@@ -49,7 +49,7 @@ func NewRulingPage(v PageView, n NewRulingView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Propose a new ruling</h1><p class=\"muted small\">The ruling starts as a draft. It needs 2 judge approvals, then an editor who did not write it publishes it. The KF Cards bot posts it in the Discord assessments forum.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>New proposal</h1><p class=\"muted small\">The ruling starts as a draft. It needs 2 judge approvals, then an editor who did not write it publishes it. The KF Cards bot posts it in the Discord assessments forum.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -155,7 +155,7 @@ func NewRulingPage(v PageView, n NewRulingView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</textarea> <span class=\"small muted\">Wikitext: [[Card title]] links a card. Leave it empty to save an idea that needs a write-up: write the question or a note, and any reviewer can write the ruling later.</span></label> <label>Note <textarea name=\"note\" rows=\"2\" placeholder=\"Optional. Say where the ruling comes from.\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</textarea> <span class=\"small muted\">Wikitext: [[Card title]] links a card. Leave it empty to save only a proposal, such as an idea: write the question or a note, and any reviewer can write the ruling later.</span></label> <label>Note <textarea name=\"note\" rows=\"2\" placeholder=\"Optional. Say where the ruling comes from.\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

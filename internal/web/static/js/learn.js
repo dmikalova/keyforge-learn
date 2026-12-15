@@ -804,3 +804,27 @@
     });
   }
 })();
+
+// A form with data-confirm asks before it sends. It listens in the capture
+// phase, so it runs before the draft keeper, which sends the form again.
+(() => {
+  "use strict";
+
+  document.addEventListener(
+    "submit",
+    (e) => {
+      const f = e.target;
+      if (!(f instanceof HTMLFormElement) || !f.dataset.confirm || f.dataset.confirmed) {
+        return;
+      }
+
+      if (globalThis.confirm(f.dataset.confirm)) {
+        f.dataset.confirmed = "1";
+      } else {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    },
+    true,
+  );
+})();

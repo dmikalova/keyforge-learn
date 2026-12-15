@@ -26,6 +26,8 @@ import (
 
 type fakeRulings struct {
 	list []rulings.Ruling
+	// unreviewed makes Reviews return no reviews.
+	unreviewed bool
 	// verdicts records each AddReview as "id rev verdict note reviewer".
 	verdicts *[]string
 	// reported records the servers of ReportServers. switched records each
@@ -131,6 +133,18 @@ func (f fakeRulings) Discard(
 
 	if f.edits != nil {
 		*f.edits = append(*f.edits, fmt.Sprintf("discard %s %d %s", id, revision, rv.ID))
+	}
+
+	return nil
+}
+
+func (f fakeRulings) DeleteOwn(_ context.Context, id string, rv rulings.Reviewer) error {
+	if id != rulingID {
+		return rulings.ErrNotFound
+	}
+
+	if f.edits != nil {
+		*f.edits = append(*f.edits, "delete "+id+" "+rv.ID)
 	}
 
 	return nil
@@ -293,6 +307,10 @@ func (f fakeRulings) Waiting(context.Context) ([]rulings.Queued, error) {
 }
 
 func (f fakeRulings) Reviews(context.Context, string) ([]rulings.Review, error) {
+	if f.unreviewed {
+		return nil, nil
+	}
+
 	return []rulings.Review{{
 		Revision: 1, ReviewerName: "Judge One", Role: rulings.RoleJudge,
 		Verdict: rulings.VerdictApprove, Note: "Clear.",
@@ -1054,8 +1072,8 @@ func TestNewRuling(t *testing.T) {
 	judge := token(t, priv, client.RoleRulingsJudge)
 
 	if rec := getAs(h, "/rulings/new", judge); rec.Code != http.StatusOK ||
-		!bytes.Contains(rec.Body.Bytes(), []byte("Propose a new ruling")) ||
-		!bytes.Contains(rec.Body.Bytes(), []byte(`aria-current="page">Propose a ruling`)) {
+		!bytes.Contains(rec.Body.Bytes(), []byte("New proposal")) ||
+		!bytes.Contains(rec.Body.Bytes(), []byte(`aria-current="page">New proposal`)) {
 		t.Fatalf("form %d", rec.Code)
 	}
 

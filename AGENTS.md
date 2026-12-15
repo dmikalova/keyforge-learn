@@ -45,11 +45,12 @@ stub in `accountStubs` for a new live URL of a page.
   `client.RequireRole` of login. It sends `no-store` and `noindex`, so use
   `renderPrivate`, not `render`. Without a database URL it answers 503.
 - **A verdict is on one revision.** `ruling_reviews` keeps each verdict
-  with its revision number. A draft needs 2 judge approvals of its newest
-  revision, then an editor who did not draft it publishes it. A "changes"
+  with its revision number and role. A draft needs 2 judge approvals of
+  its newest revision, then any editor publishes it, also the author or a
+  judge who approved it. So 2 people can publish a ruling. A "changes"
   verdict takes the ruling out of the queue until a new revision. Only a
   skip can change to another verdict.
-- **An idea needs a write-up before the review.** Status `idea` is a new
+- **A proposal comes before the draft.** Status `idea` ("Proposal") is a new
   proposal without an answer, or a published ruling that a reviewer
   brought up with a comment (change `flag`). It is not in the queue. Any
   reviewer writes its wording, which makes it a draft. A flagged ruling

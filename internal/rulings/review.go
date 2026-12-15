@@ -88,11 +88,12 @@ const queueQuery = `WITH q AS (
 	FROM keyforge_learn.rulings r
 	JOIN LATERAL (SELECT number, author_id FROM keyforge_learn.ruling_revisions x
 	              WHERE x.ruling_id = r.id ORDER BY x.number DESC LIMIT 1) v ON true
-	WHERE ((r.status = 'in_review' AND $3 AND coalesce(v.author_id, '') <> $1)
-	    OR (r.status = 'draft' AND $2))
+	WHERE ((r.status = 'in_review' AND $3) OR (r.status = 'draft' AND $2))
 	  AND NOT EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews d
 	                  WHERE d.ruling_id = r.id AND d.revision = v.number
-	                    AND ((d.reviewer_id = $1 AND d.verdict <> 'skip')
+	                    AND ((d.reviewer_id = $1 AND d.verdict <> 'skip'
+	                          AND d.role = CASE WHEN r.status = 'in_review'
+	                                            THEN 'editor' ELSE 'judge' END)
 	                         OR (d.verdict = 'changes' AND d.dismissed_at IS NULL)))
 )
 SELECT q.id, q.approvals, count(*) OVER () FROM q
@@ -191,7 +192,9 @@ func addReview(
 		return "", ErrStale
 	}
 
-	same, err := sameVerdict(ctx, tx, id, revision, rv, verdict)
+	role := stepRole(status, rv)
+
+	same, err := sameVerdict(ctx, tx, id, revision, rv, verdict, role)
 	if err != nil {
 		return "", err
 	}
@@ -200,7 +203,6 @@ func addReview(
 		return status, nil
 	}
 
-	role := stepRole(status, latest.AuthorID, rv)
 	if role == "" {
 		return "", ErrNotYourStep
 	}
@@ -209,7 +211,7 @@ func addReview(
 		`INSERT INTO keyforge_learn.ruling_reviews
 		 (ruling_id, revision, reviewer_id, reviewer_name, role, verdict, note)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7)
-		 ON CONFLICT (ruling_id, revision, reviewer_id) DO UPDATE
+		 ON CONFLICT (ruling_id, revision, reviewer_id, role) DO UPDATE
 		 SET role = $5, verdict = $6, note = $7, reviewer_name = $4, created_at = now()
 		 WHERE keyforge_learn.ruling_reviews.verdict = 'skip'`,
 		id, revision, rv.ID, rv.Name, role, verdict, note)
@@ -242,43 +244,54 @@ func addReview(
 
 // sameVerdict reports whether the reviewer already gave this verdict on the
 // revision in a role that they have. A repeated reaction then changes nothing
-// and is not refused.
+// and is not refused. step is the role of the current step of the reviewer:
+// a judge approval does not count as the approval of the editor step.
 func sameVerdict(
 	ctx context.Context,
 	tx pgx.Tx,
 	id string,
 	revision int,
 	rv Reviewer,
-	verdict string,
+	verdict, step string,
 ) (bool, error) {
 	if verdict == VerdictSkip {
 		return false, nil
 	}
 
-	var role string
-
-	err := tx.QueryRow(ctx,
+	rows, err := tx.Query(ctx,
 		`SELECT role FROM keyforge_learn.ruling_reviews
 		 WHERE ruling_id = $1 AND revision = $2 AND reviewer_id = $3 AND verdict = $4`,
-		id, revision, rv.ID, verdict).Scan(&role)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-
+		id, revision, rv.ID, verdict)
 	if err != nil {
 		return false, fmt.Errorf("find the review: %w", err)
 	}
 
-	return (role == RoleJudge && rv.Judge) || (role == RoleEditor && rv.Editor), nil
+	roles, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return false, fmt.Errorf("find the review: %w", err)
+	}
+
+	for _, role := range roles {
+		if step != "" && role != step {
+			continue
+		}
+
+		if (role == RoleJudge && rv.Judge) || (role == RoleEditor && rv.Editor) {
+			return true, nil
+		}
+	}
+
+	return false, nil
 }
 
 // stepRole is the role in which a reviewer acts on a ruling, or "" if the
-// ruling does not wait for them. The editor who publishes did not draft it.
-func stepRole(status, author string, rv Reviewer) string {
+// ruling does not wait for them. Any editor publishes, also one who wrote
+// the revision or approved it as a judge: two people can publish a ruling.
+func stepRole(status string, rv Reviewer) string {
 	switch {
 	case status == StatusDraft && rv.Judge:
 		return RoleJudge
-	case status == StatusInReview && rv.Editor && author != rv.ID:
+	case status == StatusInReview && rv.Editor:
 		return RoleEditor
 	}
 
@@ -513,6 +526,7 @@ func StepFor(r Ruling, reviews []Review, rv Reviewer) Step {
 	var st Step
 
 	done := false
+	role := stepRole(r.Status, rv)
 
 	for _, v := range reviews {
 		if v.Revision != r.Latest.Number {
@@ -526,7 +540,8 @@ func StepFor(r Ruling, reviews []Review, rv Reviewer) Step {
 			st.Approvals++
 		}
 
-		if v.ReviewerID == rv.ID && v.Verdict != VerdictSkip {
+		// A judge approval does not do the editor step of the same person.
+		if v.ReviewerID == rv.ID && v.Verdict != VerdictSkip && (role == "" || v.Role == role) {
 			done = true
 			st.Mine = v.Verdict
 		}
@@ -534,7 +549,7 @@ func StepFor(r Ruling, reviews []Review, rv Reviewer) Step {
 
 	st.Done = done
 	if !done && !st.Changes {
-		st.Role = stepRole(r.Status, r.Latest.AuthorID, rv)
+		st.Role = role
 	}
 
 	return st
@@ -1398,4 +1413,76 @@ func (s *Store) Duplicates(ctx context.Context, id string) ([]Ruling, error) {
 	}
 
 	return out, nil
+}
+
+// Deletable reports whether the reviewer may delete a ruling at once: a
+// proposal or draft that was never published, that only they wrote, and
+// that nobody else reviewed.
+func Deletable(ru Ruling, revs []Revision, reviews []Review, reviewerID string) bool {
+	if ru.First != ChangeNew || reviewerID == "" ||
+		(ru.Status != StatusIdea && ru.Status != StatusDraft && ru.Status != StatusInReview) {
+		return false
+	}
+
+	for i := range revs {
+		if revs[i].AuthorID != reviewerID {
+			return false
+		}
+	}
+
+	for i := range reviews {
+		if reviews[i].ReviewerID != reviewerID {
+			return false
+		}
+	}
+
+	return true
+}
+
+// DeleteOwn deletes a ruling that Deletable allows, with its revisions and
+// reviews. Any other ruling is ErrNotYourStep.
+func (s *Store) DeleteOwn(ctx context.Context, id string, rv Reviewer) error {
+	if !IsUUID(id) {
+		return ErrNotFound
+	}
+
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var (
+			status, first string
+			others        bool
+		)
+
+		err := tx.QueryRow(ctx,
+			`SELECT r.status,
+			   (SELECT f.change FROM keyforge_learn.ruling_revisions f
+			    WHERE f.ruling_id = r.id AND f.number = 1),
+			   EXISTS (SELECT 1 FROM keyforge_learn.ruling_revisions v
+			           WHERE v.ruling_id = r.id AND coalesce(v.author_id, '') <> $2)
+			   OR EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews w
+			              WHERE w.ruling_id = r.id AND w.reviewer_id <> $2)
+			 FROM keyforge_learn.rulings r WHERE r.id = $1 FOR UPDATE`,
+			id, rv.ID).Scan(&status, &first, &others)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+
+		if err != nil {
+			return fmt.Errorf("find the ruling: %w", err)
+		}
+
+		ru := Ruling{Status: status, First: first}
+		if others || !Deletable(ru, nil, nil, rv.ID) {
+			return ErrNotYourStep
+		}
+
+		if _, err := tx.Exec(
+			ctx,
+			`DELETE FROM keyforge_learn.rulings WHERE id = $1`,
+			id,
+		); err != nil {
+			return fmt.Errorf("delete the ruling: %w", err)
+		}
+
+		return nil
+	})
 }
