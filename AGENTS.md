@@ -49,6 +49,11 @@ stub in `accountStubs` for a new live URL of a page.
   revision, then an editor who did not draft it publishes it. A "changes"
   verdict takes the ruling out of the queue until a new revision. Only a
   skip can change to another verdict.
+- **An idea needs a write-up before the review.** Status `idea` is a new
+  proposal without an answer, or a published ruling that a reviewer
+  brought up with a comment (change `flag`). It is not in the queue. Any
+  reviewer writes its wording, which makes it a draft. A flagged ruling
+  keeps its published text until an edit is published.
 - **Admins turn the Discord servers on.** The bot posts its servers to
   `POST /api/bot/assessments` and gets back the servers with the
   assessments on and the waiting rulings. An admin switches a server on

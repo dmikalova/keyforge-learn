@@ -63,6 +63,7 @@ var QueueErrors = map[string]string{
 	"same":     "The edit does not change the text.",
 	"cards":    "No card has one of the titles in the cards field. Check the spelling.",
 	"empty":    "Write the text of the ruling.",
+	"comment":  "Write why the ruling needs a review.",
 	"original": "The original ruling was not found. Paste its link or its ID, and not a deleted ruling or this ruling.",
 }
 
@@ -78,6 +79,9 @@ var QueueDone = map[string]string{
 	"ended":                 "Saved. The proposal is a new revision, and it needs judge approvals and an editor.",
 	"dismissed":             "Saved. The request for changes is dismissed, and the ruling waits for the review again.",
 	"discarded":             "Saved. The proposed change is discarded, and the ruling has the Archon Arcana text again.",
+	"flagged":               "Saved. The ruling needs a write-up. Its published text stays until an edit is published.",
+	"unflagged":             "Saved. The review request is closed, and the ruling is published again with no change.",
+	"idea":                  "Saved. The idea needs a write-up. Any reviewer can propose its wording.",
 }
 
 func verdictLabel(v string) string {
@@ -95,6 +99,13 @@ func verdictLabel(v string) string {
 
 // EditErrors are the error codes of the edit form.
 var EditErrors = map[string]bool{"same": true, "empty": true, "cards": true}
+
+// hasQuestion reports whether the edit form asks for a question: the ruling
+// has one, or it is an idea for a kind that has questions.
+func hasQuestion(r RulingItem) bool {
+	return r.Latest.RawQuestion != "" ||
+		(r.Status == rulings.StatusIdea && r.Kind != rulings.KindCommentary)
+}
 
 func boolText(b bool) string {
 	if b {

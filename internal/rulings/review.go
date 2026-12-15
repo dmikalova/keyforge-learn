@@ -675,25 +675,21 @@ func (s *Store) Discard(ctx context.Context, id string, revision int, rv Reviewe
 			return ErrNotYourStep
 		}
 
-		imported, err := scanRevision(tx.QueryRow(ctx,
-			`SELECT `+revisionColumns+` FROM keyforge_learn.ruling_revisions v
-			 WHERE v.ruling_id = $1 AND v.change = 'import' ORDER BY v.number DESC LIMIT 1`, id), nil)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotValid
-		}
-
-		if err != nil {
-			return fmt.Errorf("read the newest import: %w", err)
+		// A review request keeps the published text, so its close keeps it too.
+		back, note := latest, "Closed the review request with no change."
+		if latest.Change != ChangeFlag {
+			back, note, err = newestImport(ctx, tx, id)
+			if err != nil {
+				return err
+			}
 		}
 
 		change := ChangeWording
-		if sameText(imported.Question, latest.Question) &&
-			sameText(imported.Answer, latest.Answer) {
+		if sameText(back.Question, latest.Question) && sameText(back.Answer, latest.Answer) {
 			change = ChangeMetadata
 		}
 
-		err = addRevision(ctx, tx, id, revision+1, change, "Discarded the proposed change.",
-			imported.Content)
+		err = addRevision(ctx, tx, id, revision+1, change, note, back.Content)
 		if err != nil {
 			return err
 		}
@@ -716,10 +712,97 @@ func (s *Store) Discard(ctx context.Context, id string, revision int, rv Reviewe
 }
 
 // Discardable reports whether a ruling has an open edit that Discard can
-// end: a draft or a ruling in review whose newest revision changes it.
+// end: a draft or a ruling in review whose newest revision changes it, or
+// a review request of a published ruling.
 func Discardable(status, change string) bool {
+	if status == StatusIdea {
+		return change == ChangeFlag
+	}
+
 	return (status == StatusDraft || status == StatusInReview) &&
 		(change == ChangeWording || change == ChangeMetadata)
+}
+
+// newestImport returns the newest revision from Archon Arcana, and the note
+// of a discard back to it.
+func newestImport(ctx context.Context, tx pgx.Tx, id string) (Revision, string, error) {
+	v, err := scanRevision(tx.QueryRow(ctx,
+		`SELECT `+revisionColumns+` FROM keyforge_learn.ruling_revisions v
+		 WHERE v.ruling_id = $1 AND v.change = 'import' ORDER BY v.number DESC LIMIT 1`, id), nil)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Revision{}, "", ErrNotValid
+	}
+
+	if err != nil {
+		return Revision{}, "", fmt.Errorf("read the newest import: %w", err)
+	}
+
+	return v, "Discarded the proposed change.", nil
+}
+
+// Flag brings a published ruling up for review with a note, before anyone
+// writes new wording. The ruling needs a write-up, and its published text
+// stays live until an edit is published. base is the revision that the
+// reviewer saw.
+func (s *Store) Flag(ctx context.Context, id string, base int, rv Reviewer, note string) error {
+	if !IsUUID(id) {
+		return ErrNotFound
+	}
+
+	if note == "" {
+		return ErrNotValid
+	}
+
+	if !rv.Judge && !rv.Editor {
+		return ErrNotYourStep
+	}
+
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var status string
+
+		err := tx.QueryRow(ctx,
+			`SELECT status FROM keyforge_learn.rulings WHERE id = $1 FOR UPDATE`, id,
+		).Scan(&status)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+
+		if err != nil {
+			return fmt.Errorf("find the ruling: %w", err)
+		}
+
+		if status != StatusPublished {
+			return ErrNotYourStep
+		}
+
+		latest, err := latestRevision(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+
+		if latest.Number != base {
+			return ErrStale
+		}
+
+		if err := addRevision(ctx, tx, id, base+1, ChangeFlag, note, latest.Content); err != nil {
+			return err
+		}
+
+		if err := setAuthor(ctx, tx, id, base+1, rv); err != nil {
+			return err
+		}
+
+		_, err = tx.Exec(
+			ctx,
+			`UPDATE keyforge_learn.rulings SET status = 'idea', updated_at = now() WHERE id = $1`,
+			id,
+		)
+		if err != nil {
+			return fmt.Errorf("update the ruling: %w", err)
+		}
+
+		return nil
+	})
 }
 
 func setAuthor(ctx context.Context, tx pgx.Tx, id string, number int, rv Reviewer) error {
@@ -775,14 +858,20 @@ func kindAuthority(kind string) (string, bool) {
 	return "", false
 }
 
-// ErrNotValid is a proposal without a known kind or an answer.
+// ErrNotValid is a proposal without a known kind or any text.
 var ErrNotValid = errors.New("the proposal is not valid")
 
-// Create saves a new ruling from a reviewer as a draft. It returns the ID.
+// Create saves a new ruling from a reviewer as a draft. A proposal without
+// an answer is an idea that needs a write-up. It returns the ID.
 func (s *Store) Create(ctx context.Context, p Proposed, rv Reviewer) (string, error) {
 	authority, ok := kindAuthority(p.Kind)
-	if !ok || p.Answer == "" || (!rv.Judge && !rv.Editor) {
+	if !ok || (p.Answer == "" && p.Question == "" && p.Note == "") || (!rv.Judge && !rv.Editor) {
 		return "", ErrNotValid
+	}
+
+	status := StatusDraft
+	if p.Answer == "" {
+		status = StatusIdea
 	}
 
 	c := Content{
@@ -801,8 +890,8 @@ func (s *Store) Create(ctx context.Context, p Proposed, rv Reviewer) (string, er
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx,
 			`INSERT INTO keyforge_learn.rulings (kind, authority, status)
-			 VALUES ($1, $2, 'draft') RETURNING id`,
-			p.Kind, authority).Scan(&id)
+			 VALUES ($1, $2, $3) RETURNING id`,
+			p.Kind, authority, status).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert the ruling: %w", err)
 		}

@@ -25,7 +25,7 @@ func (s *Store) Published(ctx context.Context) ([]Ruling, error) {
 			               WHERE w.ruling_id = r.id AND w.revision = x.number
 			                 AND w.role = 'editor' AND w.verdict = 'approve'))
 			ORDER BY x.number DESC LIMIT 1) v ON true
-		WHERE r.status IN ('published', 'draft', 'in_review')
+		WHERE r.status IN ('published', 'idea', 'draft', 'in_review')
 		  AND v.change NOT IN ('withdraw', 'delete', 'duplicate')
 		  AND v.aa_type NOT LIKE 'Archived%'
 		ORDER BY r.kind, split_part(r.import_key, ':', 1),

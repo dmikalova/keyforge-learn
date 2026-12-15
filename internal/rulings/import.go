@@ -22,6 +22,10 @@ const (
 	AuthorityFFG       = "ffg"
 	AuthorityCommunity = "community"
 
+	// StatusIdea is a ruling that needs a write-up: an idea for a new
+	// ruling, or a published ruling that a reviewer brought up for review.
+	// Any reviewer can write its wording, which makes it a draft.
+	StatusIdea      = "idea"
 	StatusDraft     = "draft"
 	StatusInReview  = "in_review"
 	StatusPublished = "published"
@@ -43,6 +47,9 @@ const (
 	ChangeWithdraw  = "withdraw"
 	ChangeDelete    = "delete"
 	ChangeDuplicate = "duplicate"
+	// ChangeFlag brings a published ruling up for review with a comment.
+	// The revision keeps the content.
+	ChangeFlag = "flag"
 )
 
 // The Archon Arcana pages that the import reads.

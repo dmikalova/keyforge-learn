@@ -122,5 +122,6 @@ func prefixHits(terms, ws []string) int {
 // Open reports whether the ruling is a proposal in the review that was
 // never published. Such a proposal can close at once as a duplicate.
 func (r Ruling) Open() bool {
-	return r.First == ChangeNew && (r.Status == StatusDraft || r.Status == StatusInReview)
+	return r.First == ChangeNew &&
+		(r.Status == StatusIdea || r.Status == StatusDraft || r.Status == StatusInReview)
 }

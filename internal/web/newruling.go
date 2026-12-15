@@ -16,7 +16,7 @@ type NewRulingView struct {
 
 // NewRulingErrors are the messages of the error codes of the form.
 var NewRulingErrors = map[string]string{
-	"empty": "Write the ruling.",
+	"empty": "Write the ruling. For an idea, write a question or a note.",
 	"kind":  "Pick the kind of the ruling.",
 }
 

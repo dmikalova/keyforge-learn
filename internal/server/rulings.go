@@ -33,6 +33,7 @@ type Rulings interface {
 	Revise(ctx context.Context, id string, base int, rv rulings.Reviewer, w rulings.Wording) error
 	DismissChanges(ctx context.Context, id string, revision int, rv rulings.Reviewer) error
 	Discard(ctx context.Context, id string, revision int, rv rulings.Reviewer) error
+	Flag(ctx context.Context, id string, base int, rv rulings.Reviewer, note string) error
 	Create(ctx context.Context, p rulings.Proposed, rv rulings.Reviewer) (string, error)
 	Retract(
 		ctx context.Context, id string, revision int, rv rulings.Reviewer, verdict, role string,
@@ -83,6 +84,7 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("POST "+web.ReviewPath+"/{id}/edit", sameSite(guard(s.reviewEdit)))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/dismiss", sameSite(guard(s.reviewDismiss)))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/discard", sameSite(guard(s.reviewDiscard)))
+	mux.Handle("POST "+web.ReviewPath+"/{id}/flag", sameSite(guard(s.reviewFlag)))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/retract", sameSite(guard(s.reviewRetract)))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/end", sameSite(guard(s.reviewEnd)))
 
@@ -269,7 +271,8 @@ func (s *Server) rulingView(
 		EditOpen: web.EditErrors[q.Get("error")],
 		// The edit goes to another ruling, so the proposal must be open.
 		Mergeable: ru.Open(),
-		Discardable: ru.First == rulings.ChangeImport &&
+		Flaggable: ru.Status == rulings.StatusPublished,
+		Discardable: (ru.First == rulings.ChangeImport || ru.Latest.Change == rulings.ChangeFlag) &&
 			rulings.Discardable(ru.Status, ru.Latest.Change) &&
 			(ru.Latest.AuthorID == reviewer(r).ID || reviewer(r).Editor),
 	}
@@ -659,8 +662,39 @@ func (s *Server) reviewDiscard(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		s.log.Error("discard the edit", "error", err)
 		http.Error(w, "the discard could not be saved", http.StatusInternalServerError)
+	case r.PostFormValue("change") == rulings.ChangeFlag:
+		backTo(w, r, "done", "unflagged")
 	default:
 		backTo(w, r, "done", "discarded")
+	}
+}
+
+// reviewFlag brings a published ruling up for review with a comment.
+func (s *Server) reviewFlag(w http.ResponseWriter, r *http.Request) {
+	base, err := strconv.Atoi(r.PostFormValue("revision"))
+	if err != nil {
+		http.Error(w, "the form is not valid", http.StatusBadRequest)
+
+		return
+	}
+
+	note := strings.TrimSpace(r.PostFormValue("note"))
+	err = s.rulings.Flag(r.Context(), r.PathValue("id"), base, reviewer(r), note)
+
+	switch {
+	case errors.Is(err, rulings.ErrNotFound):
+		http.Error(w, "no ruling has this ID", http.StatusNotFound)
+	case errors.Is(err, rulings.ErrStale):
+		backTo(w, r, "error", "stale")
+	case errors.Is(err, rulings.ErrNotValid):
+		backTo(w, r, "error", "comment")
+	case errors.Is(err, rulings.ErrNotYourStep):
+		backTo(w, r, "error", "step")
+	case err != nil:
+		s.log.Error("flag a ruling", "error", err)
+		http.Error(w, "the request could not be saved", http.StatusInternalServerError)
+	default:
+		backTo(w, r, "done", "flagged")
 	}
 }
 
@@ -721,7 +755,7 @@ func (s *Server) createRuling(w http.ResponseWriter, r *http.Request) {
 		n.Error = "No card has the title " + strings.Join(missing, ", ") + "."
 	case !slices.Contains(web.ReviewKinds, n.Kind):
 		n.Error = web.NewRulingErrors["kind"]
-	case n.Answer == "":
+	case n.Answer == "" && n.Question == "" && n.Note == "":
 		n.Error = web.NewRulingErrors["empty"]
 	}
 
@@ -743,7 +777,12 @@ func (s *Server) createRuling(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, web.RulingURL(id)+"?done=created", http.StatusSeeOther)
+	done := "created"
+	if n.Answer == "" {
+		done = "idea"
+	}
+
+	http.Redirect(w, r, web.RulingURL(id)+"?done="+done, http.StatusSeeOther)
 }
 
 // relatedLimit is the most other rulings that a ruling page shows.

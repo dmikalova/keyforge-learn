@@ -359,9 +359,12 @@ type RulingView struct {
 	Done    string
 	// EditOpen shows the edit form open, after an error of the form.
 	EditOpen bool
-	// Discardable is true for an open edit of a ruling from Archon Arcana
-	// that the reviewer wrote, or for an editor.
+	// Discardable is true for an open edit of a ruling from Archon Arcana,
+	// or a review request, that the reviewer wrote, or for an editor.
 	Discardable bool
+	// Flaggable is true for a published ruling, which a reviewer can bring
+	// up for review with only a comment.
+	Flaggable bool
 	// Mergeable is true for an open proposal, which can become an edit of
 	// another ruling.
 	Mergeable bool
@@ -399,6 +402,8 @@ func (r RulingItem) Heading() string {
 // waitText says why the review form is not there for the signed-in user.
 func waitText(r RulingView) string {
 	switch r.Item.Status {
+	case rulings.StatusIdea:
+		return "It needs a write-up. Propose a change with its wording to send it to the judges."
 	case rulings.StatusDraft:
 		return "It waits for judge approvals."
 	case rulings.StatusInReview:
@@ -418,7 +423,7 @@ func waitText(r RulingView) string {
 		return "It is a duplicate of another ruling."
 	}
 
-	return "It is published. Propose a change to start a new revision."
+	return "It is published. Propose a change to start a new revision, or bring it up for review with a comment."
 }
 
 // progressLines say how far the newest revision got and who reviewed it.
@@ -531,6 +536,8 @@ func changeLabel(c string) string {
 		return "deletion proposal"
 	case rulings.ChangeDuplicate:
 		return "duplicate proposal"
+	case rulings.ChangeFlag:
+		return "review request"
 	}
 
 	return c
@@ -606,7 +613,7 @@ type ReviewList struct {
 var (
 	ReviewKinds    = []string{rulings.KindFAQ, rulings.KindRuling, rulings.KindCommentary}
 	ReviewStatuses = []string{
-		rulings.StatusDraft, rulings.StatusInReview, rulings.StatusPublished,
+		rulings.StatusIdea, rulings.StatusDraft, rulings.StatusInReview, rulings.StatusPublished,
 		rulings.StatusWithdrawn, rulings.StatusDeleted, rulings.StatusDuplicate,
 	}
 )
@@ -895,6 +902,8 @@ func itoa(n int) string { return strconv.Itoa(n) }
 // statusLabel is the name of a status for people.
 func statusLabel(s string) string {
 	switch s {
+	case rulings.StatusIdea:
+		return "Needs a write-up"
 	case rulings.StatusDraft:
 		return "Draft"
 	case rulings.StatusInReview:

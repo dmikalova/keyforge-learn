@@ -79,11 +79,14 @@ templ verdictForm(r RulingItem, from string) {
 // edit, an end, or a merge into another ruling. A form is open after an
 // error of it.
 templ rulingTools(r RulingView, from string) {
-	if r.Editable || r.Endable || r.Discardable {
+	if r.Editable || r.Endable || r.Discardable || r.Flaggable {
 		<section class="ruling-tools" aria-label="Change the ruling">
 			<div class="queue-actions" data-reveal-group>
 				if r.Editable {
 					<button type="button" class="button" data-reveal="edit-form" aria-controls="edit-form" aria-expanded={ boolText(r.EditOpen) }>Propose a change</button>
+				}
+				if r.Flaggable {
+					<button type="button" class="button" data-reveal="flag-form" aria-controls="flag-form" aria-expanded="false">Bring up for review</button>
 				}
 				if r.Endable {
 					<button type="button" class="button" data-reveal="duplicate-form" aria-controls="duplicate-form" aria-expanded="false">Mark as a duplicate</button>
@@ -99,12 +102,20 @@ templ rulingTools(r RulingView, from string) {
 					<form method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/discard") }>
 						<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
 						<input type="hidden" name="from" value={ from }/>
-						<button type="submit" class="button" title="End the proposed change and keep the Archon Arcana text">Discard this change</button>
+						if r.Item.Latest.Change == rulings.ChangeFlag {
+							<input type="hidden" name="change" value={ rulings.ChangeFlag }/>
+							<button type="submit" class="button" title="Close the review request and keep the published text">Close with no change</button>
+						} else {
+							<button type="submit" class="button" title="End the proposed change and keep the Archon Arcana text">Discard this change</button>
+						}
 					</form>
 				}
 			</div>
 			if r.Editable {
 				@editForm(r.Item, from, r.EditOpen)
+			}
+			if r.Flaggable {
+				@flagForm(r.Item, from)
 			}
 			if r.Endable {
 				@duplicateForm(r, from)
@@ -112,6 +123,24 @@ templ rulingTools(r RulingView, from string) {
 			}
 		</section>
 	}
+}
+
+// flagForm brings a published ruling up for review with only a comment.
+templ flagForm(r RulingItem, from string) {
+	<form id="flag-form" class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/flag") } hidden>
+		<h2>Bring up for review</h2>
+		<p class="small muted">Say what is wrong before anyone writes new wording. The ruling then needs a write-up, and its published text stays until an edit is published.</p>
+		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
+		<input type="hidden" name="from" value={ from }/>
+		<label>
+			Comment
+			<textarea name="note" rows="3" placeholder="Such as: this conflicts with the new rulebook text on exalt" required></textarea>
+		</label>
+		<div class="queue-actions">
+			<button type="submit" class="button primary">Bring it up</button>
+			<button type="button" class="button" data-reveal="flag-form" aria-controls="flag-form">Cancel</button>
+		</div>
+	</form>
 }
 
 // endForm proposes to withdraw or delete the ruling.
@@ -195,14 +224,14 @@ templ editForm(r RulingItem, from string, open bool) {
 		<p class="small muted">Your text becomes a new revision. It needs { itoa(rulings.JudgeApprovals) } new judge approvals, and the approvals of the old revision do not count.</p>
 		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
 		<input type="hidden" name="from" value={ from }/>
-		if r.Latest.RawQuestion != "" {
+		if hasQuestion(r) {
 			<label>
 				Question
 				<textarea name="question" rows="3" required>{ r.Latest.RawQuestion }</textarea>
 			</label>
 		}
 		<label>
-			if r.Latest.RawQuestion != "" {
+			if hasQuestion(r) {
 				Answer
 			} else {
 				Text

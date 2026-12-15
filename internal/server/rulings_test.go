@@ -136,6 +136,24 @@ func (f fakeRulings) Discard(
 	return nil
 }
 
+func (f fakeRulings) Flag(
+	_ context.Context, id string, base int, rv rulings.Reviewer, note string,
+) error {
+	if id != rulingID {
+		return rulings.ErrNotFound
+	}
+
+	if note == "" {
+		return rulings.ErrNotValid
+	}
+
+	if f.edits != nil {
+		*f.edits = append(*f.edits, fmt.Sprintf("flag %s %d %s %s", id, base, rv.ID, note))
+	}
+
+	return nil
+}
+
 func (f fakeRulings) Retract(
 	_ context.Context, id string, revision int, rv rulings.Reviewer, verdict, role string,
 ) (string, error) {
@@ -1061,6 +1079,7 @@ func TestNewRuling(t *testing.T) {
 		{"unknown card", url.Values{"kind": {"faq"}, "answer": {"Kept."}, "cards": {"Nope Card"}},
 			422, "No card has the title Nope Card."},
 		{"saved", url.Values{"kind": {"faq"}, "question": {" Q? "}, "answer": {" A. "}}, 303, ""},
+		{"idea", url.Values{"kind": {"faq"}, "question": {"Does it?"}}, 303, ""},
 	}
 
 	for _, tc := range cases {
@@ -1070,7 +1089,8 @@ func TestNewRuling(t *testing.T) {
 		}
 	}
 
-	if len(edits) != 1 || edits[0] != `create faq "Q?" "A." [] u1` {
+	if len(edits) != 2 || edits[0] != `create faq "Q?" "A." [] u1` ||
+		edits[1] != `create faq "Does it?" "" [] u1` {
 		t.Errorf("creates %q", edits)
 	}
 

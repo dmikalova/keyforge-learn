@@ -28,7 +28,7 @@ table "rulings" {
     null = false
   }
 
-  // published, or withdrawn. The review adds draft and in_review.
+  // published, or withdrawn. The review adds idea, draft and in_review.
   column "status" {
     type    = text
     null    = false
@@ -92,7 +92,7 @@ table "rulings" {
   }
 
   check "rulings_status" {
-    expr = "status IN ('draft', 'in_review', 'published', 'withdrawn', 'deleted', 'duplicate')"
+    expr = "status IN ('idea', 'draft', 'in_review', 'published', 'withdrawn', 'deleted', 'duplicate')"
   }
 }
 
@@ -159,7 +159,7 @@ table "ruling_revisions" {
   }
 
   // import, new, wording (the text changed) or metadata (only the cards or
-  // the fields changed). withdraw, delete and duplicate propose to end the
+  // the fields changed). flag brings the ruling up for review with a note. withdraw, delete and duplicate propose to end the
   // ruling: their publication sets the ruling status to withdrawn, deleted
   // or duplicate.
   column "change" {
@@ -219,7 +219,7 @@ table "ruling_revisions" {
   }
 
   check "ruling_revisions_change" {
-    expr = "change IN ('import', 'new', 'wording', 'metadata', 'withdraw', 'delete', 'duplicate')"
+    expr = "change IN ('import', 'new', 'wording', 'metadata', 'withdraw', 'delete', 'duplicate', 'flag')"
   }
 }
 
