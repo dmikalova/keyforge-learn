@@ -226,16 +226,6 @@ type CardRef struct {
 	Image string
 }
 
-func hasImages(cs []CardRef) bool {
-	for _, c := range cs {
-		if c.Image != "" {
-			return true
-		}
-	}
-
-	return false
-}
-
 // View is the card as a peek trigger: its view shows on a hover and in a
 // dialog on a click.
 func (c CardRef) View() CardView {
@@ -364,6 +354,9 @@ type RulingView struct {
 	Done    string
 	// EditOpen shows the edit form open, after an error of the form.
 	EditOpen bool
+	// Discardable is true for an open edit of a ruling from Archon Arcana
+	// that the reviewer wrote, or for an editor.
+	Discardable bool
 	// Mergeable is true for an open proposal, which can become an edit of
 	// another ruling.
 	Mergeable bool

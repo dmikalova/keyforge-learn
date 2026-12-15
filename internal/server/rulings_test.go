@@ -122,6 +122,20 @@ func (f fakeRulings) DismissChanges(
 	return nil
 }
 
+func (f fakeRulings) Discard(
+	_ context.Context, id string, revision int, rv rulings.Reviewer,
+) error {
+	if id != rulingID {
+		return rulings.ErrNotFound
+	}
+
+	if f.edits != nil {
+		*f.edits = append(*f.edits, fmt.Sprintf("discard %s %d %s", id, revision, rv.ID))
+	}
+
+	return nil
+}
+
 func (f fakeRulings) Retract(
 	_ context.Context, id string, revision int, rv rulings.Reviewer, verdict, role string,
 ) (string, error) {

@@ -1,6 +1,7 @@
 package rulings
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
@@ -40,6 +41,7 @@ func (s *Store) Published(ctx context.Context) ([]Ruling, error) {
 			&r.ID, &r.Kind, &r.Authority, &r.Status, &r.ImportKey, &r.UpdatedAt,
 		})
 		r.Latest = v
+		r.Latest.AAType = cmp.Or(v.AAType, KindAAType(r.Kind))
 
 		return r, err
 	})

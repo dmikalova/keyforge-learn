@@ -422,6 +422,33 @@ func TestReviseImported(t *testing.T) {
 	if w, err := s.Waiting(ctx); err != nil || len(w) != 2 || w[0].Ruling.ID != id {
 		t.Fatalf("waiting %+v, %v", w, err)
 	}
+
+	// Only the author of the edit or an editor discards it.
+	if err := s.Discard(
+		ctx,
+		id,
+		3,
+		Reviewer{ID: "j9", Judge: true},
+	); !errors.Is(
+		err,
+		ErrNotYourStep,
+	) {
+		t.Errorf("a judge who did not write the edit: %v", err)
+	}
+
+	if err := s.Discard(ctx, id, 3, ed); err != nil {
+		t.Fatal(err)
+	}
+
+	r, revs, err := s.Get(ctx, id)
+	if err != nil || r.Status != StatusPublished || r.Latest.Answer != "Old text." ||
+		len(revs) != 4 || r.Latest.Number != 4 {
+		t.Fatalf("after the discard %+v, %d revisions, %v", r, len(revs), err)
+	}
+
+	if err := s.Discard(ctx, id, 4, ed); !errors.Is(err, ErrNotValid) {
+		t.Errorf("a second discard: %v", err)
+	}
 }
 
 func TestServers(t *testing.T) {
@@ -579,6 +606,10 @@ func TestCreate(t *testing.T) {
 		len(r.Latest.Cards) != 2 || r.Latest.Cards[0] != "a" ||
 		len(r.Editors) != 1 || r.Editors[0] != "Judge One" {
 		t.Fatalf("created %+v %+v, %v", r, revs, err)
+	}
+
+	if r.Latest.AAType != "Commentary" || revs[0].AAType != "Commentary" {
+		t.Errorf("AA type %q, revision %q", r.Latest.AAType, revs[0].AAType)
 	}
 
 	if err := s.Revise(

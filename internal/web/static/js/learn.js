@@ -554,23 +554,6 @@
   });
 })();
 
-// The rulings review: the eye button of a ruling shows or hides its card
-// images.
-(() => {
-  "use strict";
-
-  for (const b of document.querySelectorAll("[data-show-cards]")) {
-    b.addEventListener("click", () => {
-      const box = b.closest(".ruling, .revision-list > li") || document.body;
-      const on = box.classList.toggle("show-cards");
-      b.setAttribute("aria-pressed", String(on));
-      const label = on ? "Hide the card images" : "Show the card images";
-      b.setAttribute("aria-label", label);
-      b.title = label;
-    });
-  }
-})();
-
 // A button with data-reveal="<id>" shows or hides the element with that id,
 // such as the edit form of a ruling. The opener hides while the form shows,
 // except in a [data-reveal-group] toolbar: there it stays, and opening one

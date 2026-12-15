@@ -79,7 +79,7 @@ templ verdictForm(r RulingItem, from string) {
 // edit, an end, or a merge into another ruling. A form is open after an
 // error of it.
 templ rulingTools(r RulingView, from string) {
-	if r.Editable || r.Endable {
+	if r.Editable || r.Endable || r.Discardable {
 		<section class="ruling-tools" aria-label="Change the ruling">
 			<div class="queue-actions" data-reveal-group>
 				if r.Editable {
@@ -94,6 +94,13 @@ templ rulingTools(r RulingView, from string) {
 							Delete
 						}
 					</button>
+				}
+				if r.Discardable {
+					<form method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/discard") }>
+						<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
+						<input type="hidden" name="from" value={ from }/>
+						<button type="submit" class="button" title="End the proposed change and keep the Archon Arcana text">Discard this change</button>
+					</form>
 				}
 			</div>
 			if r.Editable {
@@ -254,16 +261,17 @@ templ relatedList(r RulingView, from string) {
 			<ol class="ruling-list">
 				for _, x := range r.Related {
 					<li>
-						@rulingCard(x, true)
-						if r.Mergeable {
-							<form class="queue-actions" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/end") }>
-								<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
-								<input type="hidden" name="from" value={ from }/>
-								<input type="hidden" name="change" value={ rulings.ChangeDuplicate }/>
-								<input type="hidden" name="original" value={ x.ID }/>
-								<button type="submit" class="button" name="edit" value="1">Change this proposal into an edit of this ruling</button>
-								<button type="submit" class="button" name="edit" value="">Close as a duplicate of this ruling</button>
-							</form>
+						@rulingCard(x, true) {
+							if r.Mergeable {
+								<form class="queue-actions ruling-merge" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/end") }>
+									<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
+									<input type="hidden" name="from" value={ from }/>
+									<input type="hidden" name="change" value={ rulings.ChangeDuplicate }/>
+									<input type="hidden" name="original" value={ x.ID }/>
+									<button type="submit" class="button" name="edit" value="1">Change this proposal into an edit of this ruling</button>
+									<button type="submit" class="button" name="edit" value="">Close as a duplicate of this ruling</button>
+								</form>
+							}
 						}
 					</li>
 				}

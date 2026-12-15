@@ -32,6 +32,7 @@ type Rulings interface {
 	) (string, error)
 	Revise(ctx context.Context, id string, base int, rv rulings.Reviewer, w rulings.Wording) error
 	DismissChanges(ctx context.Context, id string, revision int, rv rulings.Reviewer) error
+	Discard(ctx context.Context, id string, revision int, rv rulings.Reviewer) error
 	Create(ctx context.Context, p rulings.Proposed, rv rulings.Reviewer) (string, error)
 	Retract(
 		ctx context.Context, id string, revision int, rv rulings.Reviewer, verdict, role string,
@@ -81,6 +82,7 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("POST "+web.QueuePath+"/{id}", sameSite(guard(s.reviewVerdict)))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/edit", sameSite(guard(s.reviewEdit)))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/dismiss", sameSite(guard(s.reviewDismiss)))
+	mux.Handle("POST "+web.ReviewPath+"/{id}/discard", sameSite(guard(s.reviewDiscard)))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/retract", sameSite(guard(s.reviewRetract)))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/end", sameSite(guard(s.reviewEnd)))
 
@@ -266,6 +268,9 @@ func (s *Server) rulingView(
 		EditOpen: web.EditErrors[q.Get("error")],
 		// The edit goes to another ruling, so the proposal must be open.
 		Mergeable: ru.Open(),
+		Discardable: ru.First == rulings.ChangeImport &&
+			rulings.Discardable(ru.Status, ru.Latest.Change) &&
+			(ru.Latest.AuthorID == reviewer(r).ID || reviewer(r).Editor),
 	}
 
 	dups, err := s.rulings.Duplicates(ctx, ru.ID)
@@ -626,6 +631,32 @@ func (s *Server) reviewDismiss(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the dismissal could not be saved", http.StatusInternalServerError)
 	default:
 		backTo(w, r, "done", "dismissed")
+	}
+}
+
+// reviewDiscard ends an open edit of a ruling from Archon Arcana.
+func (s *Server) reviewDiscard(w http.ResponseWriter, r *http.Request) {
+	revision, err := strconv.Atoi(r.PostFormValue("revision"))
+	if err != nil {
+		http.Error(w, "the form is not valid", http.StatusBadRequest)
+
+		return
+	}
+
+	err = s.rulings.Discard(r.Context(), r.PathValue("id"), revision, reviewer(r))
+
+	switch {
+	case errors.Is(err, rulings.ErrNotFound):
+		http.Error(w, "no ruling has this ID", http.StatusNotFound)
+	case errors.Is(err, rulings.ErrStale):
+		backTo(w, r, "error", "stale")
+	case errors.Is(err, rulings.ErrNotYourStep), errors.Is(err, rulings.ErrNotValid):
+		backTo(w, r, "error", "step")
+	case err != nil:
+		s.log.Error("discard the edit", "error", err)
+		http.Error(w, "the discard could not be saved", http.StatusInternalServerError)
+	default:
+		backTo(w, r, "done", "discarded")
 	}
 }
 

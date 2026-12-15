@@ -1892,24 +1892,6 @@ ol.steps li::before {
   text-decoration-style: dotted;
 }
 
-.ruling-eye {
-  display: inline-flex;
-  align-items: center;
-  vertical-align: middle;
-  margin-left: 0.4rem;
-  padding: 0.1rem 0.3rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.ruling-eye[aria-pressed="true"] {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-}
-
 .status-tag.status-draft {
   background: color-mix(in srgb, #e0a020 30%, var(--card));
 }
@@ -1928,19 +1910,15 @@ ol.steps li::before {
 }
 
 .ruling-card-images {
-  display: none;
+  display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 0.75rem;
-}
-
-.show-cards .ruling-card-images {
-  display: flex;
+  margin-top: 0.5rem;
 }
 
 .ruling-card-images img {
   display: block;
-  width: 150px;
+  width: 120px;
   height: auto;
   border-radius: 0.5rem;
 }
@@ -2023,6 +2001,12 @@ ol.steps li::before {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.ruling-merge {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
 }
 
 .review-done {

@@ -77,6 +77,7 @@ var QueueDone = map[string]string{
 	"retracted":             "Saved. Your verdict is taken back, and you can review the ruling again.",
 	"ended":                 "Saved. The proposal is a new revision, and it needs judge approvals and an editor.",
 	"dismissed":             "Saved. The request for changes is dismissed, and the ruling waits for the review again.",
+	"discarded":             "Saved. The proposed change is discarded, and the ruling has the Archon Arcana text again.",
 }
 
 func verdictLabel(v string) string {

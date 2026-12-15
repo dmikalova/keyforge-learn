@@ -636,6 +636,92 @@ func (s *Store) Revise(
 	})
 }
 
+// Discard ends an open edit of a ruling from Archon Arcana: a new revision
+// brings back the text of the newest import, and the ruling is published
+// again. The author of the edit or an editor can discard it.
+func (s *Store) Discard(ctx context.Context, id string, revision int, rv Reviewer) error {
+	if !IsUUID(id) {
+		return ErrNotFound
+	}
+
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var status string
+
+		err := tx.QueryRow(ctx,
+			`SELECT status FROM keyforge_learn.rulings WHERE id = $1 FOR UPDATE`, id,
+		).Scan(&status)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+
+		if err != nil {
+			return fmt.Errorf("find the ruling: %w", err)
+		}
+
+		latest, err := latestRevision(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+
+		if latest.Number != revision {
+			return ErrStale
+		}
+
+		if !Discardable(status, latest.Change) {
+			return ErrNotValid
+		}
+
+		if latest.AuthorID != rv.ID && !rv.Editor {
+			return ErrNotYourStep
+		}
+
+		imported, err := scanRevision(tx.QueryRow(ctx,
+			`SELECT `+revisionColumns+` FROM keyforge_learn.ruling_revisions v
+			 WHERE v.ruling_id = $1 AND v.change = 'import' ORDER BY v.number DESC LIMIT 1`, id), nil)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotValid
+		}
+
+		if err != nil {
+			return fmt.Errorf("read the newest import: %w", err)
+		}
+
+		change := ChangeWording
+		if sameText(imported.Question, latest.Question) &&
+			sameText(imported.Answer, latest.Answer) {
+			change = ChangeMetadata
+		}
+
+		err = addRevision(ctx, tx, id, revision+1, change, "Discarded the proposed change.",
+			imported.Content)
+		if err != nil {
+			return err
+		}
+
+		if err := setAuthor(ctx, tx, id, revision+1, rv); err != nil {
+			return err
+		}
+
+		_, err = tx.Exec(
+			ctx,
+			`UPDATE keyforge_learn.rulings SET status = 'published', updated_at = now() WHERE id = $1`,
+			id,
+		)
+		if err != nil {
+			return fmt.Errorf("update the ruling: %w", err)
+		}
+
+		return nil
+	})
+}
+
+// Discardable reports whether a ruling has an open edit that Discard can
+// end: a draft or a ruling in review whose newest revision changes it.
+func Discardable(status, change string) bool {
+	return (status == StatusDraft || status == StatusInReview) &&
+		(change == ChangeWording || change == ChangeMetadata)
+}
+
 func setAuthor(ctx context.Context, tx pgx.Tx, id string, number int, rv Reviewer) error {
 	_, err := tx.Exec(ctx,
 		`UPDATE keyforge_learn.ruling_revisions SET author_id = $3, author_name = $4
@@ -657,6 +743,21 @@ type Proposed struct {
 	Cards []string
 	// Pages is the Archon Arcana RulesPages of the cards.
 	Pages string
+}
+
+// KindAAType is the Archon Arcana RulesType of a new ruling of a kind. A
+// draft from before the type was saved reads as this type too.
+func KindAAType(kind string) string {
+	switch kind {
+	case KindFAQ:
+		return "FAQ"
+	case KindRuling:
+		return "FFGRuling"
+	case KindCommentary:
+		return "Commentary"
+	}
+
+	return ""
 }
 
 // kindAuthority is the authority of a new ruling of a kind, as the Archon
@@ -689,6 +790,7 @@ func (s *Store) Create(ctx context.Context, p Proposed, rv Reviewer) (string, er
 		Answer:   p.Answer,
 		Cards:    slices.Sorted(slices.Values(p.Cards)),
 		AAPages:  p.Pages,
+		AAType:   KindAAType(p.Kind),
 	}
 	if p.Kind == KindCommentary {
 		c.Question = ""
