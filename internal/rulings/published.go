@@ -15,7 +15,8 @@ import (
 // published revision ends it or marks it as archived is not published.
 func (s *Store) Published(ctx context.Context) ([]Ruling, error) {
 	rows, err := s.db.Query(ctx, `SELECT r.id, r.kind, r.authority, r.status,
-		coalesce(r.import_key, ''), r.updated_at, `+revisionColumns+`
+		coalesce(r.import_key, ''), r.updated_at, coalesce(r.origin_title, ''),
+		coalesce(r.origin_url, ''), `+revisionColumns+`
 		FROM keyforge_learn.rulings r
 		JOIN LATERAL (
 			SELECT * FROM keyforge_learn.ruling_revisions x
@@ -39,9 +40,11 @@ func (s *Store) Published(ctx context.Context) ([]Ruling, error) {
 
 		v, err := scanRevision(row, []any{
 			&r.ID, &r.Kind, &r.Authority, &r.Status, &r.ImportKey, &r.UpdatedAt,
+			&r.Origin.Title, &r.Origin.URL,
 		})
 		r.Latest = v
 		r.Latest.AAType = cmp.Or(v.AAType, KindAAType(r.Kind))
+		r.Latest.AASource = cmp.Or(v.AASource, r.Origin.Source())
 
 		return r, err
 	})

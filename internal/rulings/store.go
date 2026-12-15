@@ -432,6 +432,7 @@ func scanRuling(row pgx.Row) (Ruling, error) {
 
 	r.Latest = v
 	r.Latest.AAType = cmp.Or(v.AAType, KindAAType(r.Kind))
+	r.Latest.AASource = cmp.Or(v.AASource, r.Origin.Source())
 
 	return r, nil
 }

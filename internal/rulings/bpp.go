@@ -1,6 +1,7 @@
 package rulings
 
 import (
+	"cmp"
 	"regexp"
 	"strconv"
 	"strings"
@@ -13,6 +14,17 @@ type Origin struct {
 	URL   string
 	// Text is the source as plain text, one paragraph for each line.
 	Text string
+}
+
+// Source is the RulesSource wikitext of a ruling from the origin: a link to
+// the Bad Penny Press issue, or "" for an origin without a URL. A ruling
+// without its own source uses it, so a draft from the issue names it.
+func (o Origin) Source() string {
+	if o.URL == "" {
+		return ""
+	}
+
+	return "[" + o.URL + " " + cmp.Or(o.Title, o.URL) + "]"
 }
 
 // BPPFile is the Bad Penny Press source in keyforge-data sources/rulings.
