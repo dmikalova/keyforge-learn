@@ -53,3 +53,18 @@ func TestDoneTextNamesTheDeletedRuling(t *testing.T) {
 		t.Errorf("text: %q", got)
 	}
 }
+
+func TestApproveLabel(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct{ role, change, want string }{
+		{rulings.RoleJudge, rulings.ChangeWithdraw, "Approve"},
+		{rulings.RoleEditor, rulings.ChangeWording, "Publish"},
+		{rulings.RoleEditor, rulings.ChangeWithdraw, "Publish withdrawal"},
+	} {
+		r := RulingItem{Latest: RevisionItem{Change: tc.change}}
+		if got := approveLabel(r, tc.role); got != tc.want {
+			t.Errorf("%s %s: %q", tc.role, tc.change, got)
+		}
+	}
+}

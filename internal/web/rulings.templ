@@ -113,7 +113,7 @@ templ rulingDetail(r RulingView, from string) {
 			@retractForm(r, from)
 		} else if r.Step.Role != "" {
 			@stepLine(r.Step.Role, r.Step.Approvals)
-			@verdictForm(r.Item, from)
+			@verdictForm(r.Item, r.Step.Role, from)
 		} else if r.Step.Changes && r.Editable {
 			@dismissForm(r.Item, from)
 		} else {

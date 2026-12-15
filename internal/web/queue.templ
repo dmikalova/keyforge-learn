@@ -37,7 +37,7 @@ templ notices(err, done string) {
 templ stepLine(role string, approvals int) {
 	<p class="queue-step">
 		if role == rulings.RoleEditor {
-			Editor approval: approve to publish this ruling.
+			It has its judge approvals. As an editor, you publish it.
 		} else {
 			Your approval as a judge is approval { itoa(approvals + 1) } of { itoa(rulings.JudgeApprovals) }.
 		}
@@ -57,9 +57,10 @@ templ diffText(parts []rulings.DiffPart) {
 	}
 }
 
-// verdictForm records a verdict on the newest revision. from is the page to
+// verdictForm records a verdict on the newest revision. role is the step of
+// the reviewer: the approval of an editor publishes. from is the page to
 // come back to: "queue" or "ruling".
-templ verdictForm(r RulingItem, from string) {
+templ verdictForm(r RulingItem, role, from string) {
 	<form class="queue-form" method="post" action={ templ.SafeURL(QueuePath + "/" + r.ID) }>
 		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
 		<input type="hidden" name="from" value={ from }/>
@@ -68,7 +69,7 @@ templ verdictForm(r RulingItem, from string) {
 			<textarea name="note" rows="3" placeholder="Optional. Say what to change, or why it is good."></textarea>
 		</label>
 		<div class="queue-actions">
-			<button type="submit" class="button primary" name="verdict" value="approve">Approve</button>
+			<button type="submit" class="button primary" name="verdict" value="approve">{ approveLabel(r, role) }</button>
 			<button type="submit" class="button" name="verdict" value="changes">Ask for changes</button>
 			<button type="submit" class="button" name="verdict" value="skip" title="Move this ruling to the back of your queue">Later</button>
 		</div>
