@@ -37,9 +37,9 @@ func TestBotVerdict(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var verdicts, edits []string
+	var verdicts, edits, marks []string
 
-	store := fakeRulings{verdicts: &verdicts, edits: &edits}
+	store := fakeRulings{verdicts: &verdicts, edits: &edits, discord: &marks}
 	users := fakeDiscordUsers{
 		"d-judge": {ID: "u-j", Username: "judge", Roles: []string{client.RoleRulingsJudge}},
 		"d-both": {ID: "u-b", Name: "Both", Roles: []string{
@@ -104,6 +104,12 @@ func TestBotVerdict(t *testing.T) {
 	if len(verdicts) != 2 || verdicts[0] != rulingID+" 1 approve  u-j" ||
 		verdicts[1] != rulingID+" 1 changes  u-b" {
 		t.Errorf("verdicts %q", verdicts)
+	}
+
+	// Each saved verdict keeps the Discord user of its reaction.
+	if len(marks) != 2 || marks[0] != rulingID+" 1 u-j approve d-judge" ||
+		marks[1] != rulingID+" 1 u-b changes d-both" {
+		t.Errorf("marks %q", marks)
 	}
 
 	if len(edits) != 1 || edits[0] != "retract "+rulingID+" 1 u-j approve judge" {

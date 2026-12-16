@@ -50,6 +50,17 @@ type Assessment struct {
 	// revision, for a revision that changes the wording.
 	QuestionDiff []rulings.DiffPart `json:"question_diff,omitempty"`
 	AnswerDiff   []rulings.DiffPart `json:"answer_diff,omitempty"`
+	// Reactions are the verdicts on the newest revision that Discord
+	// reactions gave. The bot removes each reaction without a verdict.
+	Reactions []BotReaction `json:"reactions"`
+}
+
+// BotReaction is a verdict that holds because of a Discord reaction.
+type BotReaction struct {
+	DiscordID string `json:"discord_id"`
+	// Role is "judge" or "editor", and Verdict "approve" or "changes".
+	Role    string `json:"role"`
+	Verdict string `json:"verdict"`
 }
 
 // botRoutes adds the bot API. It needs the bot secret and a store.
@@ -139,6 +150,14 @@ func (s *Server) botVerdict(w http.ResponseWriter, r *http.Request) {
 		status, err = s.rulings.Retract(ctx, in.RulingID, in.Revision, rv, in.Verdict, in.Role)
 	} else {
 		status, err = s.rulings.AddReview(ctx, in.RulingID, in.Revision, rv, in.Verdict, "")
+		if err == nil {
+			// The bot keeps the reaction while this verdict holds.
+			if err := s.rulings.SetReviewDiscord(
+				ctx, in.RulingID, in.Revision, rv.ID, in.Verdict, in.DiscordID,
+			); err != nil {
+				s.log.Warn("mark the verdict of a reaction", "error", err)
+			}
+		}
 	}
 
 	switch {
@@ -202,6 +221,9 @@ const maxBotBody = 1 << 20
 func (s *Server) assessments(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Servers []BotServer `json:"servers"`
+		// Open are the rulings of the open posts of the bot. The answer
+		// gives the status of each one that no longer waits.
+		Open []string `json:"open"`
 	}
 
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBotBody)).Decode(&in); err != nil {
@@ -233,15 +255,54 @@ func (s *Server) assessments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	snap := s.snapshot()
-	out := struct {
-		// Servers are the IDs of the servers with the assessments on.
-		Servers []string     `json:"servers"`
-		Items   []Assessment `json:"items"`
-	}{Servers: on, Items: make([]Assessment, 0, len(list))}
+	out, err := s.assessmentList(r, list, in.Open)
+	if err != nil {
+		s.log.Error("read the assessments", "error", err)
+		http.Error(w, "the rulings could not be read", http.StatusInternalServerError)
+
+		return
+	}
+
+	out.Servers = on
 
 	if out.Servers == nil {
 		out.Servers = []string{}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+
+	if err := json.NewEncoder(w).Encode(out); err != nil {
+		s.log.Warn("write the assessments", "error", err)
+	}
+}
+
+// assessmentAnswer is the answer of the assessments bot API.
+type assessmentAnswer struct {
+	// Servers are the IDs of the servers with the assessments on.
+	Servers []string     `json:"servers"`
+	Items   []Assessment `json:"items"`
+	// Closed is the status of each open ruling of the bot that no longer
+	// waits, such as "published".
+	Closed map[string]string `json:"closed"`
+}
+
+// assessmentList makes the items of the waiting rulings, and the statuses
+// of the rulings of open posts that no longer wait.
+func (s *Server) assessmentList(
+	r *http.Request, list []rulings.Queued, open []string,
+) (assessmentAnswer, error) {
+	ctx := r.Context()
+	snap := s.snapshot()
+	out := assessmentAnswer{Items: make([]Assessment, 0, len(list)), Closed: map[string]string{}}
+
+	revs := make(map[string]int, len(list))
+	for i := range list {
+		revs[list[i].Ruling.ID] = list[i].Ruling.Latest.Number
+	}
+
+	reactions, err := s.rulings.DiscordReactions(ctx, revs)
+	if err != nil {
+		return out, err
 	}
 
 	for i := range list {
@@ -265,12 +326,31 @@ func (s *Server) assessments(w http.ResponseWriter, r *http.Request) {
 			a.Cards = append(a.Cards, c.Title)
 		}
 
+		a.Reactions = []BotReaction{}
+		for _, x := range reactions[q.Ruling.ID] {
+			a.Reactions = append(a.Reactions,
+				BotReaction{DiscordID: x.DiscordID, Role: x.Role, Verdict: x.Verdict})
+		}
+
 		out.Items = append(out.Items, a)
 	}
 
-	w.Header().Set("Content-Type", "application/json")
+	var gone []string
 
-	if err := json.NewEncoder(w).Encode(out); err != nil {
-		s.log.Warn("write the assessments", "error", err)
+	for _, id := range open {
+		if _, ok := revs[id]; !ok {
+			gone = append(gone, id)
+		}
 	}
+
+	if len(gone) > 0 {
+		closed, err := s.rulings.Statuses(ctx, gone)
+		if err != nil {
+			return out, err
+		}
+
+		out.Closed = closed
+	}
+
+	return out, nil
 }

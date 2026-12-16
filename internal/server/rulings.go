@@ -55,6 +55,13 @@ type Rulings interface {
 	Duplicates(ctx context.Context, id string) ([]rulings.Ruling, error)
 	SyncPage(ctx context.Context, page, source string) error
 	IDByKey(ctx context.Context, key string) (string, error)
+	SetReviewDiscord(
+		ctx context.Context, id string, revision int, reviewerID, verdict, discordID string,
+	) error
+	DiscordReactions(
+		ctx context.Context, revs map[string]int,
+	) (map[string][]rulings.DiscordReaction, error)
+	Statuses(ctx context.Context, ids []string) (map[string]string, error)
 }
 
 // reviewRoles are the login roles that open the review.

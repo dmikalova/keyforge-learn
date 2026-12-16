@@ -348,6 +348,13 @@ table "ruling_reviews" {
     null = true
   }
 
+  // The Discord user whose reaction gave the verdict, or NULL for a verdict
+  // from the site. The bot keeps the reactions in step with the verdicts.
+  column "discord_id" {
+    type = text
+    null = true
+  }
+
   column "created_at" {
     type    = timestamptz
     null    = false

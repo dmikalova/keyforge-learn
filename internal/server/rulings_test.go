@@ -42,6 +42,47 @@ type fakeRulings struct {
 	ends *[]string
 	// synced records each SyncPage as "page source".
 	synced *[]string
+	// discord records each SetReviewDiscord as "id rev reviewer verdict
+	// discord". reactions are the answer of DiscordReactions.
+	discord   *[]string
+	reactions map[string][]rulings.DiscordReaction
+}
+
+func (f fakeRulings) SetReviewDiscord(
+	_ context.Context, id string, revision int, reviewerID, verdict, discordID string,
+) error {
+	if f.discord != nil {
+		*f.discord = append(*f.discord,
+			fmt.Sprintf("%s %d %s %s %s", id, revision, reviewerID, verdict, discordID))
+	}
+
+	return nil
+}
+
+func (f fakeRulings) DiscordReactions(
+	_ context.Context, revs map[string]int,
+) (map[string][]rulings.DiscordReaction, error) {
+	out := map[string][]rulings.DiscordReaction{}
+
+	for id := range revs {
+		if r, ok := f.reactions[id]; ok {
+			out[id] = r
+		}
+	}
+
+	return out, nil
+}
+
+func (f fakeRulings) Statuses(_ context.Context, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+
+	for i := range f.list {
+		if slices.Contains(ids, f.list[i].ID) {
+			out[f.list[i].ID] = f.list[i].Status
+		}
+	}
+
+	return out, nil
 }
 
 func (f fakeRulings) ProposeEnd(
@@ -908,17 +949,23 @@ func TestBotAssessments(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	const published = "00000000-0000-4000-8000-000000000009"
+
 	store := fakeRulings{reported: &[]rulings.Server{}, list: []rulings.Ruling{{
 		ID: rulingID, Kind: "commentary", Status: "draft", Revisions: 1, First: rulings.ChangeNew,
 		Latest: rulings.Revision{Number: 1, Change: rulings.ChangeNew, Content: rulings.Content{
 			Question: "Does [[Anger]] ready?", Answer: "Yes.",
 		}},
 		Origin: rulings.Origin{Title: "Bad Penny Press: Issue #9", URL: "https://example.com/9"},
-	}}}
+	}, {ID: published, Kind: "commentary", Status: rulings.StatusPublished}},
+		reactions: map[string][]rulings.DiscordReaction{
+			rulingID: {{DiscordID: "d-judge", Role: "judge", Verdict: "approve"}},
+		}}
 
 	get := func(o Options, auth string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodPost, "/api/bot/assessments",
-			strings.NewReader(`{"servers":[{"id":"g1","name":"MKLV"},{"id":""}]}`))
+			strings.NewReader(`{"servers":[{"id":"g1","name":"MKLV"},{"id":""}],"open":["`+
+				rulingID+`","`+published+`"]}`))
 		if auth != "" {
 			r.Header.Set("Authorization", auth)
 		}
@@ -953,6 +1000,7 @@ func TestBotAssessments(t *testing.T) {
 	var out struct {
 		Servers []string
 		Items   []Assessment
+		Closed  map[string]string
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)
@@ -971,8 +1019,13 @@ func TestBotAssessments(t *testing.T) {
 		out.Items[0].OriginTitle != "Bad Penny Press: Issue #9" ||
 		out.Items[0].OriginURL != "https://example.com/9" ||
 		out.Items[0].Label != "New Commentary" || out.Items[0].Proposal != "new" ||
-		out.Items[0].Revision != 1 || out.Items[0].AnswerDiff != nil {
+		out.Items[0].Revision != 1 || out.Items[0].AnswerDiff != nil ||
+		len(out.Items[0].Reactions) != 1 || out.Items[0].Reactions[0].DiscordID != "d-judge" {
 		t.Errorf("items %+v", out.Items)
+	}
+
+	if len(out.Closed) != 1 || out.Closed[published] != rulings.StatusPublished {
+		t.Errorf("closed %v", out.Closed)
 	}
 }
 
