@@ -428,6 +428,8 @@ func progressLines(r RulingView) []string {
 
 	var out []string
 
+	sep := ": "
+
 	switch r.Item.Status {
 	case rulings.StatusPublished:
 		if p.Publisher != "" {
@@ -435,14 +437,36 @@ func progressLines(r RulingView) []string {
 		}
 	case rulings.StatusDraft, rulings.StatusInReview:
 		line := "Judge approvals: " + itoa(len(p.Approvers)) + " of " + itoa(rulings.JudgeApprovals)
-		if len(p.Approvers) > 0 {
-			line += " (" + strings.Join(p.Approvers, ", ") + ")"
+		if len(p.Approvers) == 0 {
+			out = append(out, line+".")
+
+			break
 		}
 
-		out = append(out, line+".")
+		for _, name := range p.Approvers {
+			line += sep + "\u2705 " + name
+			sep = " "
+		}
+
+		out = append(out, line)
 	}
 
 	return out
+}
+
+// reviewHeading names the review box after the role that the reviewer has
+// on the ruling.
+func reviewHeading(s rulings.Step) string {
+	switch s.Role {
+	case rulings.RoleJudge:
+		return "Judge review"
+	case rulings.RoleEditor:
+		return "Editor review"
+	case "":
+		return "Your review"
+	}
+
+	return strings.ToUpper(s.Role[:1]) + s.Role[1:] + " review"
 }
 
 // askNote is the note of an ask for changes after the name of who asked.
@@ -630,6 +654,17 @@ var (
 		rulings.StatusWithdrawn, rulings.StatusDeleted, rulings.StatusDuplicate,
 	}
 )
+
+// StatusTotal returns the number of rulings with a status, of every kind.
+func (l ReviewList) StatusTotal(status string) int {
+	n := 0
+
+	for _, byStatus := range l.Counts {
+		n += byStatus[status]
+	}
+
+	return n
+}
 
 // Total returns the number of rulings of a kind, or of every kind for "".
 func (l ReviewList) Total(kind string) int {
@@ -932,6 +967,51 @@ func statusLabel(s string) string {
 	}
 
 	return s
+}
+
+// reviewProcessText explains the review to a new reviewer.
+var reviewProcessText = "A draft needs " + itoa(rulings.JudgeApprovals) +
+	" judge approvals of its newest revision. Then any editor publishes it. " +
+	"A request for changes takes the ruling out of the queue until somebody proposes a new revision. " +
+	"Each change is a new revision, and the history keeps all of them."
+
+// kindMeaning says what a kind of ruling is.
+func kindMeaning(k string) string {
+	switch k {
+	case rulings.KindFAQ:
+		return "A question and answer of the master rulebook FAQ. Its wording stays as the rulebook has it."
+	case rulings.KindRuling:
+		return "An official ruling of FFG outside the FAQ, such as an email answer."
+	case rulings.KindCommentary:
+		return "A comment that is not an official ruling, such as a community answer."
+	}
+
+	return ""
+}
+
+// statusMeaning says what a status of a ruling means.
+func statusMeaning(s string) string {
+	switch s {
+	case rulings.StatusIdea:
+		return "A new proposal, or a published ruling that a reviewer brought up with a comment. " +
+			"It is not in the queue. Any reviewer writes its wording, which makes it a draft."
+	case rulings.StatusDraft:
+		return "It waits for " + itoa(
+			rulings.JudgeApprovals,
+		) + " judge approvals of its newest revision."
+	case rulings.StatusInReview:
+		return "It has its judge approvals and waits for an editor to publish it."
+	case rulings.StatusPublished:
+		return "The ruling is live. Propose a change to start a new revision."
+	case rulings.StatusWithdrawn:
+		return "The review ended it. Archon Arcana keeps it, marked as archived, and the card pages hide it."
+	case rulings.StatusDeleted:
+		return "The review removed it. The lists hide it, and the export removes it from Archon Arcana."
+	case rulings.StatusDuplicate:
+		return "The review merged it into another ruling. The original stays, and this ruling goes into its history."
+	}
+
+	return ""
 }
 
 // authorityLabel is the name of an authority for people.

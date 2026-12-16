@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"context"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -89,5 +90,72 @@ func TestPageList(t *testing.T) {
 	q := `{{#cargo_query:tables=CardData|where=CardData.House="Mars"}}`
 	if got := pageList(q); len(got) != 1 || got[0].URL != "" {
 		t.Errorf("cargo %+v", got)
+	}
+}
+
+func renderToString(t *testing.T, c interface {
+	Render(context.Context, io.Writer) error
+}) string {
+	t.Helper()
+
+	var b bytes.Buffer
+	if err := c.Render(context.Background(), &b); err != nil {
+		t.Fatal(err)
+	}
+
+	return b.String()
+}
+
+func TestRulingDetailEditorStep(t *testing.T) {
+	item := NewRulingItem(rulings.Ruling{
+		ID: "r1", Kind: rulings.KindCommentary, Status: rulings.StatusInReview, Revisions: 1,
+		First:  rulings.ChangeNew,
+		Latest: rulings.Revision{Number: 1, Change: rulings.ChangeNew},
+	}, nil)
+	v := RulingView{
+		Item: item, Editable: true, Endable: true,
+		Step:     rulings.Step{Role: rulings.RoleEditor, Approvals: 2},
+		Progress: rulings.Progress{Approvers: []string{"Ann", "Bo"}},
+	}
+	out := renderToString(t, rulingDetail(v, "ruling"))
+
+	for _, want := range []string{
+		"<h2>Editor review</h2>",
+		"Judge approvals: 2 of 2: ✅ Ann ✅ Bo",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q", want)
+		}
+	}
+
+	if strings.Contains(out, "As an editor, you publish it") {
+		t.Error("the page restates the role of the editor")
+	}
+
+	_, row, _ := strings.Cut(out, `value="approve"`)
+	row, _, _ = strings.Cut(row, "</form>")
+
+	for _, want := range []string{"Ask for changes", ">Later<", "Propose a change", "Mark as a duplicate", "Withdraw or delete"} {
+		if !strings.Contains(row, want) {
+			t.Errorf("the verdict row has no %q", want)
+		}
+	}
+}
+
+func TestReviewOverview(t *testing.T) {
+	l := ReviewList{Counts: map[string]map[string]int{
+		rulings.KindFAQ:        {rulings.StatusPublished: 3},
+		rulings.KindCommentary: {rulings.StatusPublished: 4, rulings.StatusDraft: 2},
+	}}
+	out := renderToString(t, overview(l))
+
+	for _, want := range []string{
+		"<li>All rulings: 9</li>", "<li>FAQ: 3</li>", "<li>Commentary: 6</li>",
+		"<li>Published: 7</li>", "<li>Draft: 2</li>", "<li>Proposal: 0</li>",
+		"How the review works", "<dt>Ready to publish</dt>",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the overview has no %q", want)
+		}
 	}
 }

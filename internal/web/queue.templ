@@ -35,13 +35,11 @@ templ notices(err, done string) {
 }
 
 templ stepLine(role string, approvals int) {
-	<p class="queue-step">
-		if role == rulings.RoleEditor {
-			It has its judge approvals. As an editor, you publish it.
-		} else {
+	if role != rulings.RoleEditor {
+		<p class="queue-step">
 			Your approval as a judge is approval { itoa(approvals + 1) } of { itoa(rulings.JudgeApprovals) }.
-		}
-	</p>
+		</p>
+	}
 }
 
 templ diffText(parts []rulings.DiffPart) {
@@ -59,67 +57,80 @@ templ diffText(parts []rulings.DiffPart) {
 
 // verdictForm records a verdict on the newest revision. role is the step of
 // the reviewer: the approval of an editor publishes. from is the page to
-// come back to: "queue" or "ruling".
-templ verdictForm(r RulingItem, role, from string) {
-	<form class="queue-form" method="post" action={ templ.SafeURL(QueuePath + "/" + r.ID) }>
-		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
+// come back to: "queue" or "ruling". The buttons of the change forms of the
+// ruling follow the verdict buttons in the same row.
+templ verdictForm(r RulingView, role, from string) {
+	<form class="queue-form" method="post" action={ templ.SafeURL(QueuePath + "/" + r.Item.ID) }>
+		<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
 		<input type="hidden" name="from" value={ from }/>
 		<label>
 			Note
 			<textarea name="note" rows="3" placeholder="Optional. Say what to change, or why it is good."></textarea>
 		</label>
-		<div class="queue-actions">
-			<button type="submit" class="button primary" name="verdict" value="approve">{ approveLabel(r, role) }</button>
+		<div class="queue-actions" data-reveal-group>
+			<button type="submit" class="button primary" name="verdict" value="approve">{ approveLabel(r.Item, role) }</button>
 			<button type="submit" class="button" name="verdict" value="changes">Ask for changes</button>
 			<button type="submit" class="button" name="verdict" value="skip" title="Move this ruling to the back of your queue">Later</button>
+			@toolOpeners(r)
 		</div>
 	</form>
 }
 
-// rulingTools are the buttons that open the forms to change the ruling: an
-// edit, an end, or a merge into another ruling. A form is open after an
-// error of it.
-templ rulingTools(r RulingView, from string) {
+// toolOpeners are the buttons that open the forms to change the ruling: an
+// edit, a bring-up, an end, or a merge into another ruling. A form is open
+// after an error of it.
+templ toolOpeners(r RulingView) {
+	if r.Editable {
+		<button type="button" class="button" data-reveal="edit-form" aria-controls="edit-form" aria-expanded={ boolText(r.EditOpen) }>Propose a change</button>
+	}
+	if r.Flaggable {
+		<button type="button" class="button" data-reveal="flag-form" aria-controls="flag-form" aria-expanded="false">Bring up for review</button>
+	}
+	if r.Endable {
+		<button type="button" class="button" data-reveal="duplicate-form" aria-controls="duplicate-form" aria-expanded="false">Mark as a duplicate</button>
+	}
+	if r.Endable && !r.Deletable {
+		<button type="button" class="button" data-reveal="end-form" aria-controls="end-form" aria-expanded="false">
+			if canWithdraw(r.Item) {
+				Withdraw or delete
+			} else {
+				Delete
+			}
+		</button>
+	}
+}
+
+// rulingTools holds the change forms of the ruling. With openers, it also
+// holds the buttons that open them. Without openers, the verdict row holds
+// those buttons.
+templ rulingTools(r RulingView, from string, openers bool) {
 	if r.Editable || r.Endable || r.Discardable || r.Flaggable || r.Deletable {
 		<section class="ruling-tools" aria-label="Change the ruling">
-			<div class="queue-actions" data-reveal-group>
-				if r.Editable {
-					<button type="button" class="button" data-reveal="edit-form" aria-controls="edit-form" aria-expanded={ boolText(r.EditOpen) }>Propose a change</button>
-				}
-				if r.Flaggable {
-					<button type="button" class="button" data-reveal="flag-form" aria-controls="flag-form" aria-expanded="false">Bring up for review</button>
-				}
-				if r.Endable {
-					<button type="button" class="button" data-reveal="duplicate-form" aria-controls="duplicate-form" aria-expanded="false">Mark as a duplicate</button>
-				}
-				if r.Endable && !r.Deletable {
-					<button type="button" class="button" data-reveal="end-form" aria-controls="end-form" aria-expanded="false">
-						if canWithdraw(r.Item) {
-							Withdraw or delete
-						} else {
-							Delete
-						}
-					</button>
-				}
-				if r.Deletable {
-					<form method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/delete") } data-confirm="Delete this ruling? It cannot come back.">
-						<input type="hidden" name="from" value={ from }/>
-						<button type="submit" class="button" title="Only you worked on it, so it goes at once">Delete my proposal</button>
-					</form>
-				}
-				if r.Discardable {
-					<form method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/discard") }>
-						<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
-						<input type="hidden" name="from" value={ from }/>
-						if r.Item.Latest.Change == rulings.ChangeFlag {
-							<input type="hidden" name="change" value={ rulings.ChangeFlag }/>
-							<button type="submit" class="button" title="Close the review request and keep the published text">Close with no change</button>
-						} else {
-							<button type="submit" class="button" title="End the proposed change and keep the Archon Arcana text">Discard this change</button>
-						}
-					</form>
-				}
-			</div>
+			if openers || r.Deletable || r.Discardable {
+				<div class="queue-actions" data-reveal-group>
+					if openers {
+						@toolOpeners(r)
+					}
+					if r.Deletable {
+						<form method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/delete") } data-confirm="Delete this ruling? It cannot come back.">
+							<input type="hidden" name="from" value={ from }/>
+							<button type="submit" class="button" title="Only you worked on it, so it goes at once">Delete my proposal</button>
+						</form>
+					}
+					if r.Discardable {
+						<form method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/discard") }>
+							<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
+							<input type="hidden" name="from" value={ from }/>
+							if r.Item.Latest.Change == rulings.ChangeFlag {
+								<input type="hidden" name="change" value={ rulings.ChangeFlag }/>
+								<button type="submit" class="button" title="Close the review request and keep the published text">Close with no change</button>
+							} else {
+								<button type="submit" class="button" title="End the proposed change and keep the Archon Arcana text">Discard this change</button>
+							}
+						</form>
+					}
+				</div>
+			}
 			if r.Editable {
 				@editForm(r.Item, from, r.EditOpen)
 			}
