@@ -89,6 +89,11 @@ func run(base, out string, w width) bool {
 					c.fail("console error", string(a.Value)+" "+a.Description)
 				}
 			}
+		case *page.EventJavascriptDialogOpening:
+			c.fail("browser dialog", e.Message)
+			go func() {
+				_ = chromedp.Run(ctx, page.HandleJavaScriptDialog(false))
+			}()
 		case *runtime.EventExceptionThrown:
 			c.fail(
 				"exception",
@@ -116,6 +121,7 @@ func run(base, out string, w width) bool {
 	c.emptySearch()
 	c.entryLinks()
 	c.progress()
+	c.confirmAsk()
 	c.themeDialog()
 	c.aboutDialog()
 	c.noHelp()
@@ -469,4 +475,57 @@ func (c *checker) noMeRequests(g *liveGuard) {
 
 	asks := g.meAsks()
 	c.expect("no request to /api/me while signed out", len(asks) == 0, strings.Join(asks, " "))
+}
+
+// confirmAsk checks that a form with data-confirm asks in the page, not in a
+// browser dialog. The review page is behind a login, so the check adds a form
+// to the home page.
+func (c *checker) confirmAsk() {
+	c.open("/")
+	c.eval(`(() => {
+		const f = document.createElement('form');
+		f.id = 'confirm-probe';
+		f.method = 'post';
+		f.action = '/confirm-probe';
+		f.dataset.confirm = 'Delete this ruling? It cannot come back.';
+		f.innerHTML = '<button type="submit" class="button">Delete my proposal</button>';
+		document.querySelector('main').append(f);
+		f.addEventListener('submit', (e) => { e.preventDefault(); f.dataset.sent = '1' });
+		f.requestSubmit();
+		return '';
+	})()`)
+
+	got := c.eval(`(() => {
+		const f = document.getElementById('confirm-probe');
+		const ask = f.querySelector('.confirm-ask');
+		return [
+			!!ask,
+			ask?.getAttribute('role'),
+			ask?.textContent.includes(f.dataset.confirm),
+			f.querySelector('[type=submit]').hidden,
+			document.activeElement === ask?.querySelector('button.primary'),
+			f.dataset.sent ?? 'none',
+		].join(' ')
+	})()`)
+	c.expect(
+		"the first submit asks in the page and focuses the confirm button",
+		got == "true status true true true none",
+		got,
+	)
+	c.shot("confirm-ask")
+
+	c.jsClick(`#confirm-probe .confirm-ask button:not(.primary)`)
+	got = c.eval(`(() => {
+		const f = document.getElementById('confirm-probe');
+		return [!!f.querySelector('.confirm-ask'), f.querySelector('[type=submit]').hidden, f.dataset.sent ?? 'none'].join(' ')
+	})()`)
+	c.expect("Cancel closes the question and sends nothing", got == "false false none", got)
+
+	c.eval(`document.getElementById('confirm-probe').requestSubmit() || ''`)
+	c.jsClick(`#confirm-probe .confirm-ask button.primary`)
+	got = c.eval(
+		`(() => { const f = document.getElementById('confirm-probe'); return [!!f.querySelector('.confirm-ask'), f.dataset.sent ?? 'none'].join(' ') })()`,
+	)
+	c.expect("Confirm sends the form", got == "false 1", got)
+	c.eval(`document.getElementById('confirm-probe').remove() || ''`)
 }

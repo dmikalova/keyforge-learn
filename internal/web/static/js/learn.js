@@ -805,10 +805,64 @@
   }
 })();
 
-// A form with data-confirm asks before it sends. It listens in the capture
-// phase, so it runs before the draft keeper, which sends the form again.
+// A form with data-confirm asks in the page before it sends. The first
+// submit shows the question next to the button. The confirm button sends the
+// form. It listens in the capture phase, so it runs before the draft keeper,
+// which sends the form again.
 (() => {
   "use strict";
+
+  const ask = (form, submitter) => {
+    const button = submitter || form.querySelector('[type="submit"]');
+    const box = document.createElement("span");
+    box.className = "confirm-ask";
+    box.setAttribute("role", "status");
+    box.setAttribute("aria-live", "polite");
+
+    const q = document.createElement("span");
+    q.textContent = form.dataset.confirm;
+
+    const yes = document.createElement("button");
+    yes.type = "button";
+    yes.className = "button primary";
+    yes.textContent = "Confirm";
+
+    const no = document.createElement("button");
+    no.type = "button";
+    no.className = "button";
+    no.textContent = "Cancel";
+
+    const close = () => {
+      box.remove();
+      if (button) {
+        button.hidden = false;
+        button.focus();
+      }
+    };
+    yes.addEventListener("click", () => {
+      form.dataset.confirmed = "1";
+      box.remove();
+      if (button) {
+        button.hidden = false;
+      }
+      form.requestSubmit(button);
+    });
+    no.addEventListener("click", close);
+    box.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        close();
+      }
+    });
+
+    box.append(q, yes, no);
+    if (button) {
+      button.hidden = true;
+      button.after(box);
+    } else {
+      form.append(box);
+    }
+    yes.focus();
+  };
 
   document.addEventListener(
     "submit",
@@ -818,11 +872,10 @@
         return;
       }
 
-      if (globalThis.confirm(f.dataset.confirm)) {
-        f.dataset.confirmed = "1";
-      } else {
-        e.preventDefault();
-        e.stopImmediatePropagation();
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!f.querySelector(".confirm-ask")) {
+        ask(f, e.submitter);
       }
     },
     true,

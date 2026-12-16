@@ -85,6 +85,13 @@ textarea {
   cursor: default;
 }
 
+.confirm-ask {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
 button.link {
   background: none;
   border: 0;
