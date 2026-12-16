@@ -28,7 +28,8 @@ func testStore(t *testing.T) *Store {
 	}
 
 	empty := func() error {
-		_, err := s.db.Exec(context.Background(), "DELETE FROM keyforge_learn.rulings")
+		_, err := s.db.Exec(context.Background(),
+			"DELETE FROM keyforge_learn.rulings; DELETE FROM keyforge_learn.discord_follows")
 		return err
 	}
 

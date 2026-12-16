@@ -649,7 +649,12 @@ type ReviewList struct {
 	Items       []RulingItem
 	// Total is the number of rulings, by kind and status.
 	Counts map[string]map[string]int
-	Tabs   Tabs
+	// Discord is true when the reviewer signs in with Discord, and Follow
+	// when the bot adds them to each assessments post.
+	Discord, Follow bool
+	// Done tells what the last change did.
+	Done string
+	Tabs Tabs
 }
 
 // Kinds, Statuses are the choices of the review filters.

@@ -85,6 +85,8 @@ var QueueDone = map[string]string{
 	"flagged":               "Saved. The ruling is a proposal now. Its published text stays until an edit is published.",
 	"unflagged":             "Saved. The review request is closed, and the ruling is published again with no change.",
 	"idea":                  "Saved. The proposal waits for a draft: any reviewer can propose its wording.",
+	"follow_on":             "Saved. The bot adds you to each new assessments post on Discord.",
+	"follow_off":            "Saved. The bot no longer adds you to the assessments posts.",
 }
 
 func verdictLabel(v string) string {

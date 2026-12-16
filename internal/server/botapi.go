@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"sync"
@@ -270,7 +271,7 @@ func (s *Server) assessments(w http.ResponseWriter, r *http.Request) {
 	}
 
 	out.Servers = on
-	out.Followers = s.followers.get(r.Context(), s)
+	out.Followers = s.followers(r.Context())
 
 	if out.Servers == nil {
 		out.Servers = []string{}
@@ -369,45 +370,99 @@ func (s *Server) assessmentList(
 	return out, nil
 }
 
-// followersFor is how long the bot API keeps the list of followers.
-const followersFor = 10 * time.Minute
+// accountsFor is how long the bot API keeps the Discord accounts.
+const accountsFor = 10 * time.Minute
 
-// followers keeps the Discord accounts of the judges and the editors.
-type followers struct {
-	mu  sync.Mutex
-	ids []string
-	at  time.Time
+// discordAccounts keeps the Discord account of each judge and editor, by
+// login user ID.
+type discordAccounts struct {
+	mu     sync.Mutex
+	byUser map[string]string
+	at     time.Time
 }
 
-// get returns the Discord accounts of the judges and the editors. After a
-// failed read it keeps the last list, so that the posts still work.
-func (f *followers) get(ctx context.Context, s *Server) []string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+// get returns the Discord account of each judge and editor by user ID.
+// After a failed read it keeps the last map.
+func (d *discordAccounts) get(ctx context.Context, s *Server) map[string]string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 
-	if f.ids != nil && time.Since(f.at) < followersFor {
-		return f.ids
+	if d.byUser != nil && time.Since(d.at) < accountsFor {
+		return d.byUser
 	}
 
-	var ids []string
+	m, err := s.readAccounts(ctx)
+	if err != nil {
+		s.log.Warn("list the Discord accounts of the reviewers", "error", err)
 
-	for _, role := range client.Roles {
-		got, err := s.discord.DiscordAccounts(ctx, s.loginKey, role)
-		if err != nil {
-			s.log.Warn("list the Discord accounts of a role", "role", role, "error", err)
-
-			if f.ids == nil {
-				return []string{}
-			}
-
-			return f.ids
+		if d.byUser == nil {
+			return map[string]string{}
 		}
 
-		ids = append(ids, got...)
+		return d.byUser
+	}
+
+	d.byUser, d.at = m, time.Now()
+
+	return m
+}
+
+// readAccounts finds the user of the Discord account of each judge and
+// editor.
+func (s *Server) readAccounts(ctx context.Context) (map[string]string, error) {
+	out := map[string]string{}
+
+	// Without the login secret the service API refuses: ask nothing.
+	if s.loginKey == "" {
+		return out, nil
+	}
+	seen := map[string]bool{}
+
+	for _, role := range client.Roles {
+		accounts, err := s.discord.DiscordAccounts(ctx, s.loginKey, role)
+		if err != nil {
+			return nil, fmt.Errorf("list the Discord accounts of %s: %w", role, err)
+		}
+
+		for _, a := range accounts {
+			if seen[a] {
+				continue
+			}
+
+			seen[a] = true
+
+			u, err := s.discord.DiscordUser(ctx, s.loginKey, a)
+			if err != nil {
+				return nil, fmt.Errorf("find the user of a Discord account: %w", err)
+			}
+
+			out[u.ID] = a
+		}
+	}
+
+	return out, nil
+}
+
+// followers returns the Discord accounts of the reviewers who turned the
+// adds to the assessments posts on.
+func (s *Server) followers(ctx context.Context) []string {
+	users, err := s.rulings.DiscordFollowers(ctx)
+	if err != nil {
+		s.log.Warn("list the Discord follows", "error", err)
+
+		return []string{}
+	}
+
+	accounts := s.accounts.get(ctx, s)
+	ids := []string{}
+
+	for _, u := range users {
+		if a, ok := accounts[u]; ok {
+			ids = append(ids, a)
+		}
 	}
 
 	slices.Sort(ids)
-	f.ids, f.at = slices.Compact(append([]string{}, ids...)), time.Now()
 
-	return f.ids
+	return ids
 }

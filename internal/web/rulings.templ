@@ -13,6 +13,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 		<div class="review">
 			@reviewTabs(l.Tabs)
 			<h1>All rulings</h1>
+			@notices("", l.Done)
 			@overview(l)
 			<form class="review-filters" method="get" action={ templ.SafeURL(ReviewPath) } data-auto-filter>
 				<label>
@@ -104,7 +105,33 @@ templ overview(l ReviewList) {
 				<dd>{ statusMeaning(s) }</dd>
 			}
 		</dl>
+		if l.Discord {
+			@discordFollow(l.Follow)
+		}
 		<p class="muted small">Only judges and editors see these pages.</p>
+	</section>
+}
+
+// discordFollow turns the adds of the reviewer to the Discord assessments
+// posts on or off.
+templ discordFollow(on bool) {
+	<section class="queue-discord">
+		<h2>Discord posts</h2>
+		<form class="queue-form" method="post" action={ templ.SafeURL(ReviewPath + "/discord") }>
+			if on {
+				<p class="small">The bot adds you to each assessments post, so that the posts show in your Discord channel list. Discord notifies you of each add.</p>
+				<input type="hidden" name="follow" value="off"/>
+				<div class="queue-actions">
+					<button type="submit" class="button">Stop adding me</button>
+				</div>
+			} else {
+				<p class="small">The bot can add you to each assessments post, so that the posts show in your Discord channel list. Discord notifies you of each add.</p>
+				<input type="hidden" name="follow" value="on"/>
+				<div class="queue-actions">
+					<button type="submit" class="button">Add me to each post</button>
+				</div>
+			}
+		</form>
 	</section>
 }
 

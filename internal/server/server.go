@@ -80,7 +80,7 @@ type Server struct {
 	loginKey  string
 	discord   DiscordUsers
 	aa        AASource
-	followers followers
+	accounts  discordAccounts
 }
 
 // DiscordUsers finds the user of a Discord account, and the Discord accounts

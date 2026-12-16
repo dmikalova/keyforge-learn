@@ -43,7 +43,8 @@ func cardsHandler(t *testing.T, store Rulings) (http.Handler, ed25519.PrivateKey
 
 	return New(Options{
 		Content: c, PreviewImages: blankImage, Rulings: store, Cards: staticCards{snap},
-		Auth: client.New(client.Config{Keys: client.StaticKeys{"k1": pub}}),
+		Auth:        client.New(client.Config{Keys: client.StaticKeys{"k1": pub}}),
+		LoginSecret: "login-key", DiscordUsers: fakeDiscordUsers{},
 		AASource: func(ctx context.Context, p rulings.AAPage) (string, error) {
 			src, _, err := fakeRulings{}.Page(ctx, p.Key)
 

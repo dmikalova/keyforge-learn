@@ -429,3 +429,26 @@ table "discord_servers" {
     columns = [column.guild_id]
   }
 }
+
+// The reviewers who asked the bot to add them to each assessments post, so
+// that the posts show in their Discord channel lists. Discord notifies them
+// of each add. A row is the opt-in; no row is the default, off.
+table "discord_follows" {
+  schema = schema.keyforge_learn
+
+  // The login user ID of the reviewer.
+  column "user_id" {
+    type = text
+    null = false
+  }
+
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.user_id]
+  }
+}

@@ -62,6 +62,9 @@ type Rulings interface {
 		ctx context.Context, revs map[string]int,
 	) (map[string][]rulings.DiscordReaction, error)
 	Statuses(ctx context.Context, ids []string) (map[string]string, error)
+	DiscordFollow(ctx context.Context, userID string) (bool, error)
+	SetDiscordFollow(ctx context.Context, userID string, on bool) error
+	DiscordFollowers(ctx context.Context) ([]string, error)
 }
 
 // reviewRoles are the login roles that open the review.
@@ -86,6 +89,7 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("GET "+web.ExportPath+"/{page}", guard(s.reviewExport))
 	mux.Handle("POST "+web.ExportPath+"/{page}/take", sameSite(guard(s.exportTake)))
 	mux.Handle("GET "+web.QueuePath, guard(s.reviewQueue))
+	mux.Handle("POST "+web.ReviewPath+"/discord", sameSite(guard(s.discordFollow)))
 	mux.Handle("GET "+web.NewRulingPath, guard(s.newRuling))
 	mux.Handle("POST "+web.NewRulingPath, sameSite(guard(s.createRuling)))
 	mux.Handle("POST "+web.QueuePath+"/{id}", sameSite(guard(s.reviewVerdict)))
@@ -245,6 +249,30 @@ func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 
 	v := s.view(r, "Review draft rulings", "The next KeyForge ruling to review.", "")
 	s.renderPrivate(w, r, web.QueuePage(v, q))
+}
+
+// discordFollow turns the adds of the reviewer to the assessments posts on
+// or off.
+func (s *Server) discordFollow(w http.ResponseWriter, r *http.Request) {
+	on := r.PostFormValue("follow") == "on"
+
+	if err := s.rulings.SetDiscordFollow(
+		r.Context(),
+		client.UserFrom(r.Context()).ID,
+		on,
+	); err != nil {
+		s.log.Error("save the Discord follow", "error", err)
+		http.Error(w, "the change could not be saved", http.StatusInternalServerError)
+
+		return
+	}
+
+	done := "follow_off"
+	if on {
+		done = "follow_on"
+	}
+
+	http.Redirect(w, r, web.ReviewPath+"?done="+done, http.StatusSeeOther)
 }
 
 // rulingView is the review of one ruling for the signed-in reviewer: its
@@ -1156,6 +1184,7 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		Text:      strings.TrimSpace(q.Get("q")),
 		Reviews:   q.Get("reviews"),
 		Unmatched: q.Get("unmatched") != "",
+		Done:      web.DoneText(q.Get("done"), ""),
 		Tabs:      tabs(r, web.TabRulings),
 	}
 
@@ -1187,6 +1216,11 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 
 	if err == nil {
 		l.Counts, err = s.rulings.Counts(ctx)
+	}
+
+	if _, ok := s.accounts.get(ctx, s)[reviewer(r).ID]; ok && err == nil {
+		l.Discord = true
+		l.Follow, err = s.rulings.DiscordFollow(ctx, reviewer(r).ID)
 	}
 
 	if err != nil {

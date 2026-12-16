@@ -28,6 +28,8 @@ import (
 
 type fakeRulings struct {
 	list []rulings.Ruling
+	// follows are the user IDs with the Discord adds on.
+	follows *[]string
 	// unreviewed makes Reviews return no reviews.
 	unreviewed bool
 	// verdicts records each AddReview as "id rev verdict note reviewer".
@@ -247,6 +249,31 @@ func (f fakeRulings) Create(
 	return rulingID, nil
 }
 
+func (f fakeRulings) DiscordFollow(_ context.Context, userID string) (bool, error) {
+	return f.follows != nil && slices.Contains(*f.follows, userID), nil
+}
+
+func (f fakeRulings) SetDiscordFollow(_ context.Context, userID string, on bool) error {
+	if f.follows == nil {
+		return nil
+	}
+
+	*f.follows = slices.DeleteFunc(*f.follows, func(id string) bool { return id == userID })
+	if on {
+		*f.follows = append(*f.follows, userID)
+	}
+
+	return nil
+}
+
+func (f fakeRulings) DiscordFollowers(context.Context) ([]string, error) {
+	if f.follows == nil {
+		return nil, nil
+	}
+
+	return *f.follows, nil
+}
+
 func (f fakeRulings) Revise(
 	_ context.Context, id string, base int, rv rulings.Reviewer, w rulings.Wording,
 ) error {
@@ -453,6 +480,12 @@ const (
 	originalID = "99999999-2222-3333-4444-555555555555"
 )
 
+// reviewerAccounts are the Discord accounts of the test reviewers: u1, the
+// judge of token, signs in with Discord.
+var reviewerAccounts = fakeDiscordUsers{
+	"d-u1": {ID: "u1", Roles: []string{client.RoleRulingsJudge}},
+}
+
 func reviewHandler(t *testing.T, store Rulings) (http.Handler, ed25519.PrivateKey) {
 	t.Helper()
 
@@ -470,6 +503,7 @@ func reviewHandler(t *testing.T, store Rulings) (http.Handler, ed25519.PrivateKe
 
 	return New(Options{
 		Content: c, PreviewImages: blankImage, Rulings: store, Auth: auth,
+		LoginSecret: "login-key", DiscordUsers: reviewerAccounts,
 		AASource: func(ctx context.Context, p rulings.AAPage) (string, error) {
 			src, _, err := fakeRulings{}.Page(ctx, p.Key)
 
@@ -979,7 +1013,7 @@ func TestBotAssessments(t *testing.T) {
 	}, {ID: published, Kind: "commentary", Status: rulings.StatusPublished}},
 		reactions: map[string][]rulings.DiscordReaction{
 			rulingID: {{DiscordID: "d-judge", Role: "judge", Verdict: "approve"}},
-		}}
+		}, follows: &[]string{"user-1"}}
 
 	get := func(o Options, auth string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodPost, "/api/bot/assessments",
@@ -1002,9 +1036,12 @@ func TestBotAssessments(t *testing.T) {
 	on := Options{
 		Content: c, PreviewImages: blankImage, Rulings: store, BotSecret: "s3cret",
 		Cards: staticCards{snap}, LoginSecret: "login-key", DiscordUsers: fakeDiscordUsers{
-			"d-2": {Roles: []string{client.RoleRulingsJudge}},
-			"d-1": {Roles: []string{client.RoleRulingsJudge, client.RoleRulingsEditor}},
-			"d-3": {},
+			"d-2": {ID: "user-2", Roles: []string{client.RoleRulingsJudge}},
+			"d-1": {
+				ID:    "user-1",
+				Roles: []string{client.RoleRulingsJudge, client.RoleRulingsEditor},
+			},
+			"d-3": {ID: "user-3"},
 		},
 	}
 
@@ -1059,7 +1096,8 @@ func TestBotAssessments(t *testing.T) {
 		t.Errorf("closed %v", out.Closed)
 	}
 
-	if !slices.Equal(out.Followers, []string{"d-1", "d-2"}) {
+	// Only the reviewer who turned the adds on follows.
+	if !slices.Equal(out.Followers, []string{"d-1"}) {
 		t.Errorf("followers %v", out.Followers)
 	}
 
@@ -1596,5 +1634,46 @@ func TestExportImportAndClose(t *testing.T) {
 
 	if len(ends) != 1 || !strings.HasPrefix(ends[0], rulingID+" 1 duplicate "+originalID+" ") {
 		t.Errorf("ends = %q", ends)
+	}
+}
+
+func TestDiscordFollowHidden(t *testing.T) {
+	h, priv := cardsHandler(t, fakeRulings{follows: &[]string{}})
+	judge := token(t, priv, client.RoleRulingsJudge)
+
+	// The judge has no Discord sign-in in this handler.
+	body := getAs(h, "/rulings/review", judge).Body.String()
+	if strings.Contains(body, "Discord posts") {
+		t.Error("a reviewer without Discord sees the Discord section")
+	}
+}
+
+func TestDiscordFollowToggle(t *testing.T) {
+	follows := []string{}
+	h, priv := reviewHandler(t, fakeRulings{follows: &follows})
+	judge := token(t, priv, client.RoleRulingsJudge)
+
+	body := getAs(h, "/rulings/review", judge).Body.String()
+	if !strings.Contains(body, "Add me to each post") {
+		t.Fatalf("the overview has no opt-in:\n%s", body)
+	}
+
+	rec := postAs(h, "/rulings/review/discord", judge, url.Values{"follow": {"on"}}, "same-origin")
+	if rec.Code != http.StatusSeeOther ||
+		rec.Header().Get("Location") != "/rulings/review?done=follow_on" ||
+		len(follows) != 1 {
+		t.Fatalf("turn on: %d %q %v", rec.Code, rec.Header().Get("Location"), follows)
+	}
+
+	body = getAs(h, "/rulings/review?done=follow_on", judge).Body.String()
+	if !strings.Contains(body, "Stop adding me") ||
+		!strings.Contains(body, "The bot adds you to each new assessments post") {
+		t.Error("the overview has no opt-out")
+	}
+
+	postAs(h, "/rulings/review/discord", judge, url.Values{"follow": {"off"}}, "same-origin")
+
+	if len(follows) != 0 {
+		t.Errorf("turn off: %v", follows)
 	}
 }
