@@ -9,7 +9,7 @@ tool github.com/a-h/templ/cmd/templ
 require (
 	github.com/a-h/templ v0.3.1118
 	github.com/dmikalova/keyforge-data v1.184.1
-	github.com/dmikalova/keyforge-ui v0.76.0
+	github.com/dmikalova/keyforge-ui v0.85.0
 	github.com/dmikalova/login v1.40.0
 	github.com/dmikalova/mklv-ui v0.70.0
 	github.com/dmikalova/project-standards v1.50.0
@@ -26,8 +26,10 @@ require (
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 	github.com/cli/browser v1.3.0 // indirect
 	github.com/coreos/go-oidc/v3 v3.22.0 // indirect
+	github.com/ebitengine/purego v0.10.1 // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
+	github.com/gen2brain/webp v0.6.4 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect

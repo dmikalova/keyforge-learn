@@ -125,20 +125,22 @@ func (s *Server) ogChapter(w http.ResponseWriter, r *http.Request) {
 
 	b, err := s.og.draw(ctx, s.content.Chapters[i], len(s.content.Chapters))
 	cache := cacheOG
+	contentType := "image/jpeg"
 
 	if err != nil {
 		s.log.Warn("draw a chapter preview", "error", err, "chapter", slug)
 
-		if b, err = fs.ReadFile(kfui.Previews(), "previews/"+kfui.Learn+".jpg"); err != nil {
+		if b, err = fs.ReadFile(kfui.Previews(), "previews/"+kfui.Learn+".webp"); err != nil {
 			http.Error(w, "no image", http.StatusServiceUnavailable)
 
 			return
 		}
 
 		cache = cacheShort
+		contentType = "image/webp"
 	}
 
-	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", cache)
 	_, _ = w.Write(b)
 }

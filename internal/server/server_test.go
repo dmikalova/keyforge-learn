@@ -54,10 +54,10 @@ func TestRoutes(t *testing.T) {
 		{
 			"/",
 			http.StatusOK,
-			`content="https://learn.keyforge.cards/static/kfui/previews/learn.jpg?v=`,
+			`content="https://learn.keyforge.cards/static/kfui/previews/learn.webp?v=`,
 		},
 		{"/learn/setup", http.StatusOK, `name="twitter:card" content="summary_large_image"`},
-		{"/static/img/og.jpg", http.StatusOK, "\xff\xd8\xff"},
+		{"/static/img/og.jpg", http.StatusOK, "RIFF"},
 		{"/learn/setup", http.StatusOK, `content="https://learn.keyforge.cards/og/c/setup.jpg"`},
 		{"/og/c/setup.jpg", http.StatusOK, "\xff\xd8\xff"},
 		{"/og/c/cards.jpg", http.StatusOK, "\xff\xd8\xff"},

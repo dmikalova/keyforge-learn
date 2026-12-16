@@ -54,20 +54,22 @@ func (s *Server) ogLocal(w http.ResponseWriter, r *http.Request) {
 
 	b, err := s.og.drawLook(ctx, "local", localLook)
 	cache := cacheOG
+	contentType := "image/jpeg"
 
 	if err != nil {
 		s.log.Warn("draw the local preview", "error", err)
 
-		if b, err = fs.ReadFile(kfui.Previews(), "previews/"+kfui.Learn+".jpg"); err != nil {
+		if b, err = fs.ReadFile(kfui.Previews(), "previews/"+kfui.Learn+".webp"); err != nil {
 			http.Error(w, "no image", http.StatusServiceUnavailable)
 
 			return
 		}
 
 		cache = cacheShort
+		contentType = "image/webp"
 	}
 
-	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", cache)
 	_, _ = w.Write(b)
 }
