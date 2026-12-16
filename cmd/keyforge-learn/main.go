@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -145,6 +146,7 @@ func run() error {
 			Rulings:     store,
 			BotSecret:   sec.BotSecret,
 			LoginSecret: sec.LoginSecret,
+			AccountData: server.AccountDataVerifier(accountDataCallers()),
 			Submissions: server.Submissions(webhook, log),
 			Logger:      log,
 		}).Handler(),
@@ -176,4 +178,13 @@ func run() error {
 	}
 
 	return nil
+}
+
+// accountDataCallersEnv lists the service account emails that may call the
+// account data endpoints: the login service. Empty turns every call away.
+const accountDataCallersEnv = "ACCOUNT_DATA_CALLERS"
+
+func accountDataCallers() []string {
+	return strings.FieldsFunc(strings.ToLower(os.Getenv(accountDataCallersEnv)),
+		func(r rune) bool { return r == ',' || r == ' ' })
 }

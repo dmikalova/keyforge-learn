@@ -266,6 +266,19 @@ func (f fakeRulings) SetDiscordFollow(_ context.Context, userID string, on bool)
 	return nil
 }
 
+func (f fakeRulings) ExportUser(_ context.Context, userID string) (rulings.UserData, error) {
+	d := rulings.UserData{}
+	if f.follows != nil {
+		d.DiscordFollow = slices.Contains(*f.follows, userID)
+	}
+
+	return d, nil
+}
+
+func (f fakeRulings) DeleteUser(ctx context.Context, userID string) error {
+	return f.SetDiscordFollow(ctx, userID, false)
+}
+
 func (f fakeRulings) DiscordFollowers(context.Context) ([]string, error) {
 	if f.follows == nil {
 		return nil, nil

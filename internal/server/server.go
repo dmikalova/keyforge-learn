@@ -15,6 +15,7 @@ import (
 	"github.com/a-h/templ"
 	kfpreview "github.com/dmikalova/keyforge-ui/preview"
 	"github.com/dmikalova/login/client"
+	"github.com/dmikalova/login/idtoken"
 	"github.com/dmikalova/mklv-ui/feedback"
 	"github.com/dmikalova/mklv-ui/httpx"
 	"github.com/dmikalova/mklv-ui/layout"
@@ -55,6 +56,9 @@ type Options struct {
 	LoginSecret string
 	// DiscordUsers finds the user of a Discord account. Nil is Auth.
 	DiscordUsers DiscordUsers
+	// AccountData checks the calls of the login service to the account data
+	// endpoints (AccountDataVerifier). Nil turns the endpoints off.
+	AccountData *idtoken.Verifier
 	// AASource reads the live Archon Arcana pages for the export diff. Nil
 	// reads them from Archon Arcana.
 	AASource AASource
@@ -81,6 +85,9 @@ type Server struct {
 	discord   DiscordUsers
 	aa        AASource
 	accounts  discordAccounts
+	// accountData checks the calls of the login service to the account
+	// data endpoints. Nil turns them off.
+	accountData *idtoken.Verifier
 }
 
 // DiscordUsers finds the user of a Discord account, and the Discord accounts
@@ -93,20 +100,21 @@ type DiscordUsers interface {
 // New returns a Server.
 func New(o Options) *Server {
 	s := &Server{
-		content:   o.Content,
-		feedback:  o.Feedback,
-		submit:    o.Submissions,
-		groups:    o.Groups,
-		log:       o.Logger,
-		kinds:     web.KindCounts(o.Content.Entries),
-		cards:     o.Cards,
-		og:        newChapterPreviews(o.PreviewImages),
-		rulings:   o.Rulings,
-		botSecret: o.BotSecret,
-		auth:      o.Auth,
-		loginKey:  o.LoginSecret,
-		discord:   o.DiscordUsers,
-		aa:        o.AASource,
+		content:     o.Content,
+		feedback:    o.Feedback,
+		submit:      o.Submissions,
+		groups:      o.Groups,
+		log:         o.Logger,
+		kinds:       web.KindCounts(o.Content.Entries),
+		cards:       o.Cards,
+		og:          newChapterPreviews(o.PreviewImages),
+		rulings:     o.Rulings,
+		botSecret:   o.BotSecret,
+		auth:        o.Auth,
+		loginKey:    o.LoginSecret,
+		accountData: o.AccountData,
+		discord:     o.DiscordUsers,
+		aa:          o.AASource,
 	}
 
 	if s.aa == nil {
@@ -191,6 +199,7 @@ func (s *Server) Handler() http.Handler {
 	}
 
 	s.reviewRoutes(mux)
+	s.accountDataRoutes(mux)
 	s.botRoutes(mux)
 
 	// Every other path gets the 404 page: the home page with a notice.

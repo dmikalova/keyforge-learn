@@ -65,6 +65,8 @@ type Rulings interface {
 	DiscordFollow(ctx context.Context, userID string) (bool, error)
 	SetDiscordFollow(ctx context.Context, userID string, on bool) error
 	DiscordFollowers(ctx context.Context) ([]string, error)
+	ExportUser(ctx context.Context, userID string) (rulings.UserData, error)
+	DeleteUser(ctx context.Context, userID string) error
 }
 
 // reviewRoles are the login roles that open the review.

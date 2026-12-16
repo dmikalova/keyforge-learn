@@ -3,6 +3,8 @@ package web
 import (
 	"strings"
 
+	"github.com/dmikalova/login/client"
+
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
@@ -108,6 +110,7 @@ templ overview(l ReviewList) {
 		if l.Discord {
 			@discordFollow(l.Follow)
 		}
+		@privacy()
 		<p class="muted small">Only judges and editors see these pages.</p>
 	</section>
 }
@@ -132,6 +135,18 @@ templ discordFollow(on bool) {
 				</div>
 			}
 		</form>
+	</section>
+}
+
+// privacy says what the review keeps about a reviewer, and where to
+// download or delete it.
+templ privacy() {
+	<section class="queue-privacy">
+		<h2>Your data</h2>
+		<p class="small">The review keeps your login user ID and your name on each edit and verdict, the Discord account of a verdict that you gave with a reaction, and whether the Discord bot adds you to each assessments post.</p>
+		<p class="small">
+			The download on your <a href={ templ.SafeURL(client.DefaultLoginURL + "/account") }>account page</a> has this data. When you delete your account, the review deletes that choice. Your edits and verdicts stay, because the rulings and their approvals depend on them, but they lose your user ID, your name and your Discord account: they show "{ rulings.DeletedName }".
+		</p>
 	</section>
 }
 
