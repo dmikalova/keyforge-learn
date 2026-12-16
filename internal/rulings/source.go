@@ -1,0 +1,141 @@
+package rulings
+
+import (
+	"regexp"
+	"strings"
+)
+
+// sourceSep is the separator of two sources in RulesSource, as Archon
+// Arcana writes it.
+const sourceSep = "•"
+
+var (
+	// typedLink is a source as people type it: a title and a link in
+	// parentheses, such as "Issue #34 (https://example.com/34)".
+	typedLink = regexp.MustCompile(`^(.*?)\s*\((https?://[^\s)]+)\)$`)
+	bareURL   = regexp.MustCompile(`^https?://\S+$`)
+	// setRef is a card number after a card name in the rulebook text, such
+	// as "(CotA 323)".
+	setRef = regexp.MustCompile(
+		`(?i)\s*\((?:cota|aoa|wc|mm|dt|woe|gr|as|toc|momu|dm|pv|dis|cc|vm\d*)\s*#?\d{1,3}\)`)
+)
+
+// SourceLink is one source of a ruling: a title, and a URL for a link.
+type SourceLink struct {
+	Title string `json:"title"`
+	URL   string `json:"url,omitempty"`
+}
+
+// SourceWiki turns a source as people type it into RulesSource wikitext.
+// Commas and • split the sources. "Title (https://…)" and a bare URL
+// become links. Wikitext such as [[Page]] or [https://… Title] stays.
+func SourceWiki(typed string) string {
+	parts := splitSources(typed)
+	out := make([]string, 0, len(parts))
+
+	for _, p := range parts {
+		switch {
+		case bareURL.MatchString(p):
+			out = append(out, "["+p+"]")
+		case typedLink.MatchString(p):
+			m := typedLink.FindStringSubmatch(p)
+			out = append(out, "["+m[2]+" "+m[1]+"]")
+		default:
+			out = append(out, p)
+		}
+	}
+
+	return strings.Join(out, sourceSep)
+}
+
+// SourceText turns RulesSource wikitext into the form people type, so that
+// SourceWiki gives the same wikitext back.
+func SourceText(wiki string) string {
+	parts := splitSources(wiki)
+	for i, p := range parts {
+		m := extLink.FindStringSubmatch(p)
+
+		switch {
+		case m == nil || m[0] != p || strings.ContainsAny(m[2], ",•"):
+			// A title with a comma stays wikitext, so that it stays one source.
+		case m[2] == "":
+			parts[i] = m[1]
+		default:
+			parts[i] = m[2] + " (" + m[1] + ")"
+		}
+	}
+
+	return strings.Join(parts, ", ")
+}
+
+// SourceLinks are the sources of RulesSource wikitext as plain titles and
+// link URLs.
+func SourceLinks(wiki string) []SourceLink {
+	parts := splitSources(wiki)
+	out := make([]SourceLink, 0, len(parts))
+
+	for _, p := range parts {
+		if m := extLink.FindStringSubmatch(p); m != nil && m[0] == p {
+			out = append(out, SourceLink{Title: cmpOr(Plain(m[2]), m[1]), URL: m[1]})
+
+			continue
+		}
+
+		if t := Plain(p); t != "" {
+			out = append(out, SourceLink{Title: t})
+		}
+	}
+
+	return out
+}
+
+// WithoutSetRefs removes the card numbers such as "(CotA 323)" that some
+// rulebook entries put after a card name.
+func WithoutSetRefs(s string) string {
+	return setRef.ReplaceAllString(s, "")
+}
+
+// splitSources splits sources at • and at commas outside brackets and
+// parentheses, so that a comma in a link title stays.
+func splitSources(s string) []string {
+	var (
+		out   []string
+		depth int
+		cur   strings.Builder
+	)
+
+	flush := func() {
+		if t := strings.TrimSpace(cur.String()); t != "" {
+			out = append(out, t)
+		}
+
+		cur.Reset()
+	}
+
+	for _, r := range s {
+		switch {
+		case r == '[' || r == '(':
+			depth++
+		case (r == ']' || r == ')') && depth > 0:
+			depth--
+		case r == '•' || (r == ',' && depth == 0):
+			flush()
+
+			continue
+		}
+
+		cur.WriteRune(r)
+	}
+
+	flush()
+
+	return out
+}
+
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+
+	return b
+}

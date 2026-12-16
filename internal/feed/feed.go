@@ -48,8 +48,11 @@ type Ruling struct {
 	Cards []string `json:"cards"`
 	// Date is the day of the ruling as YYYY-MM-DD, or the date text of the
 	// source when it is not a day.
-	Date   string `json:"date,omitempty"`
-	Source string `json:"source,omitempty"`
+	Date string `json:"date,omitempty"`
+	// Source is the plain text of the sources; Sources are each source with
+	// its link, if it has one.
+	Source  string               `json:"source,omitempty"`
+	Sources []rulings.SourceLink `json:"sources,omitempty"`
 	// Mentions are the cards that the question or the answer names.
 	Mentions []Mention `json:"mentions,omitempty"`
 }
@@ -75,9 +78,11 @@ func Build(list []rulings.Ruling, titles map[string]string, now time.Time) File 
 		v := r.Latest
 		f := Ruling{
 			ID: r.ID, Kind: r.Kind, Authority: r.Authority,
-			Question: rulings.Plain(v.Question), Answer: rulings.Plain(v.Answer),
+			Question:     rulings.WithoutSetRefs(rulings.Plain(v.Question)),
+			Answer:       rulings.WithoutSetRefs(rulings.Plain(v.Answer)),
 			QuestionWiki: v.Question, AnswerWiki: v.Answer,
 			Cards: v.Cards, Date: v.DateRaw, Source: rulings.Plain(v.AASource),
+			Sources: rulings.SourceLinks(v.AASource),
 		}
 
 		if f.Cards == nil {

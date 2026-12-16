@@ -221,7 +221,7 @@ func sourceFields(source, date string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" placeholder=\"[https://example.com/post Title of the post (2023-09-11)]\" autocomplete=\"off\"> <span class=\"small muted\">Wikitext: [https://… Title] links a page. Put • between two sources.</span></label> <label>Date <input name=\"date\" type=\"date\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" placeholder=\"Rulebook, Bad Penny Press: Issue #34 (https://badpennypress.substack.com/p/issue-34)\" autocomplete=\"off\"> <span class=\"small muted\">Put a comma between two sources. Title (https://…) links the title.</span></label> <label>Date <input name=\"date\" type=\"date\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

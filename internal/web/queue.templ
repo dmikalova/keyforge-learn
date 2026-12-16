@@ -269,7 +269,7 @@ templ editForm(r RulingItem, from string, open, merges bool) {
 			<input name="cards" type="text" value={ cardField(r.Latest.Cards) } placeholder="Anger, Old Egad (Evil Twin)" autocomplete="off"/>
 			<span class="small muted">Card titles, split with commas. Archon Arcana shows the ruling on these card pages. Leave it empty to attach the cards that the text links.</span>
 		</label>
-		@sourceFields(r.Latest.RawSource, r.Latest.RuledOn)
+		@sourceFields(rulings.SourceText(r.Latest.RawSource), r.Latest.RuledOn)
 		<label>
 			Why
 			if merges {

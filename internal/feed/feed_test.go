@@ -55,6 +55,22 @@ func TestBuild(t *testing.T) {
 	}
 }
 
+func TestBuildSourcesAndSetRefs(t *testing.T) {
+	r := ruling("Yes, [[Anger]] (CotA 323) readies.")
+	r.Latest.AASource = "Rulebook•[https://x.example/34 Issue #34]"
+
+	got := Build([]rulings.Ruling{r}, nil, time.Now()).Rulings[0]
+	want := []rulings.SourceLink{
+		{Title: "Rulebook"},
+		{Title: "Issue #34", URL: "https://x.example/34"},
+	}
+
+	if got.Answer != "Yes, Anger readies." || !slices.Equal(got.Sources, want) ||
+		got.AnswerWiki != r.Latest.Answer {
+		t.Errorf("ruling = %+v", got)
+	}
+}
+
 func TestBuildMentions(t *testing.T) {
 	titles := map[string]string{
 		"anger": "Anger", "drecker": "Drecker", "drecker-eviltwin": "Drecker",

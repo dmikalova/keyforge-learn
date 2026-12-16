@@ -382,7 +382,7 @@ func (s *Server) reviewEdit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.PostForm.Has("source") {
-		edit.Source = new(strings.TrimSpace(r.PostFormValue("source")))
+		edit.Source = new(rulings.SourceWiki(r.PostFormValue("source")))
 	}
 
 	if r.PostForm.Has("date") {
@@ -795,7 +795,7 @@ func (s *Server) createRuling(w http.ResponseWriter, r *http.Request) {
 
 	p := rulings.Proposed{
 		Kind: n.Kind, Question: n.Question, Answer: n.Answer, Note: n.Note,
-		Source: n.Source, Date: n.Date,
+		Source: rulings.SourceWiki(n.Source), Date: n.Date,
 	}
 	cards, missing := s.cardsIn(n.Cards)
 	p.Cards, p.Pages = cards.IDs, cards.Pages

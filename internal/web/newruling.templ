@@ -48,8 +48,8 @@ templ NewRulingPage(v PageView, n NewRulingView) {
 templ sourceFields(source, date string) {
 	<label>
 		Source
-		<input name="source" type="text" value={ source } placeholder="[https://example.com/post Title of the post (2023-09-11)]" autocomplete="off"/>
-		<span class="small muted">Wikitext: [https://… Title] links a page. Put • between two sources.</span>
+		<input name="source" type="text" value={ source } placeholder="Rulebook, Bad Penny Press: Issue #34 (https://badpennypress.substack.com/p/issue-34)" autocomplete="off"/>
+		<span class="small muted">Put a comma between two sources. Title (https://…) links the title.</span>
 	</label>
 	<label>
 		Date

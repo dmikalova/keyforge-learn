@@ -47,7 +47,7 @@ func TestEditFormSource(t *testing.T) {
 
 	html := b.String()
 	for _, want := range []string{
-		`name="source" type="text" value="[https://x/34 Issue #34]"`,
+		`name="source" type="text" value="Issue #34 (https://x/34)"`,
 		`name="date" type="date" value="2023-09-11"`,
 	} {
 		if !strings.Contains(html, want) {

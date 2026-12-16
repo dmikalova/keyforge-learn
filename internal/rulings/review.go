@@ -571,7 +571,8 @@ func (w Wording) apply(c Content) (Content, error) {
 	c.Question, c.Answer = w.Question, w.Answer
 	w.Cards.apply(&c)
 
-	if w.Source != nil {
+	// A source that only reads back in another form keeps its old text.
+	if w.Source != nil && *w.Source != SourceWiki(SourceText(c.AASource)) {
 		c.AASource = *w.Source
 	}
 
