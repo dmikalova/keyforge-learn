@@ -80,11 +80,14 @@ type Server struct {
 	loginKey  string
 	discord   DiscordUsers
 	aa        AASource
+	followers followers
 }
 
-// DiscordUsers finds the user of a Discord account: client.Client does.
+// DiscordUsers finds the user of a Discord account, and the Discord accounts
+// of a role: client.Client does.
 type DiscordUsers interface {
 	DiscordUser(ctx context.Context, secret, discordID string) (client.ServiceUser, error)
+	DiscordAccounts(ctx context.Context, secret, role string) ([]string, error)
 }
 
 // New returns a Server.

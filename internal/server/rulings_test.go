@@ -17,8 +17,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmikalova/keyforge-data/card"
 	"github.com/dmikalova/login/client"
 
+	"github.com/dmikalova/keyforge-learn/internal/cards"
 	"github.com/dmikalova/keyforge-learn/internal/content"
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 	"github.com/dmikalova/keyforge-learn/internal/web"
@@ -971,7 +973,7 @@ func TestBotAssessments(t *testing.T) {
 	store := fakeRulings{reported: &[]rulings.Server{}, list: []rulings.Ruling{{
 		ID: rulingID, Kind: "commentary", Status: "draft", Revisions: 1, First: rulings.ChangeNew,
 		Latest: rulings.Revision{Number: 1, Change: rulings.ChangeNew, Content: rulings.Content{
-			Question: "Does [[Anger]] ready?", Answer: "Yes.",
+			Question: "Does [[Anger]] ready?", Answer: "Yes.", Cards: []string{"anger"},
 		}},
 		Origin: rulings.Origin{Title: "Bad Penny Press: Issue #9", URL: "https://example.com/9"},
 	}, {ID: published, Kind: "commentary", Status: rulings.StatusPublished}},
@@ -993,7 +995,18 @@ func TestBotAssessments(t *testing.T) {
 		return rec
 	}
 
-	on := Options{Content: c, PreviewImages: blankImage, Rulings: store, BotSecret: "s3cret"}
+	snap := cards.NewSnapshot(&card.Dataset{Cards: []card.Card{{
+		ID: "anger", Title: "Anger",
+		Printings: []card.Printing{{Set: "cota", Image: "cota/anger.webp"}},
+	}}})
+	on := Options{
+		Content: c, PreviewImages: blankImage, Rulings: store, BotSecret: "s3cret",
+		Cards: staticCards{snap}, LoginSecret: "login-key", DiscordUsers: fakeDiscordUsers{
+			"d-2": {Roles: []string{client.RoleRulingsJudge}},
+			"d-1": {Roles: []string{client.RoleRulingsJudge, client.RoleRulingsEditor}},
+			"d-3": {},
+		},
+	}
 
 	if rec := get(
 		Options{Content: c, PreviewImages: blankImage, Rulings: store},
@@ -1015,9 +1028,10 @@ func TestBotAssessments(t *testing.T) {
 	}
 
 	var out struct {
-		Servers []string
-		Items   []Assessment
-		Closed  map[string]string
+		Servers   []string
+		Items     []Assessment
+		Closed    map[string]string
+		Followers []string
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)
@@ -1043,6 +1057,15 @@ func TestBotAssessments(t *testing.T) {
 
 	if len(out.Closed) != 1 || out.Closed[published] != rulings.StatusPublished {
 		t.Errorf("closed %v", out.Closed)
+	}
+
+	if !slices.Equal(out.Followers, []string{"d-1", "d-2"}) {
+		t.Errorf("followers %v", out.Followers)
+	}
+
+	if len(out.Items) == 1 && (len(out.Items[0].Images) != 1 ||
+		!strings.HasSuffix(out.Items[0].Images[0], "cota/anger.webp")) {
+		t.Errorf("images %v", out.Items[0].Images)
 	}
 }
 

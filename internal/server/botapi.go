@@ -2,10 +2,14 @@ package server
 
 import (
 	"cmp"
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
+	"sync"
+	"time"
 
 	"github.com/dmikalova/login/client"
 
@@ -53,6 +57,8 @@ type Assessment struct {
 	// Reactions are the verdicts on the newest revision that Discord
 	// reactions gave. The bot removes each reaction without a verdict.
 	Reactions []BotReaction `json:"reactions"`
+	// Images are the image URLs of the cards, in the order of Cards.
+	Images []string `json:"images"`
 }
 
 // BotReaction is a verdict that holds because of a Discord reaction.
@@ -264,6 +270,7 @@ func (s *Server) assessments(w http.ResponseWriter, r *http.Request) {
 	}
 
 	out.Servers = on
+	out.Followers = s.followers.get(r.Context(), s)
 
 	if out.Servers == nil {
 		out.Servers = []string{}
@@ -284,6 +291,9 @@ type assessmentAnswer struct {
 	// Closed is the status of each open ruling of the bot that no longer
 	// waits, such as "published".
 	Closed map[string]string `json:"closed"`
+	// Followers are the Discord accounts of the judges and the editors. The
+	// bot adds them to each post, so that the posts show in their lists.
+	Followers []string `json:"followers"`
 }
 
 // assessmentList makes the items of the waiting rulings, and the statuses
@@ -312,9 +322,10 @@ func (s *Server) assessmentList(
 			ID: q.Ruling.ID, Kind: q.Ruling.Kind, Status: q.Ruling.Status, Step: q.Role,
 			Approvals: q.Approvals, Needed: rulings.JudgeApprovals,
 			Question: item.Latest.Question, Answer: item.Latest.Answer,
-			Cards: make([]string, 0, len(item.Latest.Cards)),
-			URL:   siteURL + web.RulingURL(q.Ruling.ID),
-			Why:   item.Why(), OriginTitle: item.Origin.Title, OriginURL: item.Origin.URL,
+			Cards:  make([]string, 0, len(item.Latest.Cards)),
+			Images: []string{},
+			URL:    siteURL + web.RulingURL(q.Ruling.ID),
+			Why:    item.Why(), OriginTitle: item.Origin.Title, OriginURL: item.Origin.URL,
 			Label: item.Label(), Proposal: item.Proposal, Revision: item.Latest.Number,
 		}
 
@@ -324,6 +335,9 @@ func (s *Server) assessmentList(
 
 		for _, c := range item.Latest.Cards {
 			a.Cards = append(a.Cards, c.Title)
+			if c.Image != "" {
+				a.Images = append(a.Images, c.Image)
+			}
 		}
 
 		a.Reactions = []BotReaction{}
@@ -353,4 +367,47 @@ func (s *Server) assessmentList(
 	}
 
 	return out, nil
+}
+
+// followersFor is how long the bot API keeps the list of followers.
+const followersFor = 10 * time.Minute
+
+// followers keeps the Discord accounts of the judges and the editors.
+type followers struct {
+	mu  sync.Mutex
+	ids []string
+	at  time.Time
+}
+
+// get returns the Discord accounts of the judges and the editors. After a
+// failed read it keeps the last list, so that the posts still work.
+func (f *followers) get(ctx context.Context, s *Server) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.ids != nil && time.Since(f.at) < followersFor {
+		return f.ids
+	}
+
+	var ids []string
+
+	for _, role := range client.Roles {
+		got, err := s.discord.DiscordAccounts(ctx, s.loginKey, role)
+		if err != nil {
+			s.log.Warn("list the Discord accounts of a role", "role", role, "error", err)
+
+			if f.ids == nil {
+				return []string{}
+			}
+
+			return f.ids
+		}
+
+		ids = append(ids, got...)
+	}
+
+	slices.Sort(ids)
+	f.ids, f.at = slices.Compact(append([]string{}, ids...)), time.Now()
+
+	return f.ids
 }

@@ -31,6 +31,24 @@ func (f fakeDiscordUsers) DiscordUser(
 	return u, nil
 }
 
+func (f fakeDiscordUsers) DiscordAccounts(
+	_ context.Context, secret, role string,
+) ([]string, error) {
+	if secret != "login-key" {
+		return nil, http.ErrNoCookie
+	}
+
+	var ids []string
+
+	for id, u := range f {
+		if u.HasRole(role) {
+			ids = append(ids, id)
+		}
+	}
+
+	return ids, nil
+}
+
 func TestBotVerdict(t *testing.T) {
 	c, err := content.Load()
 	if err != nil {
