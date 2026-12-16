@@ -2374,3 +2374,67 @@ ol.steps li::before {
   margin: 0;
   color: var(--muted);
 }
+
+/* The cards field of the ruling forms (learn.js): chips and a text box. */
+.card-chips {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem;
+  border: 1px solid var(--outline);
+  border-radius: 6px;
+}
+
+.card-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  min-height: 24px;
+  padding: 0 0.15rem 0 0.5rem;
+  border-radius: 999px;
+  background: var(--card-high);
+  font-size: 0.9rem;
+}
+
+.card-chip-x {
+  min-width: 24px;
+  min-height: 24px;
+}
+
+.card-chips-input {
+  flex: 1 1 10rem;
+  min-width: 8rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.card-chips-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  margin: 2px 0 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 1px solid var(--outline);
+  border-radius: 6px;
+  background: var(--card);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.card-chips-list li {
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.card-chips-list li:hover,
+.card-chips-list li[aria-selected="true"] {
+  background: var(--card-high);
+}

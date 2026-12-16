@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"crypto/ed25519"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -16,6 +17,7 @@ import (
 	"github.com/dmikalova/keyforge-learn/internal/cards"
 	"github.com/dmikalova/keyforge-learn/internal/content"
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
+	"github.com/dmikalova/keyforge-learn/internal/web"
 )
 
 type staticCards struct{ snap *cards.Snapshot }
@@ -159,5 +161,23 @@ func TestMergeKeepsCards(t *testing.T) {
 	}
 	if !slices.Equal(ends, want) {
 		t.Errorf("ends = %q", ends)
+	}
+}
+
+// TestCardNames checks the names of the cards field: each page name once,
+// A to Z, with the evil twin named apart.
+func TestCardNames(t *testing.T) {
+	h, _ := cardsHandler(t, fakeRulings{})
+
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, web.CardNamesPath, nil))
+
+	var names []string
+	if err := json.Unmarshal(w.Body.Bytes(), &names); err != nil {
+		t.Fatal(err)
+	}
+
+	if want := []string{"Anger", "Drecker", "Drecker (Evil Twin)"}; !slices.Equal(names, want) {
+		t.Errorf("names = %q, want %q", names, want)
 	}
 }

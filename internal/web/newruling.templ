@@ -19,7 +19,7 @@ templ NewRulingPage(v PageView, n NewRulingView) {
 				</label>
 				<label>
 					Cards
-					<input name="cards" type="text" value={ n.Cards } placeholder="Anger, Bumpsy" autocomplete="off"/>
+					<input name="cards" type="text" value={ n.Cards } data-card-chips={ CardNamesPath } placeholder="Anger, Bumpsy" autocomplete="off"/>
 					<span class="small muted">Card titles, with a comma between them. Leave it empty for a ruling on no card.</span>
 				</label>
 				<label>

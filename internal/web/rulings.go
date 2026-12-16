@@ -756,6 +756,10 @@ func aaTypeURL(t string) string {
 	return rulings.WikiURL(page)
 }
 
+// CardNamesPath is the path of the card page names (CardPageName), for the
+// cards field of the ruling forms.
+const CardNamesPath = "/api/card-names"
+
 // CardPageName is the Archon Arcana page name of a card, as RulesPages
 // names it: the title, with "(Evil Twin)" for an evil twin.
 func CardPageName(id, title string) string {

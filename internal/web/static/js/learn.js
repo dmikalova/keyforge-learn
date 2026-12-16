@@ -881,3 +881,213 @@
     true,
   );
 })();
+
+// The cards field of the ruling forms: each card is a chip with a remove
+// button, and the text box suggests card names with a fuzzy match. The
+// original field stays as a hidden field with the names split by commas, so
+// the form posts the same value as without the script.
+(() => {
+  "use strict";
+
+  const fold = (s) =>
+    s
+      .toLowerCase()
+      .replace(/æ/g, "a")
+      .replace(/aember/g, "amber")
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .replace(/[^a-z0-9 ]/g, "");
+
+  // rank is the match of the typed text t in a name, lower is better, or -1:
+  // the whole name, its start, the start of a word, a part, then the letters
+  // in order.
+  const rank = (name, t) => {
+    const n = fold(name);
+    if (n === t) return 0;
+    if (n.startsWith(t)) return 1;
+    if (n.includes(" " + t)) return 2;
+    if (n.includes(t)) return 3;
+    let i = 0;
+    for (const ch of n) {
+      if (ch === t[i]) i++;
+      if (i === t.length) return 4;
+    }
+    return -1;
+  };
+
+  const maxShown = 8;
+  let names = null;
+  const load = (url) => {
+    names ??= fetch(url)
+      .then((r) => (r.ok ? r.json() : []))
+      .catch(() => []);
+    return names;
+  };
+
+  let seq = 0;
+
+  const enhance = (field) => {
+    const id = `card-chips-${++seq}`;
+    const box = document.createElement("div");
+    box.className = "card-chips";
+    const text = document.createElement("input");
+    text.type = "text";
+    text.id = id;
+    text.className = "card-chips-input";
+    text.autocomplete = "off";
+    text.placeholder = field.placeholder;
+    text.setAttribute("role", "combobox");
+    text.setAttribute("aria-autocomplete", "list");
+    text.setAttribute("aria-expanded", "false");
+    text.setAttribute("aria-controls", id + "-list");
+    const list = document.createElement("ul");
+    list.id = id + "-list";
+    list.className = "card-chips-list";
+    list.setAttribute("role", "listbox");
+    list.hidden = true;
+
+    const chosen = field.value
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    let shown = [];
+    let at = -1;
+    // picked is true from an Enter that picked a card to its keypress, so
+    // the Enter does not also send the form.
+    let picked = false;
+
+    const sync = () => {
+      const rest = text.value.trim();
+      field.value = chosen.concat(rest ? [rest] : []).join(", ");
+    };
+
+    const close = () => {
+      list.hidden = true;
+      list.replaceChildren();
+      text.setAttribute("aria-expanded", "false");
+      text.removeAttribute("aria-activedescendant");
+      shown = [];
+      at = -1;
+    };
+
+    const renderChips = () => {
+      box.querySelectorAll(".card-chip").forEach((c) => c.remove());
+      for (const name of chosen) {
+        const chip = document.createElement("span");
+        chip.className = "card-chip";
+        chip.append(name);
+        const x = document.createElement("button");
+        x.type = "button";
+        x.className = "mk-icon-btn card-chip-x";
+        x.setAttribute("aria-label", `Remove ${name}`);
+        x.textContent = "×";
+        x.addEventListener("click", () => {
+          chosen.splice(chosen.indexOf(name), 1);
+          renderChips();
+          sync();
+          text.focus();
+        });
+        chip.append(x);
+        box.insertBefore(chip, text);
+      }
+    };
+
+    const add = (name) => {
+      if (!chosen.includes(name)) chosen.push(name);
+      text.value = "";
+      renderChips();
+      sync();
+      close();
+    };
+
+    const renderList = () => {
+      list.replaceChildren(
+        ...shown.map((name, i) => {
+          const li = document.createElement("li");
+          li.id = `${id}-${i}`;
+          li.setAttribute("role", "option");
+          li.setAttribute("aria-selected", String(i === at));
+          li.textContent = name;
+          li.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            add(name);
+          });
+          return li;
+        }),
+      );
+      list.hidden = shown.length === 0;
+      text.setAttribute("aria-expanded", String(!list.hidden));
+      if (at >= 0) text.setAttribute("aria-activedescendant", `${id}-${at}`);
+      else text.removeAttribute("aria-activedescendant");
+    };
+
+    const suggest = async () => {
+      const t = fold(text.value.trim());
+      sync();
+      if (t.length < 2) return close();
+      const all = await load(field.dataset.cardChips);
+      shown = all
+        .map((name) => [name, rank(name, t)])
+        .filter(([name, r]) => r >= 0 && !chosen.includes(name))
+        .sort((a, b) => a[1] - b[1] || a[0].length - b[0].length || a[0].localeCompare(b[0]))
+        .slice(0, maxShown)
+        .map(([name]) => name);
+      at = -1;
+      renderList();
+    };
+
+    text.addEventListener("input", () => {
+      if (text.value.includes(",")) {
+        const [first] = text.value.split(",");
+        text.value = first;
+        // A comma takes the best suggestion, or the text as typed.
+        if (first.trim()) add(shown[0] ?? first.trim());
+        return;
+      }
+      suggest();
+    });
+
+    text.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        if (shown.length === 0) return;
+        e.preventDefault();
+        at = (at + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % shown.length;
+        renderList();
+      } else if ((e.key === "Enter" || e.key === "Tab") && shown.length > 0 && !list.hidden) {
+        if (e.key === "Tab" && at < 0 && text.value.trim() === "") return;
+        e.preventDefault();
+        picked = e.key === "Enter";
+        add(shown[Math.max(at, 0)]);
+      } else if (e.key === "Escape" && !list.hidden) {
+        e.preventDefault();
+        close();
+      } else if (e.key === "Backspace" && text.value === "" && chosen.length > 0) {
+        chosen.pop();
+        renderChips();
+        sync();
+      }
+    });
+
+    text.addEventListener("keypress", (e) => {
+      if (e.key === "Enter" && picked) e.preventDefault();
+      picked = false;
+    });
+
+    text.addEventListener("blur", () => {
+      const t = fold(text.value.trim());
+      const exact = shown.find((n) => fold(n) === t);
+      if (exact) add(exact);
+      close();
+    });
+
+    // A label with a remove button inside would press the button on a
+    // click of its text, so the label names the text box.
+    field.closest("label")?.setAttribute("for", id);
+    field.type = "hidden";
+    field.after(box);
+    box.append(text, list);
+    renderChips();
+  };
+
+  document.querySelectorAll("input[data-card-chips]").forEach(enhance);
+})();

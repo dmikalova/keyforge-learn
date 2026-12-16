@@ -200,6 +200,7 @@ func (s *Server) Handler() http.Handler {
 
 	s.reviewRoutes(mux)
 	s.accountDataRoutes(mux)
+	mux.HandleFunc("GET "+web.CardNamesPath, s.cardNames)
 	s.botRoutes(mux)
 
 	// Every other path gets the 404 page: the home page with a notice.
