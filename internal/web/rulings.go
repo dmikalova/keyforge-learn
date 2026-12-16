@@ -629,9 +629,11 @@ type RevisionItem struct {
 	AASource string
 	AAPages  []WikiLink
 	Cards    []CardRef
-	// RawQuestion and RawAnswer are the wikitext, for the edit form.
+	// RawQuestion, RawAnswer and RawSource are the wikitext, for the edit
+	// form.
 	RawQuestion string
 	RawAnswer   string
+	RawSource   string
 	// DuplicateOf is the original ruling of a duplicate proposal.
 	DuplicateOf string
 }
@@ -897,6 +899,7 @@ func NewRevisionItem(v rulings.Revision, snap *cards.Snapshot) RevisionItem {
 
 		RawQuestion: v.Question,
 		RawAnswer:   v.Answer,
+		RawSource:   v.AASource,
 		DuplicateOf: v.DuplicateOf,
 	}
 

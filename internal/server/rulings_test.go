@@ -234,8 +234,12 @@ func (f fakeRulings) Create(
 	_ context.Context, p rulings.Proposed, rv rulings.Reviewer,
 ) (string, error) {
 	if f.edits != nil {
-		*f.edits = append(*f.edits, fmt.Sprintf("create %s %q %q %v %s", p.Kind, p.Question,
-			p.Answer, p.Cards, rv.ID))
+		create := fmt.Sprintf("create %s %q %q %v %s", p.Kind, p.Question, p.Answer, p.Cards, rv.ID)
+		if p.Source != "" || p.Date != "" {
+			create += fmt.Sprintf(" source=%s date=%s", p.Source, p.Date)
+		}
+
+		*f.edits = append(*f.edits, create)
 	}
 
 	return rulingID, nil
@@ -258,10 +262,18 @@ func (f fakeRulings) Revise(
 		return rulings.ErrNoChange
 	}
 
+	if w.Date != nil && *w.Date == "bad" {
+		return rulings.ErrNotValid
+	}
+
 	if f.edits != nil {
 		edit := fmt.Sprintf("%s %d %s|%s|%s %s", id, base, question, answer, note, rv.ID)
 		if w.Cards != nil {
 			edit += fmt.Sprintf(" cards=%s %s", strings.Join(w.Cards.IDs, ","), w.Cards.Pages)
+		}
+
+		if w.Source != nil && w.Date != nil {
+			edit += fmt.Sprintf(" source=%s date=%s", *w.Source, *w.Date)
 		}
 
 		*f.edits = append(*f.edits, edit)
@@ -788,7 +800,7 @@ func TestRulingPageReview(t *testing.T) {
 	}
 
 	if b := getAs(h, page+"?error=same", judge).Body.String(); strings.Contains(b,
-		`/edit" hidden`) || !strings.Contains(b, "The edit does not change the text.") {
+		`/edit" hidden`) || !strings.Contains(b, "The edit changes nothing.") {
 		t.Error("the edit form is closed after an error")
 	}
 
@@ -811,8 +823,12 @@ func TestRulingPageReview(t *testing.T) {
 			"/rulings/queue?done=later&last=" + rulingID},
 		{"edit", page + "/edit",
 			url.Values{"revision": {"1"}, "answer": {" Anger readies a creature. "},
-				"note": {"Clearer."}, "from": {"ruling"}},
+				"note": {"Clearer."}, "from": {"ruling"}, "source": {" [https://x/34 Issue #34] "},
+				"date": {"2023-09-11"}},
 			page + "?done=edited"},
+		{"edit with a bad date", page + "/edit",
+			url.Values{"revision": {"1"}, "answer": {"New."}, "date": {"bad"}, "from": {"ruling"}},
+			page + "?error=date"},
 		{"edit without a change", page + "/edit",
 			url.Values{"revision": {"1"}, "answer": {"Anger readies."}, "from": {"queue"}},
 			"/rulings/queue?error=same"},
@@ -843,7 +859,8 @@ func TestRulingPageReview(t *testing.T) {
 		}
 	}
 
-	if len(edits) != 3 || edits[0] != rulingID+" 1 |Anger readies a creature.|Clearer. u1" ||
+	if len(edits) != 3 || edits[0] != rulingID+" 1 |Anger readies a creature.|Clearer. u1"+
+		" source=[https://x/34 Issue #34] date=2023-09-11" ||
 		edits[1] != "dismiss "+rulingID+" 1 u1" || edits[2] != "retract "+rulingID+" 1 u1  " {
 		t.Errorf("edits %q", edits)
 	}
@@ -1152,6 +1169,12 @@ func TestNewRuling(t *testing.T) {
 			422, "No card has the title Nope Card."},
 		{"saved", url.Values{"kind": {"faq"}, "question": {" Q? "}, "answer": {" A. "}}, 303, ""},
 		{"idea", url.Values{"kind": {"faq"}, "question": {"Does it?"}}, 303, ""},
+		{"bad date", url.Values{"kind": {"faq"}, "answer": {"A"}, "date": {"9/11/23"}}, 422,
+			"Pick the date"},
+		{"source", url.Values{
+			"kind": {"commentary"}, "answer": {"C."}, "date": {"2023-09-11"},
+			"source": {" [https://x/34 Issue #34] "},
+		}, 303, ""},
 	}
 
 	for _, tc := range cases {
@@ -1161,8 +1184,9 @@ func TestNewRuling(t *testing.T) {
 		}
 	}
 
-	if len(edits) != 2 || edits[0] != `create faq "Q?" "A." [] u1` ||
-		edits[1] != `create faq "Does it?" "" [] u1` {
+	if len(edits) != 3 || edits[0] != `create faq "Q?" "A." [] u1` ||
+		edits[1] != `create faq "Does it?" "" [] u1` ||
+		edits[2] != `create commentary "" "C." [] u1 source=[https://x/34 Issue #34] date=2023-09-11` {
 		t.Errorf("creates %q", edits)
 	}
 

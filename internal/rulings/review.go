@@ -558,8 +558,30 @@ func StepFor(r Ruling, reviews []Review, rv Reviewer) Step {
 // Wording is the new text of a ruling in an edit, and its new cards.
 type Wording struct {
 	Question, Answer, Note string
+	// Source, if not nil, is the new RulesSource wikitext.
+	Source *string
+	// Date, if not nil, is the new ruling date as YYYY-MM-DD, or "" for none.
+	Date *string
 	// Cards, if not nil, are the new dataset card IDs.
 	Cards *Cards
+}
+
+// apply returns the content with the edit.
+func (w Wording) apply(c Content) (Content, error) {
+	c.Question, c.Answer = w.Question, w.Answer
+	w.Cards.apply(&c)
+
+	if w.Source != nil {
+		c.AASource = *w.Source
+	}
+
+	if w.Date != nil {
+		if err := c.SetDate(*w.Date); err != nil {
+			return c, err
+		}
+	}
+
+	return c, nil
 }
 
 // Cards are the cards of a ruling: the dataset card IDs, and the Archon
@@ -624,9 +646,10 @@ func (s *Store) Revise(
 			return ErrStale
 		}
 
-		c := latest.Content
-		c.Question, c.Answer = w.Question, w.Answer
-		w.Cards.apply(&c)
+		c, err := w.apply(latest.Content)
+		if err != nil {
+			return err
+		}
 
 		if c.Same(latest.Content) {
 			return ErrNoChange
@@ -894,6 +917,10 @@ type Proposed struct {
 	Cards []string
 	// Pages is the Archon Arcana RulesPages of the cards.
 	Pages string
+	// Source is the RulesSource wikitext.
+	Source string
+	// Date is the ruling date as YYYY-MM-DD, or "" for none.
+	Date string
 }
 
 // KindAAType is the Archon Arcana RulesType of a new ruling of a kind. A
@@ -948,9 +975,14 @@ func (s *Store) Create(ctx context.Context, p Proposed, rv Reviewer) (string, er
 		Cards:    slices.Sorted(slices.Values(p.Cards)),
 		AAPages:  p.Pages,
 		AAType:   KindAAType(p.Kind),
+		AASource: p.Source,
 	}
 	if p.Kind == KindCommentary {
 		c.Question = ""
+	}
+
+	if err := c.SetDate(p.Date); err != nil {
+		return "", err
 	}
 
 	var id string

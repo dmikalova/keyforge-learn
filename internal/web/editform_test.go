@@ -32,3 +32,26 @@ func TestEditFormMerges(t *testing.T) {
 		}
 	}
 }
+
+func TestEditFormSource(t *testing.T) {
+	t.Parallel()
+
+	item := RulingItem{ID: "f011897d-b766-403e-a680-94cc81185f37"}
+	item.Latest.RawSource = "[https://x/34 Issue #34]"
+	item.Latest.RuledOn = "2023-09-11"
+
+	var b strings.Builder
+	if err := editForm(item, "", true, false).Render(context.Background(), &b); err != nil {
+		t.Fatal(err)
+	}
+
+	html := b.String()
+	for _, want := range []string{
+		`name="source" type="text" value="[https://x/34 Issue #34]"`,
+		`name="date" type="date" value="2023-09-11"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("no %s in %s", want, html)
+		}
+	}
+}

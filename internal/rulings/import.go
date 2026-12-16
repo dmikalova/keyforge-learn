@@ -89,6 +89,37 @@ type Content struct {
 	Cards []string
 }
 
+// aaDate is the RulesDate format that Archon Arcana uses most.
+const aaDate = "01-02-2006"
+
+// SetDate sets the ruling date from a YYYY-MM-DD day, or clears it for "".
+// The same day as before keeps the raw value. A day in another format is
+// ErrNotValid.
+func (c *Content) SetDate(day string) error {
+	day = strings.TrimSpace(day)
+
+	// A raw date that ParseDate cannot read shows as no day: keep it.
+	if (c.RuledOn == nil && day == "") ||
+		(c.RuledOn != nil && c.RuledOn.Format(time.DateOnly) == day) {
+		return nil
+	}
+
+	if day == "" {
+		c.RuledOn, c.DateRaw = nil, ""
+
+		return nil
+	}
+
+	t, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		return ErrNotValid
+	}
+
+	c.RuledOn, c.DateRaw = &t, t.Format(aaDate)
+
+	return nil
+}
+
 // Same reports whether two contents are equal, so an import adds a revision
 // only for a change.
 func (c Content) Same(o Content) bool {

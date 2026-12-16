@@ -61,7 +61,8 @@ type QueueView struct {
 var QueueErrors = map[string]string{
 	"stale":    "The ruling changed after you opened it. Read the new revision.",
 	"step":     "The ruling does not wait for you now. Somebody may have reviewed it first.",
-	"same":     "The edit does not change the text.",
+	"same":     "The edit changes nothing.",
+	"date":     "Pick the date with the date field.",
 	"cards":    "No card has one of the titles in the cards field. Check the spelling.",
 	"empty":    "Write the text of the ruling.",
 	"comment":  "Write why the ruling needs a review.",
@@ -100,7 +101,7 @@ func verdictLabel(v string) string {
 }
 
 // EditErrors are the error codes of the edit form.
-var EditErrors = map[string]bool{"same": true, "empty": true, "cards": true}
+var EditErrors = map[string]bool{"same": true, "empty": true, "cards": true, "date": true}
 
 // hasQuestion reports whether the edit form asks for a question: the ruling
 // has one, or it is an idea for a kind that has questions.

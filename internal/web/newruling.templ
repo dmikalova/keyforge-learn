@@ -31,9 +31,10 @@ templ NewRulingPage(v PageView, n NewRulingView) {
 					<textarea name="answer" rows="4">{ n.Answer }</textarea>
 					<span class="small muted">Wikitext: [[Card title]] links a card. Leave it empty to save only a proposal, such as an idea: write the question or a note, and any reviewer can write the ruling later.</span>
 				</label>
+				@sourceFields(n.Source, n.Date)
 				<label>
 					Note
-					<textarea name="note" rows="2" placeholder="Optional. Say where the ruling comes from.">{ n.Note }</textarea>
+					<textarea name="note" rows="2" placeholder="Optional. Say why the ruling is needed.">{ n.Note }</textarea>
 				</label>
 				<div class="queue-actions">
 					<button type="submit" class="button primary">Save the draft</button>
@@ -41,4 +42,18 @@ templ NewRulingPage(v PageView, n NewRulingView) {
 			</form>
 		</div>
 	}
+}
+
+// sourceFields are the source and the date of a ruling in a form.
+templ sourceFields(source, date string) {
+	<label>
+		Source
+		<input name="source" type="text" value={ source } placeholder="[https://example.com/post Title of the post (2023-09-11)]" autocomplete="off"/>
+		<span class="small muted">Wikitext: [https://… Title] links a page. Put • between two sources.</span>
+	</label>
+	<label>
+		Date
+		<input name="date" type="date" value={ date }/>
+		<span class="small muted">The day of the ruling or of its source.</span>
+	</label>
 }

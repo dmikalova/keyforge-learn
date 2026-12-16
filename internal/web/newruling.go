@@ -8,7 +8,7 @@ const NewRulingPath = "/rulings/new"
 // NewRulingView is the form of a new ruling, with the values of a failed
 // try.
 type NewRulingView struct {
-	Kind, Question, Answer, Cards, Note string
+	Kind, Question, Answer, Cards, Note, Source, Date string
 	// Error explains why the last try failed.
 	Error string
 	Tabs  Tabs
@@ -18,6 +18,7 @@ type NewRulingView struct {
 var NewRulingErrors = map[string]string{
 	"empty": "Write the ruling. For an idea, write a question or a note.",
 	"kind":  "Pick the kind of the ruling.",
+	"date":  "Pick the date with the date field.",
 }
 
 // kind is the kind of the form. The default of the form: most proposals are

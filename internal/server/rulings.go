@@ -381,6 +381,14 @@ func (s *Server) reviewEdit(w http.ResponseWriter, r *http.Request) {
 		Note:     strings.TrimSpace(r.PostFormValue("note")),
 	}
 
+	if r.PostForm.Has("source") {
+		edit.Source = new(strings.TrimSpace(r.PostFormValue("source")))
+	}
+
+	if r.PostForm.Has("date") {
+		edit.Date = new(strings.TrimSpace(r.PostFormValue("date")))
+	}
+
 	if r.PostForm.Has("cards") {
 		edit.Cards, err = s.changedCards(r.Context(), r.PathValue("id"), r.PostFormValue("cards"))
 		if errors.Is(err, errNoCard) {
@@ -403,6 +411,8 @@ func (s *Server) reviewEdit(w http.ResponseWriter, r *http.Request) {
 		backTo(w, r, "error", "step")
 	case errors.Is(err, rulings.ErrNoChange):
 		backTo(w, r, "error", "same")
+	case errors.Is(err, rulings.ErrNotValid):
+		backTo(w, r, "error", "date")
 	case err != nil:
 		s.log.Error("save an edit", "error", err)
 		http.Error(w, "the edit could not be saved", http.StatusInternalServerError)
@@ -779,9 +789,14 @@ func (s *Server) createRuling(w http.ResponseWriter, r *http.Request) {
 		Answer:   strings.TrimSpace(r.PostFormValue("answer")),
 		Cards:    strings.TrimSpace(r.PostFormValue("cards")),
 		Note:     strings.TrimSpace(r.PostFormValue("note")),
+		Source:   strings.TrimSpace(r.PostFormValue("source")),
+		Date:     strings.TrimSpace(r.PostFormValue("date")),
 	}
 
-	p := rulings.Proposed{Kind: n.Kind, Question: n.Question, Answer: n.Answer, Note: n.Note}
+	p := rulings.Proposed{
+		Kind: n.Kind, Question: n.Question, Answer: n.Answer, Note: n.Note,
+		Source: n.Source, Date: n.Date,
+	}
 	cards, missing := s.cardsIn(n.Cards)
 	p.Cards, p.Pages = cards.IDs, cards.Pages
 
@@ -790,6 +805,8 @@ func (s *Server) createRuling(w http.ResponseWriter, r *http.Request) {
 		n.Error = "No card has the title " + strings.Join(missing, ", ") + "."
 	case !slices.Contains(web.ReviewKinds, n.Kind):
 		n.Error = web.NewRulingErrors["kind"]
+	case (&rulings.Content{}).SetDate(n.Date) != nil:
+		n.Error = web.NewRulingErrors["date"]
 	case n.Answer == "" && n.Question == "" && n.Note == "":
 		n.Error = web.NewRulingErrors["empty"]
 	}
