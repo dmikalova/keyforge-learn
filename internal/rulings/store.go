@@ -305,13 +305,8 @@ func addRevision(
 		return fmt.Errorf("insert the revision: %w", err)
 	}
 
-	for _, card := range c.Cards {
-		_, err := tx.Exec(ctx,
-			`INSERT INTO keyforge_learn.revision_cards (revision_id, card_id) VALUES ($1, $2)`,
-			revID, card)
-		if err != nil {
-			return fmt.Errorf("insert a card of the revision: %w", err)
-		}
+	if err := insertCards(ctx, tx, revID, c.Cards); err != nil {
+		return err
 	}
 
 	if number > 1 {
@@ -320,6 +315,62 @@ func addRevision(
 		if err != nil {
 			return fmt.Errorf("touch the ruling: %w", err)
 		}
+	}
+
+	return nil
+}
+
+func insertCards(ctx context.Context, tx pgx.Tx, revID string, cards []string) error {
+	for _, card := range cards {
+		_, err := tx.Exec(ctx,
+			`INSERT INTO keyforge_learn.revision_cards (revision_id, card_id) VALUES ($1, $2)`,
+			revID, card)
+		if err != nil {
+			return fmt.Errorf("insert a card of the revision: %w", err)
+		}
+	}
+
+	return nil
+}
+
+// replaceRevision writes new content and a new note into the revision
+// number, in its place: an edit that MergesInto it.
+func replaceRevision(
+	ctx context.Context,
+	tx pgx.Tx,
+	rulingID string,
+	number int,
+	note string,
+	c Content,
+) error {
+	var revID string
+
+	err := tx.QueryRow(ctx,
+		`UPDATE keyforge_learn.ruling_revisions
+		 SET question = $3, answer = $4, ruled_on = $5, date_raw = $6, aa_type = $7,
+		     aa_source = $8, aa_pages = $9, aa_option1 = $10, note = $11, created_at = now()
+		 WHERE ruling_id = $1 AND number = $2 RETURNING id`,
+		rulingID, number, c.Question, c.Answer, c.RuledOn, c.DateRaw, c.AAType, c.AASource,
+		c.AAPages, c.AAOption1, note,
+	).Scan(&revID)
+	if err != nil {
+		return fmt.Errorf("update the revision: %w", err)
+	}
+
+	_, err = tx.Exec(ctx,
+		`DELETE FROM keyforge_learn.revision_cards WHERE revision_id = $1`, revID)
+	if err != nil {
+		return fmt.Errorf("clear the cards of the revision: %w", err)
+	}
+
+	if err := insertCards(ctx, tx, revID, c.Cards); err != nil {
+		return err
+	}
+
+	_, err = tx.Exec(ctx,
+		`UPDATE keyforge_learn.rulings SET updated_at = now() WHERE id = $1`, rulingID)
+	if err != nil {
+		return fmt.Errorf("touch the ruling: %w", err)
 	}
 
 	return nil

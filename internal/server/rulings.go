@@ -275,6 +275,7 @@ func (s *Server) rulingView(
 		Mergeable: ru.Open(),
 		Flaggable: ru.Status == rulings.StatusPublished,
 		Deletable: rulings.Deletable(ru, revs, reviews, reviewer(r).ID),
+		Merges:    rulings.MergesInto(ru.Latest, reviewer(r), reviews),
 		Discardable: (ru.First == rulings.ChangeImport || ru.Latest.Change == rulings.ChangeFlag) &&
 			rulings.Discardable(ru.Status, ru.Latest.Change) &&
 			(ru.Latest.AuthorID == reviewer(r).ID || reviewer(r).Editor),

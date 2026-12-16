@@ -135,7 +135,7 @@ func TestRulingDetailEditorStep(t *testing.T) {
 	_, row, _ := strings.Cut(out, `value="approve"`)
 	row, _, _ = strings.Cut(row, "</form>")
 
-	for _, want := range []string{"Ask for changes", ">Later<", "Propose a change", "Mark as a duplicate", "Withdraw or delete"} {
+	for _, want := range []string{"Ask for changes", ">Later<", "Edit draft", "Mark as a duplicate", "Withdraw or delete"} {
 		if !strings.Contains(row, want) {
 			t.Errorf("the verdict row has no %q", want)
 		}

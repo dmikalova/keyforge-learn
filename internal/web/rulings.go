@@ -359,6 +359,10 @@ type RulingView struct {
 	Done    string
 	// EditOpen shows the edit form open, after an error of the form.
 	EditOpen bool
+	// Merges is true when an edit of the viewer replaces the newest
+	// revision, their own edit that nobody reviewed yet (rulings.MergesInto).
+	// The Why of the form starts with the Why of that edit.
+	Merges bool
 	// Discardable is true for an open edit of a ruling from Archon Arcana,
 	// or a review request, that the reviewer wrote, or for an editor.
 	Discardable bool
@@ -406,7 +410,7 @@ func (r RulingItem) Heading() string {
 func waitText(r RulingView) string {
 	switch r.Item.Status {
 	case rulings.StatusIdea:
-		return "It is a proposal. Propose a change with its full wording to make it a draft for the judges."
+		return "It is a proposal. Edit the draft with its full wording to make it a draft for the judges."
 	case rulings.StatusDraft:
 		return "It waits for judge approvals."
 	case rulings.StatusInReview:
@@ -419,7 +423,7 @@ func waitText(r RulingView) string {
 		return "It is a duplicate of another ruling."
 	}
 
-	return "It is published. Propose a change to start a new revision, or bring it up for review with a comment."
+	return "It is published. Edit the draft to start a new revision, or bring it up for review with a comment."
 }
 
 // progressLines say how far the newest revision got and who reviewed it.
@@ -1002,7 +1006,7 @@ func statusMeaning(s string) string {
 	case rulings.StatusInReview:
 		return "It has its judge approvals and waits for an editor to publish it."
 	case rulings.StatusPublished:
-		return "The ruling is live. Propose a change to start a new revision."
+		return "The ruling is live. Edit the draft to start a new revision."
 	case rulings.StatusWithdrawn:
 		return "The review ended it. Archon Arcana keeps it, marked as archived, and the card pages hide it."
 	case rulings.StatusDeleted:

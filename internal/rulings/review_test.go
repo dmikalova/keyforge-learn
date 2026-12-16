@@ -352,9 +352,66 @@ func TestRevise(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if r, _, _ := s.Get(ctx, id); !slices.Equal(r.Latest.Cards, []string{"anger", "troll"}) ||
-		r.Latest.AAPages != "•Troll•Anger•" || r.Latest.Number != 3 {
-		t.Errorf("revise the cards: %+v", r.Latest)
+	// A second edit of j2 that nobody reviewed replaces the first one, and
+	// keeps its Why when the new one has none.
+	if r, revs, _ := s.Get(ctx, id); !slices.Equal(r.Latest.Cards, []string{"anger", "troll"}) ||
+		r.Latest.AAPages != "•Troll•Anger•" || r.Latest.Number != 2 || len(revs) != 2 ||
+		r.Latest.Note != "Clearer." || r.Latest.AuthorID != "j2" {
+		t.Errorf("revise the cards: %+v, %d revisions", r.Latest, len(revs))
+	}
+
+	testReviseAfterReview(t, s, id, j1, j2)
+}
+
+// testReviseAfterReview checks that an edit after a review, or of another
+// reviewer, adds a revision, and that a skip does not count as a review.
+func testReviseAfterReview(t *testing.T, s *Store, id string, j1, j2 Reviewer) {
+	t.Helper()
+
+	ctx := context.Background()
+
+	if _, err := s.AddReview(ctx, id, 2, j1, VerdictSkip, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Revise(ctx, id, 2, j2,
+		Wording{Question: "Q sheet:4", Answer: "A best note.", Note: "One word."}); err != nil {
+		t.Fatal(err)
+	}
+
+	if r, _, _ := s.Get(ctx, id); r.Latest.Number != 2 || r.Latest.Note != "One word." {
+		t.Errorf("an edit after a skip: %+v", r.Latest)
+	}
+
+	if err := s.Revise(ctx, id, 2, j1,
+		Wording{Question: "Q sheet:4", Answer: "The note of j1.", Note: "Mine."}); err != nil {
+		t.Fatal(err)
+	}
+
+	if r, _, _ := s.Get(ctx, id); r.Latest.Number != 3 || r.Latest.AuthorID != "j1" {
+		t.Errorf("an edit of another reviewer: %+v", r.Latest)
+	}
+
+	if _, err := s.AddReview(ctx, id, 3, j2, VerdictApprove, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Revise(
+		ctx,
+		id,
+		3,
+		j1,
+		Wording{
+			Question: "Q sheet:4",
+			Answer:   "The note of j1, again.",
+			Note:     "Again.",
+		},
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	if r, _, _ := s.Get(ctx, id); r.Latest.Number != 4 {
+		t.Errorf("an edit after an approval: %+v", r.Latest)
 	}
 }
 
@@ -388,6 +445,7 @@ func TestReviseImported(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The second edit of the editor replaces the first: nobody reviewed it.
 	if err := s.Revise(
 		ctx,
 		id,
@@ -419,7 +477,7 @@ func TestReviseImported(t *testing.T) {
 	if err := s.Discard(
 		ctx,
 		id,
-		3,
+		2,
 		Reviewer{ID: "j9", Judge: true},
 	); !errors.Is(
 		err,
@@ -428,17 +486,17 @@ func TestReviseImported(t *testing.T) {
 		t.Errorf("a judge who did not write the edit: %v", err)
 	}
 
-	if err := s.Discard(ctx, id, 3, ed); err != nil {
+	if err := s.Discard(ctx, id, 2, ed); err != nil {
 		t.Fatal(err)
 	}
 
 	r, revs, err := s.Get(ctx, id)
 	if err != nil || r.Status != StatusPublished || r.Latest.Answer != "Old text." ||
-		len(revs) != 4 || r.Latest.Number != 4 {
+		len(revs) != 3 || r.Latest.Number != 3 {
 		t.Fatalf("after the discard %+v, %d revisions, %v", r, len(revs), err)
 	}
 
-	if err := s.Discard(ctx, id, 4, ed); !errors.Is(err, ErrNotValid) {
+	if err := s.Discard(ctx, id, 3, ed); !errors.Is(err, ErrNotValid) {
 		t.Errorf("a second discard: %v", err)
 	}
 }

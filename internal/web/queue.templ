@@ -81,7 +81,7 @@ templ verdictForm(r RulingView, role, from string) {
 // after an error of it.
 templ toolOpeners(r RulingView) {
 	if r.Editable {
-		<button type="button" class="button" data-reveal="edit-form" aria-controls="edit-form" aria-expanded={ boolText(r.EditOpen) }>Propose a change</button>
+		<button type="button" class="button" data-reveal="edit-form" aria-controls="edit-form" aria-expanded={ boolText(r.EditOpen) }>Edit draft</button>
 	}
 	if r.Flaggable {
 		<button type="button" class="button" data-reveal="flag-form" aria-controls="flag-form" aria-expanded="false">Bring up for review</button>
@@ -132,7 +132,7 @@ templ rulingTools(r RulingView, from string, openers bool) {
 				</div>
 			}
 			if r.Editable {
-				@editForm(r.Item, from, r.EditOpen)
+				@editForm(r.Item, from, r.EditOpen, r.Merges)
 			}
 			if r.Flaggable {
 				@flagForm(r.Item, from)
@@ -240,10 +240,14 @@ templ duplicateForm(r RulingView, from string) {
 
 // editForm saves new wording as a new revision. It is open after an error
 // of the form.
-templ editForm(r RulingItem, from string, open bool) {
+templ editForm(r RulingItem, from string, open, merges bool) {
 	<form id="edit-form" class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/edit") } hidden?={ !open }>
-		<h2>Propose a change</h2>
-		<p class="small muted">Your text becomes a new revision. It needs { itoa(rulings.JudgeApprovals) } new judge approvals, and the approvals of the old revision do not count.</p>
+		<h2>Edit draft</h2>
+		if merges {
+			<p class="small muted">Nobody reviewed your last edit yet, so this edit replaces it: the history keeps one step.</p>
+		} else {
+			<p class="small muted">Your text becomes a new revision. It needs { itoa(rulings.JudgeApprovals) } new judge approvals, and the approvals of the old revision do not count.</p>
+		}
 		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
 		<input type="hidden" name="from" value={ from }/>
 		if hasQuestion(r) {
@@ -267,7 +271,11 @@ templ editForm(r RulingItem, from string, open bool) {
 		</label>
 		<label>
 			Why
-			<input name="note" type="text" placeholder="What the change fixes" autocomplete="off"/>
+			if merges {
+				<input name="note" type="text" value={ r.Latest.Note } placeholder="What the change fixes" autocomplete="off"/>
+			} else {
+				<input name="note" type="text" placeholder="What the change fixes" autocomplete="off"/>
+			}
 		</label>
 		<div class="queue-actions">
 			<button type="submit" class="button primary">Save the change</button>
@@ -295,7 +303,7 @@ templ dismissForm(r RulingItem, from string) {
 	<form class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/dismiss") }>
 		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
 		<input type="hidden" name="from" value={ from }/>
-		<p class="queue-step">The ruling waits until somebody proposes a change, or dismisses the ask if the ruling is fine as it is.</p>
+		<p class="queue-step">The ruling waits until somebody edits the draft, or dismisses the ask if the ruling is fine as it is.</p>
 		<div class="queue-actions">
 			<button type="submit" class="button">Dismiss the request for changes</button>
 		</div>

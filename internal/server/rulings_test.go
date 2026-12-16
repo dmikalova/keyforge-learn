@@ -725,7 +725,7 @@ func TestRulingPageReview(t *testing.T) {
 		`action="/rulings/queue/` + rulingID + `"`,
 		`name="from" value="ruling"`,
 		">Later</button>",
-		"Propose a change",
+		"Edit draft",
 		`action="/rulings/review/` + rulingID + `/edit"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -753,7 +753,7 @@ func TestRulingPageReview(t *testing.T) {
 
 	// An editor has no step on a draft, but can still propose a change.
 	body = getAs(h, page, editor).Body.String()
-	if strings.Contains(body, `name="verdict"`) || !strings.Contains(body, "Propose a change") {
+	if strings.Contains(body, `name="verdict"`) || !strings.Contains(body, "Edit draft") {
 		t.Error("the editor page shows the wrong forms")
 	}
 

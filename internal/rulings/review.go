@@ -582,7 +582,8 @@ func (c *Cards) apply(to *Content) {
 
 // Revise saves new wording for a ruling as a new revision by the reviewer.
 // The new revision needs its own approvals, so the ruling goes back to
-// draft. The Archon Arcana export keeps the old block of a published ruling
+// draft. An edit right after an edit of the same reviewer that nobody
+// reviewed replaces that edit (MergesInto), so the history keeps one step. The Archon Arcana export keeps the old block of a published ruling
 // until the edit is published. base is the revision that the reviewer
 // edited. A withdrawn ruling cannot change.
 func (s *Store) Revise(
@@ -631,12 +632,21 @@ func (s *Store) Revise(
 			return ErrNoChange
 		}
 
-		err = addRevision(ctx, tx, id, base+1, ChangeWording, w.Note, c)
+		merge, err := mergesInto(ctx, tx, id, latest, rv)
 		if err != nil {
 			return err
 		}
 
-		if err := setAuthor(ctx, tx, id, base+1, rv); err != nil {
+		if merge {
+			err = replaceRevision(ctx, tx, id, base, cmp.Or(w.Note, latest.Note), c)
+		} else {
+			err = addRevision(ctx, tx, id, base+1, ChangeWording, w.Note, c)
+			if err == nil {
+				err = setAuthor(ctx, tx, id, base+1, rv)
+			}
+		}
+
+		if err != nil {
 			return err
 		}
 
@@ -649,6 +659,49 @@ func (s *Store) Revise(
 
 		return nil
 	})
+}
+
+// MergesInto reports whether a new edit of the reviewer replaces the
+// newest revision: an edit (not the first revision) by the same reviewer
+// that nobody reviewed yet. A skip is no review: only the skipper sees it.
+func MergesInto(latest Revision, rv Reviewer, reviews []Review) bool {
+	if latest.Number < 2 || latest.Change != ChangeWording || rv.ID == "" ||
+		latest.AuthorID != rv.ID {
+		return false
+	}
+
+	for _, r := range reviews {
+		if r.Revision == latest.Number && r.Verdict != VerdictSkip {
+			return false
+		}
+	}
+
+	return true
+}
+
+// mergesInto is MergesInto with the reviews of the newest revision.
+func mergesInto(
+	ctx context.Context,
+	tx pgx.Tx,
+	id string,
+	latest Revision,
+	rv Reviewer,
+) (bool, error) {
+	if !MergesInto(latest, rv, nil) {
+		return false, nil
+	}
+
+	var reviewed bool
+
+	err := tx.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews
+		 WHERE ruling_id = $1 AND revision = $2 AND verdict <> 'skip')`, id, latest.Number,
+	).Scan(&reviewed)
+	if err != nil {
+		return false, fmt.Errorf("read the reviews of the revision: %w", err)
+	}
+
+	return !reviewed, nil
 }
 
 // Discard ends an open edit of a ruling from Archon Arcana: a new revision
