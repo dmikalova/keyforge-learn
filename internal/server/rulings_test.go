@@ -1109,6 +1109,27 @@ func TestBotAssessments(t *testing.T) {
 		t.Errorf("closed %v", out.Closed)
 	}
 
+	// An unchanged answer is a 304 with no body for the ETag of the last one.
+	tag := rec.Header().Get("ETag")
+	if tag == "" {
+		t.Fatal("the answer has no ETag")
+	}
+
+	again := httptest.NewRequest(http.MethodPost, "/api/bot/assessments",
+		strings.NewReader(`{"servers":[{"id":"g1","name":"MKLV"}],"open":["`+
+			rulingID+`","`+published+`"]}`))
+	again.Header.Set("Authorization", "Bearer s3cret")
+	again.Header.Set("If-None-Match", tag)
+
+	same := httptest.NewRecorder()
+	New(on).Handler().ServeHTTP(same, again)
+
+	if same.Code != http.StatusNotModified || same.Body.Len() != 0 ||
+		same.Header().Get("ETag") != tag {
+		t.Errorf("unchanged: %d, %d bytes, ETag %q", same.Code, same.Body.Len(),
+			same.Header().Get("ETag"))
+	}
+
 	// Only the reviewer who turned the adds on follows.
 	if !slices.Equal(out.Followers, []string{"d-1"}) {
 		t.Errorf("followers %v", out.Followers)

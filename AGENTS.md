@@ -59,7 +59,8 @@ stub in `accountStubs` for a new live URL of a page.
   `POST /api/bot/assessments` and gets back the servers with the
   assessments on and the waiting rulings. An admin switches a server on
   `/rulings/servers`. The bot API needs `LEARN_BOT_SECRET`, which the
-  infrastructure stack makes.
+  infrastructure stack makes. The answer has an ETag. The bot sends it back
+  in `If-None-Match`, and an unchanged answer is a 304 with no body.
 - **The store tests make their own database.** Each run starts a throwaway
   Postgres in Docker with `db/schema.hcl` applied, and removes it at the end
   (project-standards `testdb`). Docker must run. Without Docker the store

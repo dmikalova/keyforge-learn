@@ -3,7 +3,9 @@ package server
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -277,9 +279,30 @@ func (s *Server) assessments(w http.ResponseWriter, r *http.Request) {
 		out.Servers = []string{}
 	}
 
+	body, err := json.Marshal(out)
+	if err != nil {
+		s.log.Error("encode the assessments", "error", err)
+		http.Error(w, "the rulings could not be read", http.StatusInternalServerError)
+
+		return
+	}
+
+	// The bot polls each minute and the answer seldom changes, so an
+	// unchanged answer is a 304 with no body.
+	sum := sha256.Sum256(body)
+	tag := `"` + hex.EncodeToString(sum[:8]) + `"`
+
+	w.Header().Set("ETag", tag)
+
+	if r.Header.Get("If-None-Match") == tag {
+		w.WriteHeader(http.StatusNotModified)
+
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 
-	if err := json.NewEncoder(w).Encode(out); err != nil {
+	if _, err := w.Write(append(body, '\n')); err != nil {
 		s.log.Warn("write the assessments", "error", err)
 	}
 }
