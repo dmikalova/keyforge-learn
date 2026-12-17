@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -294,7 +295,7 @@ func (s *Server) assessments(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("ETag", tag)
 
-	if r.Header.Get("If-None-Match") == tag {
+	if etagMatch(r.Header.Get("If-None-Match"), tag) {
 		w.WriteHeader(http.StatusNotModified)
 
 		return
@@ -305,6 +306,19 @@ func (s *Server) assessments(w http.ResponseWriter, r *http.Request) {
 	if _, err := w.Write(append(body, '\n')); err != nil {
 		s.log.Warn("write the assessments", "error", err)
 	}
+}
+
+// etagMatch reports whether an If-None-Match header names tag. It uses the
+// weak comparison of RFC 9110: the compression middleware sends the tag as
+// W/"...", and the client sends that form back.
+func etagMatch(header, tag string) bool {
+	for t := range strings.SplitSeq(header, ",") {
+		if strings.TrimPrefix(strings.TrimSpace(t), "W/") == tag {
+			return true
+		}
+	}
+
+	return false
 }
 
 // assessmentAnswer is the answer of the assessments bot API.

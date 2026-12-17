@@ -1119,7 +1119,9 @@ func TestBotAssessments(t *testing.T) {
 		strings.NewReader(`{"servers":[{"id":"g1","name":"MKLV"}],"open":["`+
 			rulingID+`","`+published+`"]}`))
 	again.Header.Set("Authorization", "Bearer s3cret")
-	again.Header.Set("If-None-Match", tag)
+	// The compression middleware sends the tag as weak, and the bot sends
+	// back what it got.
+	again.Header.Set("If-None-Match", "W/"+tag)
 
 	same := httptest.NewRecorder()
 	New(on).Handler().ServeHTTP(same, again)
