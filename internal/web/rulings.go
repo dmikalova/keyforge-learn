@@ -653,6 +653,8 @@ type ReviewList struct {
 	// Reviews is a rulings.Filter Reviews value.
 	Reviews   string
 	Unmatched bool
+	// NotOnAA picks the rulebook rules that have no Archon Arcana page.
+	NotOnAA bool
 	// CardMissing is true when Card names no card of the dataset.
 	CardMissing bool
 	Items       []RulingItem

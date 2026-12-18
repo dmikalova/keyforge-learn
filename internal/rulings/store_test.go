@@ -214,10 +214,14 @@ func TestStoreList(t *testing.T) {
 	commentary := imported(PageCommentary+":0", "A 100% note_x.")
 	commentary.Kind, commentary.Authority = KindCommentary, AuthorityCommunity
 
+	ours := imported(KeyKfcRule+":leaves-play", "It leaves play.")
+	ours.Kind, ours.Authority = KindRule, AuthorityMBR
+
 	_, err := s.Import(ctx, []Imported{
 		imported(PageFAQ+":0", "Yes.", "anger-brobnar"),
 		imported(PageFAQ+":1", "No."),
 		commentary,
+		ours,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -230,6 +234,7 @@ func TestStoreList(t *testing.T) {
 		{Filter{Kind: KindCommentary}, []string{"aa-commentary:0"}},
 		{Filter{Cards: []string{"x", "anger-brobnar"}}, []string{"aa-faq:0"}},
 		{Filter{Unmatched: true, Kind: KindFAQ}, []string{"aa-faq:1"}},
+		{Filter{NotOnAA: true}, []string{"kfc-rule:leaves-play"}},
 		{Filter{Text: "100%"}, []string{"aa-commentary:0"}},
 		{Filter{Text: "e_x"}, []string{"aa-commentary:0"}},
 		{Filter{Text: "%"}, []string{"aa-commentary:0"}},

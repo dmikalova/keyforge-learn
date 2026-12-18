@@ -419,7 +419,9 @@ func (f fakeRulings) List(_ context.Context, fl rulings.Filter) ([]rulings.Rulin
 		r := &f.list[i]
 
 		hidden := rulings.Removed(r.Status) && !fl.Removed && fl.Status == ""
-		if (fl.Kind == "" || r.Kind == fl.Kind) && !hidden {
+		ours := !fl.NotOnAA || strings.HasPrefix(r.ImportKey, rulings.KeyKfcRule+":")
+
+		if (fl.Kind == "" || r.Kind == fl.Kind) && !hidden && ours {
 			out = append(out, *r)
 		}
 	}
@@ -597,6 +599,13 @@ func TestReviewAccess(t *testing.T) {
 		{
 			"other kind",
 			"/rulings/review?kind=commentary",
+			token(t, priv, client.RoleRulingsEditor),
+			http.StatusOK,
+			"0 rulings match",
+		},
+		{
+			"rule not on archon arcana",
+			"/rulings/review?notaa=1",
 			token(t, priv, client.RoleRulingsEditor),
 			http.StatusOK,
 			"0 rulings match",

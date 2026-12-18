@@ -1215,13 +1215,14 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		Text:      strings.TrimSpace(q.Get("q")),
 		Reviews:   q.Get("reviews"),
 		Unmatched: q.Get("unmatched") != "",
+		NotOnAA:   q.Get("notaa") != "",
 		Done:      web.DoneText(q.Get("done"), ""),
 		Tabs:      tabs(r, web.TabRulings),
 	}
 
 	f := rulings.Filter{
 		Kind: l.Kind, Status: l.Status, Text: l.Text, Unmatched: l.Unmatched, Reviews: l.Reviews,
-		Me: reviewer(r).ID,
+		NotOnAA: l.NotOnAA, Me: reviewer(r).ID,
 	}
 	snap := s.snapshot()
 

@@ -82,6 +82,8 @@ type Filter struct {
 	Text string
 	// Unmatched picks only the rulings without a card.
 	Unmatched bool
+	// NotOnAA picks only the rulebook rules that have no Archon Arcana page.
+	NotOnAA bool
 	// Reviews is ReviewsNoted for the rulings with a review note,
 	// ReviewsChanges for the rulings with an open ask for changes,
 	// ReviewsByMe for the rulings whose newest revision Me reviewed, or
@@ -526,6 +528,10 @@ func (s *Store) List(ctx context.Context, f Filter) ([]Ruling, error) {
 	if f.Unmatched {
 		where = append(where, `NOT EXISTS (SELECT 1 FROM keyforge_learn.revision_cards c
 			WHERE c.revision_id = v.id)`)
+	}
+
+	if f.NotOnAA {
+		where = append(where, "r.import_key LIKE "+arg(KeyKfcRule+":%"))
 	}
 
 	switch f.Reviews {

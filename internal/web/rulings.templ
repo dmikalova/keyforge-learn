@@ -61,6 +61,10 @@ templ ReviewPage(v PageView, l ReviewList) {
 					<input name="unmatched" type="checkbox" value="1" checked?={ l.Unmatched }/>
 					No card
 				</label>
+				<label class="check">
+					<input name="notaa" type="checkbox" value="1" checked?={ l.NotOnAA }/>
+					Rule not on Archon Arcana
+				</label>
 				<button type="submit" class="button primary">Search</button>
 				<a class="button" href={ templ.SafeURL(ReviewPath) }>Clear</a>
 			</form>
