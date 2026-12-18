@@ -273,7 +273,7 @@ func TestSavePage(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = s.db.Exec(
 			context.Background(),
-			"DELETE FROM keyforge_learn.aa_pages WHERE page = 'aa-test'",
+			"DELETE FROM keyforge_learn.aa_pages WHERE page LIKE 'aa-test%'",
 		)
 	})
 
@@ -291,6 +291,15 @@ func TestSavePage(t *testing.T) {
 
 	if _, _, err := s.Page(ctx, "aa-none"); !errors.Is(err, ErrNoPage) {
 		t.Fatalf("missing page: %v", err)
+	}
+
+	if err := s.SavePage(ctx, "aa-test:Elusive", "three"); err != nil {
+		t.Fatal(err)
+	}
+
+	pages, err := s.Pages(ctx, "aa-test:")
+	if err != nil || len(pages) != 1 || pages["aa-test:Elusive"] != "three" {
+		t.Fatalf("pages = %v, %v", pages, err)
 	}
 }
 

@@ -26,6 +26,7 @@ type Rulings interface {
 	Get(ctx context.Context, id string) (rulings.Ruling, []rulings.Revision, error)
 	Counts(ctx context.Context) (map[string]map[string]int, error)
 	Page(ctx context.Context, page string) (string, time.Time, error)
+	Pages(ctx context.Context, prefix string) (map[string]string, error)
 	Next(ctx context.Context, rv rulings.Reviewer) (rulings.Queued, error)
 	AddReview(
 		ctx context.Context, id string, revision int, rv rulings.Reviewer, verdict, note string,
@@ -107,6 +108,7 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("GET "+web.ReviewPath, view(s.reviewList))
 	mux.Handle("GET "+web.ReviewPath+"/{id}", view(s.reviewRuling))
 	mux.Handle("GET "+web.FindPath, view(s.findRulings))
+	mux.Handle("GET "+web.ExportPath+"/"+rulings.PageGlossary, view(s.reviewGlossaryExport))
 	mux.Handle("GET "+web.ExportPath+"/{page}", view(s.reviewExport))
 	mux.Handle("GET "+web.QueuePath, guard(s.reviewQueue, reviewRoles))
 	mux.Handle("GET "+web.NewRulingPath, guard(s.newRuling, proposeRoles))
@@ -1033,6 +1035,35 @@ func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
 
 	v := s.view(r, "Export "+p.Name, "The Archon Arcana wikitext of the rulings.", "")
 	s.renderPrivate(w, r, web.ExportPage(v, e))
+}
+
+// reviewGlossaryExport lists the glossary rules whose published text differs
+// from their Archon Arcana page. Each rule is its own page, so each change
+// has its own text to paste.
+func (s *Server) reviewGlossaryExport(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	pages, err := s.rulings.Pages(ctx, rulings.PageGlossary+":")
+
+	var list []rulings.Ruling
+	if err == nil {
+		list, err = s.rulings.List(ctx, rulings.Filter{Status: rulings.StatusPublished})
+	}
+
+	if err != nil {
+		s.log.Error("read the glossary export", "error", err)
+		http.Error(w, "the export could not be read", http.StatusInternalServerError)
+
+		return
+	}
+
+	e := web.GlossaryExportView{
+		Tabs:    tabs(r, web.TabExport),
+		Missing: len(pages) == 0,
+		Changes: rulings.GlossaryChanges(list, pages),
+	}
+	v := s.view(r, "Export the glossary", "The Archon Arcana wikitext of the glossary rules.", "")
+	s.renderPrivate(w, r, web.GlossaryExportPage(v, e))
 }
 
 // addSimilar adds the open proposals that look like each block that is new

@@ -779,6 +779,31 @@ func (s *Store) SyncPage(ctx context.Context, page, source string) error {
 	})
 }
 
+// Pages returns the saved sources of the pages whose key starts with
+// prefix, such as the glossary pages, by key.
+func (s *Store) Pages(ctx context.Context, prefix string) (map[string]string, error) {
+	rows, err := s.db.Query(ctx,
+		`SELECT page, source FROM keyforge_learn.aa_pages WHERE page LIKE $1`,
+		likeEscape(prefix)+"%")
+	if err != nil {
+		return nil, fmt.Errorf("read the pages %s: %w", prefix, err)
+	}
+	defer rows.Close()
+
+	out := map[string]string{}
+
+	for rows.Next() {
+		var page, source string
+		if err := rows.Scan(&page, &source); err != nil {
+			return nil, fmt.Errorf("read the pages %s: %w", prefix, err)
+		}
+
+		out[page] = source
+	}
+
+	return out, rows.Err()
+}
+
 // Page returns the saved source of an Archon Arcana page and its import time.
 func (s *Store) Page(ctx context.Context, page string) (string, time.Time, error) {
 	var (

@@ -122,7 +122,7 @@ func run(args []string, out io.Writer) error {
 
 	all = append(all, proposals...)
 
-	gl, err := glossaryImports(*sources, all, out)
+	gl, glPages, err := glossaryImports(*sources, all, out)
 	if err != nil {
 		return err
 	}
@@ -153,6 +153,14 @@ func run(args []string, out io.Writer) error {
 		}
 	}
 
+	// The glossary export compares each rule with the page that the import
+	// read.
+	for _, p := range glPages {
+		if err := s.SavePage(ctx, rulings.PageGlossary+":"+p.Title, p.Text); err != nil {
+			return err
+		}
+	}
+
 	st, err := s.Import(ctx, all)
 	if err != nil {
 		return err
@@ -165,25 +173,25 @@ func run(args []string, out io.Writer) error {
 
 // glossaryImports reads the Archon Arcana glossary pages and the embedded
 // rulebook into the glossary rulings, and sets the rulebook heading of each
-// FAQ in ims.
+// FAQ in ims. It returns the pages too.
 func glossaryImports(
 	sources string,
 	ims []rulings.Imported,
 	out io.Writer,
-) ([]rulings.Imported, error) {
+) ([]rulings.Imported, []rulings.GlossaryPage, error) {
 	b, err := os.ReadFile(sources + "/" + rulings.GlossaryFile)
 	if err != nil {
-		return nil, fmt.Errorf("read the glossary pages: %w", err)
+		return nil, nil, fmt.Errorf("read the glossary pages: %w", err)
 	}
 
 	var pages []rulings.GlossaryPage
 	if err := json.Unmarshal(b, &pages); err != nil {
-		return nil, fmt.Errorf("read the glossary pages: %w", err)
+		return nil, nil, fmt.Errorf("read the glossary pages: %w", err)
 	}
 
 	mbr, quick, err := content.RulebookEntries()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	rulings.SetFAQHeadings(ims, rulings.MBRQuestions(mbr))
@@ -221,5 +229,5 @@ func glossaryImports(
 		"without a page, %d quick answers; %d of %d FAQs have a rulebook heading\n",
 		rulings.PageGlossary, len(pages), drafts, kfc, len(quick), placed, faqs)
 
-	return gl, nil
+	return gl, pages, nil
 }

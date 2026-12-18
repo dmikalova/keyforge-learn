@@ -488,6 +488,16 @@ func (f fakeRulings) Page(_ context.Context, page string) (string, time.Time, er
 	return "==FAQ==\n{{RuleData\n|RulesText=Does [[Anger]] ready?//No.\n|RulesType=FAQ\n}}\n", t0, nil
 }
 
+func (f fakeRulings) Pages(_ context.Context, prefix string) (map[string]string, error) {
+	if prefix != rulings.PageGlossary+":" {
+		return nil, nil
+	}
+
+	return map[string]string{
+		rulings.PageGlossary + ":Elusive": "{{SEO}}\nThe Archon Arcana text.\n[[Category:Glossary]]",
+	}, nil
+}
+
 var t0 = time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
 
 const (
@@ -644,6 +654,13 @@ func TestReviewAccess(t *testing.T) {
 			token(t, priv, client.RoleRulingsJudge),
 			http.StatusNotFound,
 			"",
+		},
+		{
+			"glossary export",
+			"/rulings/export/aa-glossary",
+			token(t, priv, client.RoleRulingsEditor),
+			http.StatusOK,
+			"0 pages to update",
 		},
 		{"export signed out", "/rulings/export/aa-faq", "", http.StatusUnauthorized, ""},
 		{
@@ -1764,5 +1781,34 @@ func TestRulingsRoles(t *testing.T) {
 	body = getAs(h, "/rulings/review", proposer).Body.String()
 	if !strings.Contains(body, "New proposal") || strings.Contains(body, "Review draft rulings") {
 		t.Error("a proposer does not see only the proposal tab")
+	}
+}
+
+func TestGlossaryExport(t *testing.T) {
+	store := fakeRulings{list: []rulings.Ruling{{
+		ID: rulingID, Kind: rulings.KindRule, Status: rulings.StatusPublished,
+		ImportKey: rulings.PageGlossary + ":Elusive", Revisions: 2,
+		Latest: rulings.Revision{Number: 2, Content: rulings.Content{
+			Question: "Elusive", Answer: "The rulebook text.",
+		}},
+	}}}
+
+	h, priv := reviewHandler(t, store)
+
+	rec := getAs(h, "/rulings/export/aa-glossary", token(t, priv, client.RoleRulingsEditor))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+
+	for _, part := range []string{
+		"1 page to update",
+		"The Archon Arcana text.",
+		"{{SEO}}\nThe rulebook text.\n\n[[Category:Glossary]]",
+		`href="https://www.archonarcana.com/index.php?action=edit&amp;title=Elusive"`,
+		`data-copy="glossary-text-0"`,
+	} {
+		if !bytes.Contains(rec.Body.Bytes(), []byte(part)) {
+			t.Errorf("body has no %q", part)
+		}
 	}
 }

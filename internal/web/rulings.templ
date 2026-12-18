@@ -341,7 +341,58 @@ templ exportLinks(current string) {
 				}
 			>{ p.Name }</a>
 		}
+		<a
+			class="button"
+			href={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary) }
+			if current == rulings.PageGlossary {
+				aria-current="page"
+			}
+		>Glossary</a>
 	</nav>
+}
+
+// GlossaryExportPage shows the source of each glossary page that differs
+// from the published rule, ready to paste into the wiki editor.
+templ GlossaryExportPage(v PageView, e GlossaryExportView) {
+	@page(v) {
+		<div class="review">
+			@reviewTabs(e.Tabs)
+			<h1>Export to Archon Arcana</h1>
+			@exportLinks(rulings.PageGlossary)
+			if e.Missing {
+				<p class="review-notice" role="status">No import saved the glossary pages yet. Run the rulings import with -write.</p>
+			} else {
+				<p>
+					Each glossary rule is its own Archon Arcana page. This list has each published rule whose text differs from its page at the last import, and each rulebook rule that has no page yet. For each one, copy the wikitext, open the editor of the page, select all of its text, paste, then check "Show changes" before you save.
+				</p>
+				<p class="small" role="status">{ countText(len(e.Changes), "page") } to update.</p>
+				if len(e.Changes) == 0 {
+					<p class="small">Every published rule is the same as its Archon Arcana page.</p>
+				}
+				for i, c := range e.Changes {
+					<section class="export-glossary">
+						<h2>
+							<a href={ templ.SafeURL(c.URL()) } rel="noopener" target="_blank">{ c.Title }</a>
+							if c.New {
+								<span class="tag">New page</span>
+							}
+						</h2>
+						if !c.New {
+							<p class="small">Archon Arcana at the import:</p>
+							<pre class="export-text">{ c.Live }</pre>
+						}
+						<textarea id={ "glossary-text-" + itoa(i) } class="export-text" readonly rows="8" spellcheck="false" aria-label={ "Wikitext of " + c.Title }>{ c.Text }</textarea>
+						<div class="queue-actions export-copy">
+							<button type="button" class="button primary" data-copy={ "glossary-text-" + itoa(i) }>Copy the wikitext</button>
+							<a class="button" href={ templ.SafeURL(c.EditURL()) } rel="noopener" target="_blank">Open the editor</a>
+							<a class="button" href={ templ.SafeURL(RulingURL(c.RulingID)) }>The ruling</a>
+							<span class="small muted" data-copy-status role="status"></span>
+						</div>
+					</section>
+				}
+			}
+		</div>
+	}
 }
 
 // ExportPage shows the wikitext of one Archon Arcana page with the newest

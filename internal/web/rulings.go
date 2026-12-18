@@ -218,6 +218,15 @@ func takeLabel(state string) string {
 	return "Take the Archon Arcana text"
 }
 
+// GlossaryExportView is the export of the glossary rules: one page source
+// for each rule that differs from Archon Arcana.
+type GlossaryExportView struct {
+	Changes []rulings.GlossaryChange
+	// Missing is true when no import saved the glossary pages.
+	Missing bool
+	Tabs    Tabs
+}
+
 // ExportPages are the pages of the export links.
 var ExportPages = rulings.AAPages
 
