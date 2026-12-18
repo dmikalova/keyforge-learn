@@ -1,10 +1,7 @@
 # Set up
 
-> Seven steps, about two minutes.
-
-<!-- description: Set up a game of KeyForge in about two minutes: the common
-supply, your keys and Archon identity card, the first hand, the mulligan, and
-the play area. -->
+> Set up a game of KeyForge in about two minutes: the common supply, your keys
+> and Archon identity card, the first hand, the mulligan, and the play area.
 
 1. Put the Æmber tokens, damage tokens and counters in a pile between the
    players. This is the **common supply**.

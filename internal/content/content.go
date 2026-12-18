@@ -470,9 +470,8 @@ func plain(src string) string {
 
 // loadChapters reads the guide chapters. A chapter file is named
 // NN-slug.md. Its first line is "# Title". Its second paragraph, after a
-// "> " marker, is the summary. Its third paragraph is an HTML comment
-// "<!-- description: ... -->": the description of the page for search
-// engines.
+// "> " marker, is the summary: the home page and the chapter show it, and it
+// is the description of the page for search engines.
 func loadChapters() ([]Chapter, error) {
 	names, err := fs.Glob(files, "guide/*.md")
 	if err != nil {
@@ -504,15 +503,11 @@ func loadChapters() ([]Chapter, error) {
 		rest = strings.TrimSpace(rest)
 
 		summary, rest, _ := strings.Cut(rest, "\n\n")
-		summary = strings.TrimSpace(strings.TrimPrefix(summary, "> "))
-
-		desc, rest, ok := strings.Cut(rest, "\n\n")
-		desc, found := strings.CutPrefix(desc, "<!-- description:")
-
-		desc, closed := strings.CutSuffix(desc, "-->")
-		if !ok || !found || !closed {
-			return nil, fmt.Errorf("%s: the third paragraph is not a description comment", name)
+		if !strings.HasPrefix(summary, "> ") {
+			return nil, fmt.Errorf("%s: the second paragraph is not a > summary", name)
 		}
+
+		summary = strings.Join(strings.Fields(strings.ReplaceAll(summary, "\n> ", " ")[2:]), " ")
 
 		h, err := render(rest)
 		if err != nil {
@@ -524,7 +519,7 @@ func loadChapters() ([]Chapter, error) {
 			Number:      i + 1,
 			Title:       strings.TrimPrefix(title, "# "),
 			Summary:     summary,
-			Description: strings.Join(strings.Fields(desc), " "),
+			Description: summary,
 			HTML:        h,
 		})
 	}

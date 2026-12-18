@@ -1,10 +1,7 @@
 # Æmber and keys
 
-> Every way Æmber moves, and how to win the race to three keys.
-
-<!-- description: Every way Æmber moves in KeyForge: gain, steal, capture, lose
-and spend. How and when to forge keys, when to say Check, and how to win the
-race. -->
+> Every way Æmber moves in KeyForge: gain, steal, capture, lose and spend. How
+> and when to forge keys, when to say Check, and how to win the race.
 
 ## How Æmber moves
 

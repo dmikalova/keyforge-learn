@@ -1,10 +1,7 @@
 # The goal
 
-> What KeyForge is, how you win, and what you need on the table.
-
-<!-- description: KeyForge is a card game for two players: gain Æmber and forge
-three keys to win. Learn why every deck is unique, what a house is, and what you
-need. -->
+> KeyForge is a card game for two players: gain Æmber and forge three keys to
+> win. Learn why every deck is unique, what a house is, and what you need.
 
 <kf-art name="logo/keyforge-flat" alt="KeyForge"></kf-art>
 
