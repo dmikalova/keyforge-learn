@@ -104,12 +104,12 @@ templ GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) {
 			<div class="search-bar">
 				<h1>Glossary</h1>
 				<div class="kinds" role="group" aria-label="Show">
-					<button type="button" data-kind="" class="chip on" aria-pressed="true">All <span>{ strconv.Itoa(len(entries)) }</span></button>
+					<button type="button" data-kind="" class="chip on" aria-pressed="true">All <span>{ strconv.Itoa(BrowseCount(kinds)) }</span></button>
 					for _, k := range kinds {
 						<button type="button" data-kind={ k.Kind } class="chip" aria-pressed="false">{ k.Kind } <span>{ strconv.Itoa(k.Count) }</span></button>
 					}
 				</div>
-				<p id="count" class="muted" role="status" aria-live="polite">{ strconv.Itoa(len(entries)) } entries</p>
+				<p id="count" class="muted" role="status" aria-live="polite">{ strconv.Itoa(BrowseCount(kinds)) } entries</p>
 			</div>
 			if v.Query != "" {
 				// learn.js ranks the entries for the query in the URL, then

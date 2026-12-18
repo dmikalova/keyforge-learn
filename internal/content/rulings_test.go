@@ -91,8 +91,8 @@ func TestFromRulings(t *testing.T) {
 		"Rule|alpha|Alpha|",
 		"Rule|assault-x|Assault (X)|",
 		"Rule|exhausted|Exhausted|exhaust-exhausted",
-		"FAQ|alpha-2|Alpha|",
-		"FAQ|timing-tolas|Timing: Tolas|timing",
+		"FAQ|can-i-play-mimicry|Can I play Mimicry?|alpha",
+		"FAQ|does-tolas-trigger|Does Tolas trigger?|timing",
 		"Card FAQ|tolas|Tolas|",
 		"Timing|timing-chart|Timing Chart|",
 		"Commentary|tolas-2|Tolas|",
@@ -107,14 +107,18 @@ func TestFromRulings(t *testing.T) {
 	}
 
 	for id, part := range map[string]string{
-		"alpha":     `<a href="#assault-x">Assault</a>`,
-		"alpha-2":   `<a href="#alpha">Alpha</a>`,
-		"exhausted": `<a href="https://www.archonarcana.com/wiki/Ready_and_Exhausted">`,
-		"tolas":     "<em>FFG ruling</em>",
+		"alpha":              `<a href="#assault-x">Assault</a>`,
+		"can-i-play-mimicry": `<a href="#alpha">Alpha</a>`,
+		"exhausted":          `<a href="https://www.archonarcana.com/wiki/Ready_and_Exhausted">`,
+		"tolas":              "<em>FFG ruling</em>",
 	} {
 		if !strings.Contains(string(byID[id].HTML), part) {
 			t.Errorf("%s = %s, want %s", id, byID[id].HTML, part)
 		}
+	}
+
+	if byID["does-tolas-trigger"].Aliases != "Timing" {
+		t.Errorf("FAQ aliases = %q, want the rulebook heading", byID["does-tolas-trigger"].Aliases)
 	}
 
 	if !strings.Contains(byID["exhausted"].Aliases, "tap") {

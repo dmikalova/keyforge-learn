@@ -163,6 +163,20 @@ func KindCounts(entries []content.Entry) []KindCount {
 	return out
 }
 
+// BrowseCount is the number of entries that the glossary shows before a
+// search: every kind but the Card FAQ, which shows on a search or its chip.
+func BrowseCount(kinds []KindCount) int {
+	n := 0
+
+	for _, k := range kinds {
+		if k.Kind != content.KindCardFAQ {
+			n += k.Count
+		}
+	}
+
+	return n
+}
+
 // kindClass is the CSS class of a kind tag.
 func kindClass(kind string) string {
 	return "tag-" + strings.ReplaceAll(strings.ToLower(kind), " ", "-")

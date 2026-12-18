@@ -30,8 +30,11 @@ var safeMD = goldmark.New(goldmark.WithExtensions(extension.Table, extension.Typ
 type glossaryRuling struct {
 	title, kind string
 	// alt is the ID of the entry in the rulebook glossary, if it differs.
-	alt  string
-	list []rulings.Ruling
+	alt string
+	// aliases are extra search words, such as the rulebook heading of a
+	// question.
+	aliases string
+	list    []rulings.Ruling
 	// sort orders the entries of one kind.
 	sort string
 }
@@ -101,7 +104,7 @@ func FromRulings(list []rulings.Ruling, cardTitle func(id string) string) ([]Ent
 		e := &out[i]
 		e.HTML, e.Text = h, plain(body)
 
-		e.Aliases = aliases[e.ID]
+		e.Aliases = strings.TrimSpace(groups[i].aliases + " " + aliases[e.ID])
 		for _, a := range e.AltIDs {
 			e.Aliases = strings.TrimSpace(e.Aliases + " " + aliases[a])
 		}
@@ -199,6 +202,11 @@ func addFAQ(
 	switch {
 	case heading == "":
 		add("", q, kind, rulings.NormTitle(q), r)
+	case kind == KindFAQ:
+		// A question as the title keeps an FAQ apart from the rule of the
+		// same name, such as Elusive.
+		g := add("", q, kind, rulings.NormTitle(q), r)
+		g.alt, g.aliases = slug(heading), heading
 	case splitHeadings[heading]:
 		title := heading + ": " + cmp.Or(card, q)
 		g := add("", title, kind, rulings.NormTitle(title), r)

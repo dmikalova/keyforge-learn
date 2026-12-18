@@ -213,8 +213,10 @@
       const ranked = q.trim() ? search(index, q) : null;
 
       if (!ranked) {
+        // The card rulings are many and narrow: browse shows them only
+        // under their own chip. A search finds them.
         for (const e of index.entries) {
-          const show = !kind || e.kind === kind;
+          const show = kind ? e.kind === kind : e.kind !== "Card FAQ";
           e.el.hidden = !show;
           e.el.style.order = "";
           setTitle(e, esc(e.title));
@@ -299,6 +301,7 @@
         kind = "";
         for (const c of chips) c.classList.toggle("on", !c.dataset.kind);
         render();
+        el.hidden = false;
       }
       el.open = true;
       el.scrollIntoView({ block: "start" });
