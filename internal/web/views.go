@@ -1,7 +1,6 @@
 package web
 
 import (
-	"encoding/json"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -114,20 +113,21 @@ var rulingsAction = layout.Action{
 // Breadcrumbs returns the BreadcrumbList JSON-LD of a chapter: the home
 // page, then the chapter.
 func Breadcrumbs(title, path string) templ.Component {
-	b, err := json.Marshal(map[string]any{
-		"@context": "https://schema.org",
-		"@type":    "BreadcrumbList",
-		"itemListElement": []map[string]any{
-			{"@type": "ListItem", "position": 1, "name": Site.Title, "item": Canonical("/")},
-			{"@type": "ListItem", "position": 2, "name": title, "item": Canonical(path)},
-		},
-	})
-	if err != nil {
-		return templ.NopComponent
-	}
+	return layout.JSONLD(layout.Breadcrumbs(
+		layout.Crumb{Name: Site.Title, URL: Canonical("/")},
+		layout.Crumb{Name: title, URL: Canonical(path)},
+	))
+}
 
-	// json.Marshal escapes <, > and &, so the text cannot end the script.
-	return templ.Raw(`<script type="application/ld+json">` + string(b) + `</script>`)
+// HomeJSONLD is the structured data of the home page: a WebSite with the
+// glossary search as its SearchAction.
+func HomeJSONLD() templ.Component {
+	return layout.JSONLD(layout.WebSite(
+		Site.Title,
+		Canonical("/"),
+		HomeDescription,
+		Canonical("/glossary")+"?q={search_term_string}",
+	))
 }
 
 // KindCount is one filter chip of the glossary.

@@ -236,3 +236,27 @@ func sitemapLocs(t *testing.T, h http.Handler) []string {
 
 	return out
 }
+
+// TestHomeWebSite checks that the home page has a WebSite with the glossary
+// search as its SearchAction.
+func TestHomeWebSite(t *testing.T) {
+	_, body := get(t, newHandler(t, nil), "/")
+	m := ldRe.FindStringSubmatch(body)
+	if m == nil {
+		t.Fatal("GET / has no JSON-LD")
+	}
+	var ld struct {
+		Type   string `json:"@type"`
+		URL    string `json:"url"`
+		Action struct {
+			Target string `json:"target"`
+		} `json:"potentialAction"`
+	}
+	if err := json.Unmarshal([]byte(m[1]), &ld); err != nil {
+		t.Fatalf("parse JSON-LD: %v", err)
+	}
+	if ld.Type != "WebSite" || ld.URL != "https://learn.keyforge.cards/" ||
+		ld.Action.Target != "https://learn.keyforge.cards/glossary?q={search_term_string}" {
+		t.Errorf("JSON-LD = %+v", ld)
+	}
+}

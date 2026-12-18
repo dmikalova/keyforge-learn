@@ -259,6 +259,7 @@ func (s *Server) sitemapURLs() []sitemap.URL {
 
 func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 	v := s.view(r, "", web.HomeDescription, "")
+	v.Head = web.HomeJSONLD()
 	s.render(w, r, web.HomePage(v, s.current().chapters))
 }
 
