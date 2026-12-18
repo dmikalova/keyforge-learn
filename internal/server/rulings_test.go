@@ -1190,7 +1190,7 @@ func TestServersPage(t *testing.T) {
 			body,
 			`action="/rulings/servers/g2"`,
 		) || !strings.Contains(body, "Turn off") ||
-		!strings.Contains(body, "Review draft rulings") {
+		!strings.Contains(body, "All rulings") {
 		t.Fatalf("servers page %d:\n%s", rec.Code, body)
 	}
 
@@ -1711,5 +1711,49 @@ func TestDiscordFollowToggle(t *testing.T) {
 
 	if len(follows) != 0 {
 		t.Errorf("turn off: %v", follows)
+	}
+}
+
+// TestRulingsRoles checks that a viewer only reads the review, and that a
+// proposer also proposes but gives no verdict.
+func TestRulingsRoles(t *testing.T) {
+	h, priv := reviewHandler(t, fakeRulings{})
+	viewer := token(t, priv, client.RoleRulingsViewer)
+	proposer := token(t, priv, client.RoleRulingsProposer)
+	form := url.Values{"verdict": {"approve"}, "revision": {"1"}}
+
+	for _, c := range []struct {
+		name, tok, method, path string
+		want                    int
+	}{
+		{"viewer list", viewer, http.MethodGet, "/rulings/review", http.StatusOK},
+		{"viewer new form", viewer, http.MethodGet, "/rulings/new", http.StatusForbidden},
+		{"viewer queue", viewer, http.MethodGet, "/rulings/queue", http.StatusForbidden},
+		{"viewer flag", viewer, http.MethodPost, "/rulings/review/r1/flag", http.StatusForbidden},
+		{"proposer new form", proposer, http.MethodGet, "/rulings/new", http.StatusOK},
+		{"proposer queue", proposer, http.MethodGet, "/rulings/queue", http.StatusForbidden},
+		{"proposer verdict", proposer, http.MethodPost, "/rulings/queue/r1", http.StatusForbidden},
+		{"proposer dismiss", proposer, http.MethodPost, "/rulings/review/r1/dismiss", http.StatusForbidden},
+	} {
+		var code int
+		if c.method == http.MethodGet {
+			code = getAs(h, c.path, c.tok).Code
+		} else {
+			code = postAs(h, c.path, c.tok, form, "same-origin").Code
+		}
+
+		if code != c.want {
+			t.Errorf("%s: %d, want %d", c.name, code, c.want)
+		}
+	}
+
+	body := getAs(h, "/rulings/review", viewer).Body.String()
+	if strings.Contains(body, "New proposal") || strings.Contains(body, "Review draft rulings") {
+		t.Error("a viewer sees the tabs of a proposer or a reviewer")
+	}
+
+	body = getAs(h, "/rulings/review", proposer).Body.String()
+	if !strings.Contains(body, "New proposal") || strings.Contains(body, "Review draft rulings") {
+		t.Error("a proposer does not see only the proposal tab")
 	}
 }

@@ -21,6 +21,9 @@ const ExportPath = "/rulings/export"
 // ExportView is the export of one Archon Arcana page.
 type ExportView struct {
 	Page rulings.AAPage
+	// Take shows the buttons that take the Archon Arcana text, for a judge
+	// or an editor.
+	Take bool
 	// Text is the page source with the newest rulings.
 	Text string
 	// Blocks are the ruling blocks that differ from Archon Arcana now.

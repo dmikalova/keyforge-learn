@@ -30,6 +30,9 @@ func NewServerItem(s rulings.Server) ServerItem {
 type Tabs struct {
 	Current string
 	Admin   bool
+	// Review shows the queue to a judge or an editor, and Propose the new
+	// proposal form to them and to a proposer.
+	Review, Propose bool
 }
 
 // The tabs of the rulings pages.

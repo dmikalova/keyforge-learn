@@ -186,7 +186,7 @@ templ rulingDetail(r RulingView, from string) {
 		} else if r.Step.Role != "" {
 			@stepLine(r.Step.Role, r.Step.Approvals)
 			@verdictForm(r, r.Step.Role, from)
-		} else if r.Step.Changes && r.Editable {
+		} else if r.Step.Changes && r.Editable && (r.Viewer.Judge || r.Viewer.Editor) {
 			@dismissForm(r.Item, from)
 		} else {
 			<p class="small muted">{ waitText(r) }</p>
@@ -443,13 +443,13 @@ templ exportBlocks(e ExportView) {
 				if b.SpaceOnly {
 					<p class="small muted">Only spaces at the ends of lines or blank lines differ. The wiki shows both sides the same.</p>
 				}
-				if canTake(b.State) {
+				if e.Take && canTake(b.State) {
 					<form class="queue-actions export-take" method="post" action={ templ.SafeURL(ExportPath + "/" + e.Page.Key + "/take") }>
 						<input type="hidden" name="index" value={ itoa(b.Index) }/>
 						<button type="submit" class="button">{ takeLabel(b.State) }</button>
 					</form>
 				}
-				if len(b.Similar) > 0 {
+				if e.Take && len(b.Similar) > 0 {
 					<div class="export-similar">
 						<h3 class="small">Proposals like this ruling</h3>
 						<p class="small muted">Import the ruling and close a proposal: the proposal goes into the history of the imported ruling.</p>

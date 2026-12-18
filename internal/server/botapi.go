@@ -455,7 +455,7 @@ func (s *Server) readAccounts(ctx context.Context) (map[string]string, error) {
 	}
 	seen := map[string]bool{}
 
-	for _, role := range client.Roles {
+	for _, role := range reviewRoles {
 		accounts, err := s.discord.DiscordAccounts(ctx, s.loginKey, role)
 		if err != nil {
 			return nil, fmt.Errorf("list the Discord accounts of %s: %w", role, err)

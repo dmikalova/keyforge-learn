@@ -96,7 +96,7 @@ func crumb(path string) string {
 }
 
 // rulingsAction is the Rulings Manager item of the menu. The pages are public and
-// cached, so the browser shows it to a judge or an editor only
+// cached, so the browser shows it only to a user with a rulings role
 // (data-mk-role). The rulings pages check the role again.
 var rulingsAction = layout.Action{
 	ItemID:   "mk-rulings",
@@ -105,8 +105,11 @@ var rulingsAction = layout.Action{
 	Href:     ReviewPath,
 	MenuOnly: true,
 	Attrs: templ.Attributes{
-		"hidden":       true,
-		"data-mk-role": client.RoleRulingsJudge + " " + client.RoleRulingsEditor,
+		"hidden": true,
+		"data-mk-role": strings.Join([]string{
+			client.RoleRulingsJudge, client.RoleRulingsEditor,
+			client.RoleRulingsProposer, client.RoleRulingsViewer,
+		}, " "),
 	},
 }
 

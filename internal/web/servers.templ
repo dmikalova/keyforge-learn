@@ -5,8 +5,12 @@ package web
 templ reviewTabs(t Tabs) {
 	<nav class="review-tabs" aria-label="Rulings pages">
 		@reviewTab(ReviewPath, "All rulings", t.Current == TabRulings)
-		@reviewTab(QueuePath, "Review draft rulings", t.Current == TabQueue)
-		@reviewTab(NewRulingPath, "New proposal", t.Current == TabNew)
+		if t.Review {
+			@reviewTab(QueuePath, "Review draft rulings", t.Current == TabQueue)
+		}
+		if t.Propose {
+			@reviewTab(NewRulingPath, "New proposal", t.Current == TabNew)
+		}
 		@reviewTab(ExportPath+"/"+ExportPages[0].Key, "Export", t.Current == TabExport)
 		if t.Admin {
 			@reviewTab(ServersPath, "Discord servers", t.Current == TabServers)

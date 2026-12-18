@@ -69,43 +69,62 @@ type Rulings interface {
 	DeleteUser(ctx context.Context, userID string) error
 }
 
-// reviewRoles are the login roles that open the review.
-var reviewRoles = []string{client.RoleRulingsJudge, client.RoleRulingsEditor}
+// The login roles of the rulings pages. A viewer reads the review, a
+// proposer also proposes new rulings and changes, and a judge or an editor
+// also gives verdicts.
+var (
+	reviewRoles  = []string{client.RoleRulingsJudge, client.RoleRulingsEditor}
+	proposeRoles = append(slices.Clone(reviewRoles), client.RoleRulingsProposer)
+	viewRoles    = append(slices.Clone(proposeRoles), client.RoleRulingsViewer)
+)
+
+// canReview reports whether the user gives verdicts, and canPropose
+// whether the user proposes rulings and changes.
+func canReview(r *http.Request) bool {
+	return client.UserFrom(r.Context()).HasRole(reviewRoles...)
+}
+
+func canPropose(r *http.Request) bool {
+	return client.UserFrom(r.Context()).HasRole(proposeRoles...)
+}
 
 // reviewRoutes adds the rulings review. Without a store the routes answer
 // 503, so a missing database does not look like a missing page.
 func (s *Server) reviewRoutes(mux *http.ServeMux) {
-	guard := func(h http.HandlerFunc) http.Handler {
+	guard := func(h http.HandlerFunc, roles []string) http.Handler {
 		if s.rulings == nil {
 			return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				http.Error(w, "the rulings are off", http.StatusServiceUnavailable)
 			})
 		}
 
-		return s.auth.Middleware(s.backToForm(s.auth.RequireRole(h, reviewRoles...)))
+		return s.auth.Middleware(s.backToForm(s.auth.RequireRole(h, roles...)))
 	}
+	view := func(h http.HandlerFunc) http.Handler { return guard(h, viewRoles) }
+	propose := func(h http.HandlerFunc) http.Handler { return sameSite(guard(h, proposeRoles)) }
+	review := func(h http.HandlerFunc) http.Handler { return sameSite(guard(h, reviewRoles)) }
 
-	mux.Handle("GET "+web.ReviewPath, guard(s.reviewList))
-	mux.Handle("GET "+web.ReviewPath+"/{id}", guard(s.reviewRuling))
-	mux.Handle("GET "+web.FindPath, guard(s.findRulings))
-	mux.Handle("GET "+web.ExportPath+"/{page}", guard(s.reviewExport))
-	mux.Handle("POST "+web.ExportPath+"/{page}/take", sameSite(guard(s.exportTake)))
-	mux.Handle("GET "+web.QueuePath, guard(s.reviewQueue))
-	mux.Handle("POST "+web.ReviewPath+"/discord", sameSite(guard(s.discordFollow)))
-	mux.Handle("GET "+web.NewRulingPath, guard(s.newRuling))
-	mux.Handle("POST "+web.NewRulingPath, sameSite(guard(s.createRuling)))
-	mux.Handle("POST "+web.QueuePath+"/{id}", sameSite(guard(s.reviewVerdict)))
-	mux.Handle("POST "+web.ReviewPath+"/{id}/edit", sameSite(guard(s.reviewEdit)))
-	mux.Handle("POST "+web.ReviewPath+"/{id}/dismiss", sameSite(guard(s.reviewDismiss)))
-	mux.Handle("POST "+web.ReviewPath+"/{id}/discard", sameSite(guard(s.reviewDiscard)))
-	mux.Handle("POST "+web.ReviewPath+"/{id}/flag", sameSite(guard(s.reviewFlag)))
-	mux.Handle("POST "+web.ReviewPath+"/{id}/delete", sameSite(guard(s.reviewDeleteOwn)))
-	mux.Handle("POST "+web.ReviewPath+"/{id}/retract", sameSite(guard(s.reviewRetract)))
-	mux.Handle("POST "+web.ReviewPath+"/{id}/end", sameSite(guard(s.reviewEnd)))
+	mux.Handle("GET "+web.ReviewPath, view(s.reviewList))
+	mux.Handle("GET "+web.ReviewPath+"/{id}", view(s.reviewRuling))
+	mux.Handle("GET "+web.FindPath, view(s.findRulings))
+	mux.Handle("GET "+web.ExportPath+"/{page}", view(s.reviewExport))
+	mux.Handle("GET "+web.QueuePath, guard(s.reviewQueue, reviewRoles))
+	mux.Handle("GET "+web.NewRulingPath, guard(s.newRuling, proposeRoles))
+	mux.Handle("POST "+web.NewRulingPath, propose(s.createRuling))
+	mux.Handle("POST "+web.ReviewPath+"/{id}/edit", propose(s.reviewEdit))
+	mux.Handle("POST "+web.ReviewPath+"/{id}/discard", propose(s.reviewDiscard))
+	mux.Handle("POST "+web.ReviewPath+"/{id}/flag", propose(s.reviewFlag))
+	mux.Handle("POST "+web.ReviewPath+"/{id}/delete", propose(s.reviewDeleteOwn))
+	mux.Handle("POST "+web.ReviewPath+"/{id}/end", propose(s.reviewEnd))
+	mux.Handle("POST "+web.ExportPath+"/{page}/take", review(s.exportTake))
+	mux.Handle("POST "+web.ReviewPath+"/discord", review(s.discordFollow))
+	mux.Handle("POST "+web.QueuePath+"/{id}", review(s.reviewVerdict))
+	mux.Handle("POST "+web.ReviewPath+"/{id}/dismiss", review(s.reviewDismiss))
+	mux.Handle("POST "+web.ReviewPath+"/{id}/retract", review(s.reviewRetract))
 
 	admin := func(h http.HandlerFunc) http.Handler {
 		if s.rulings == nil {
-			return guard(h)
+			return view(h)
 		}
 
 		return s.auth.Middleware(s.auth.RequireAdmin(h))
@@ -119,7 +138,12 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 func tabs(r *http.Request, current string) web.Tabs {
 	u := client.UserFrom(r.Context())
 
-	return web.Tabs{Current: current, Admin: u != nil && u.Admin}
+	return web.Tabs{
+		Current: current,
+		Admin:   u != nil && u.Admin,
+		Review:  canReview(r),
+		Propose: canPropose(r),
+	}
 }
 
 // reviewServers lists the Discord servers of the bot for an admin.
@@ -316,6 +340,11 @@ func (s *Server) rulingView(
 		Discardable: (ru.First == rulings.ChangeImport || ru.Latest.Change == rulings.ChangeFlag) &&
 			rulings.Discardable(ru.Status, ru.Latest.Change) &&
 			(ru.Latest.AuthorID == reviewer(r).ID || reviewer(r).Editor),
+	}
+
+	if !canPropose(r) {
+		out.Editable, out.Endable, out.Mergeable = false, false, false
+		out.Flaggable, out.Deletable, out.Discardable = false, false, false
 	}
 
 	dups, err := s.rulings.Duplicates(ctx, ru.ID)
@@ -963,7 +992,7 @@ func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	e := web.ExportView{Page: p, Tabs: tabs(r, web.TabExport)}
+	e := web.ExportView{Page: p, Tabs: tabs(r, web.TabExport), Take: canReview(r)}
 
 	source, at, err := s.rulings.Page(ctx, p.Key)
 	if errors.Is(err, rulings.ErrNoPage) {
@@ -1220,7 +1249,7 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		l.Counts, err = s.rulings.Counts(ctx)
 	}
 
-	if _, ok := s.accounts.get(ctx, s)[reviewer(r).ID]; ok && err == nil {
+	if _, ok := s.accounts.get(ctx, s)[reviewer(r).ID]; ok && err == nil && canReview(r) {
 		l.Discord = true
 		l.Follow, err = s.rulings.DiscordFollow(ctx, reviewer(r).ID)
 	}

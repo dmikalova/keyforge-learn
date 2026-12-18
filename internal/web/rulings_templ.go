@@ -978,7 +978,7 @@ func rulingDetail(r RulingView, from string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-		} else if r.Step.Changes && r.Editable {
+		} else if r.Step.Changes && r.Editable && (r.Viewer.Judge || r.Viewer.Editor) {
 			templ_7745c5c3_Err = dismissForm(r.Item, from).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -2562,7 +2562,7 @@ func exportBlocks(e ExportView) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			if canTake(b.State) {
+			if e.Take && canTake(b.State) {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 237, "<form class=\"queue-actions export-take\" method=\"post\" action=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -2607,7 +2607,7 @@ func exportBlocks(e ExportView) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			if len(b.Similar) > 0 {
+			if e.Take && len(b.Similar) > 0 {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 241, "<div class=\"export-similar\"><h3 class=\"small\">Proposals like this ruling</h3><p class=\"small muted\">Import the ruling and close a proposal: the proposal goes into the history of the imported ruling.</p><ol class=\"ruling-list\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
