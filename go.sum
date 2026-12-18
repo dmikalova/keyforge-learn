@@ -25,8 +25,8 @@ github.com/dmikalova/login v1.47.0 h1:c7nO8hLB/yg3nP0U67HLTLvdKV0LVlh7M+3RXQsTeD
 github.com/dmikalova/login v1.47.0/go.mod h1:tTG1Dwe+KzDX43pkZkPqwHcUUFdLXMNZEj23vNIiNNo=
 github.com/dmikalova/mklv-ui v0.78.0 h1:RpCnJdslZS4IO1t5Q+DL1sSxDXfJR9e7J/SiQ6Fu2vk=
 github.com/dmikalova/mklv-ui v0.78.0/go.mod h1:ciNg+T6FsMTxRZ3+fpfEOab9x8/bcizSMb5fGtlC5Ic=
-github.com/dmikalova/project-standards v1.50.0 h1:OrGc/750qBnldLhrnjHzdgiz47CGJ+147pwlbJdlNH4=
-github.com/dmikalova/project-standards v1.50.0/go.mod h1:6F+Zdbn5+SMwFeZa4B+vCsrqF3e2eDxnZmOujD54mTc=
+github.com/dmikalova/project-standards v1.51.0 h1:PlvtTOCGWUpEpGk9hmIFOnqMWKqvzPW+gY9Xl+XCnuo=
+github.com/dmikalova/project-standards v1.51.0/go.mod h1:6F+Zdbn5+SMwFeZa4B+vCsrqF3e2eDxnZmOujD54mTc=
 github.com/dop251/goja v0.0.0-20261125210501-5e92a7e24d0c h1:DrPWTQKJbBWxW/xaQcnUMPtoYScy0n7bkJR3ONvcIBA=
 github.com/dop251/goja v0.0.0-20261125210501-5e92a7e24d0c/go.mod h1:L1yoLBco9M3b2Gdh1UZHg+BIePeAdV1bwknaLLxAgoc=
 github.com/ebitengine/purego v0.10.1 h1:dewVBCBT2GaMu1SrNTYxQhgQBethzfhiwvZiLGP/qyY=
