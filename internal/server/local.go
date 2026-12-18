@@ -28,7 +28,6 @@ func (s *Server) local(w http.ResponseWriter, r *http.Request) {
 	v := s.view(r, "Find a KeyForge group", web.LocalDescription, "local")
 	v.Feedback = s.submit.Enabled()
 	v.OGPath = web.LocalOGPath
-	v.OGAlt = "Find a KeyForge group near you"
 
 	var d *groups.Directory
 	if s.groups != nil {

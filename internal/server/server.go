@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"fmt"
 	"html/template"
 	"io"
 	"log/slog"
@@ -279,7 +278,6 @@ func (s *Server) chapter(w http.ResponseWriter, r *http.Request) {
 	v := s.view(r, ch.Title, ch.Description, "learn")
 	v.Head = web.Breadcrumbs(ch.Title, r.URL.Path)
 	v.OGPath = web.ChapterOGPath(ch.Slug)
-	v.OGAlt = fmt.Sprintf("Chapter %d of the KeyForge guide: %s", ch.Number, ch.Title)
 	s.render(w, r, web.ChapterPage(v, s.current().chapters, i))
 }
 
