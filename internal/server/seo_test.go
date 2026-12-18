@@ -206,9 +206,12 @@ func TestBreadcrumbs(t *testing.T) {
 		t.Errorf("breadcrumbs = %+v", ld)
 	}
 
-	for _, p := range []string{"/", "/glossary"} {
-		if _, body := get(t, h, p); strings.Contains(body, "BreadcrumbList") {
-			t.Errorf("GET %s has breadcrumbs", p)
+	// Every page under the home page has breadcrumbs. The home page has none.
+	for p, want := range map[string]bool{
+		"/": false, "/glossary": true, "/reference": true, "/local": true,
+	} {
+		if _, body := get(t, h, p); strings.Contains(body, "BreadcrumbList") != want {
+			t.Errorf("GET %s: breadcrumbs %v, want %v", p, !want, want)
 		}
 	}
 }

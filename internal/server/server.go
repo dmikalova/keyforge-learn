@@ -229,13 +229,19 @@ var movedChapters = map[string]string{
 const pageCache = "public, max-age=300"
 
 func (s *Server) view(r *http.Request, title, description, section string) web.PageView {
-	return web.PageView{
+	v := web.PageView{
 		Title:       title,
 		Description: description,
 		Path:        r.URL.Path,
 		Section:     section,
 		Feedback:    s.feedback.Enabled(),
 	}
+	// Each page under the home page has the breadcrumbs from the home page.
+	if title != "" {
+		v.Head = web.Breadcrumbs(title, r.URL.Path)
+	}
+
+	return v
 }
 
 // sitemapURLs lists the pages for search engines: the home page, each guide
@@ -277,7 +283,6 @@ func (s *Server) chapter(w http.ResponseWriter, r *http.Request) {
 
 	ch := s.content.Chapters[i]
 	v := s.view(r, ch.Title, ch.Description, "learn")
-	v.Head = web.Breadcrumbs(ch.Title, r.URL.Path)
 	v.OGPath = web.ChapterOGPath(ch.Slug)
 	s.render(w, r, web.ChapterPage(v, s.current().chapters, i))
 }
