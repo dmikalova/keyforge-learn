@@ -3,6 +3,8 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"io"
@@ -26,6 +28,7 @@ import (
 
 	"github.com/dmikalova/keyforge-learn/internal/cards"
 	"github.com/dmikalova/keyforge-learn/internal/content"
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
 	"github.com/dmikalova/keyforge-learn/internal/web"
 )
 
@@ -69,14 +72,16 @@ type Options struct {
 
 // Server serves the guide and the glossary.
 type Server struct {
-	content   *content.Content
-	feedback  *feedback.Handler
-	submit    *feedback.Handler
-	groups    Groups
-	log       *slog.Logger
-	kinds     []web.KindCount
-	cards     Cards
-	pages     atomic.Pointer[pages]
+	content  *content.Content
+	feedback *feedback.Handler
+	submit   *feedback.Handler
+	groups   Groups
+	log      *slog.Logger
+	cards    Cards
+	pages    atomic.Pointer[pages]
+	// built is the glossary from the published rulings, or nil for the
+	// embedded rulebook.
+	built     atomic.Pointer[builtGlossary]
 	og        *chapterPreviews
 	rulings   Rulings
 	auth      *client.Client
@@ -105,7 +110,6 @@ func New(o Options) *Server {
 		submit:      o.Submissions,
 		groups:      o.Groups,
 		log:         o.Logger,
-		kinds:       web.KindCounts(o.Content.Entries),
 		cards:       o.Cards,
 		og:          newChapterPreviews(o.PreviewImages),
 		rulings:     o.Rulings,
@@ -282,7 +286,8 @@ func (s *Server) chapter(w http.ResponseWriter, r *http.Request) {
 func (s *Server) glossary(w http.ResponseWriter, r *http.Request) {
 	v := s.view(r, "Glossary", web.GlossaryDescription, "glossary")
 	v.Query = strings.TrimSpace(r.URL.Query().Get("q"))
-	s.render(w, r, web.GlossaryPage(v, s.current().entries, s.kinds))
+	p := s.current()
+	s.render(w, r, web.GlossaryPage(v, p.entries, web.KindCounts(p.entries)))
 }
 
 func (s *Server) reference(w http.ResponseWriter, r *http.Request) {
@@ -313,7 +318,9 @@ type Cards interface {
 // pages is the content with its <kf-*> tags expanded for one dataset
 // version.
 type pages struct {
-	version   string
+	version string
+	// glossary is the glossary that the entries come from.
+	glossary  *builtGlossary
 	chapters  []content.Chapter
 	entries   []content.Entry
 	reference template.HTML
@@ -333,14 +340,21 @@ func (s *Server) current() *pages {
 		version = snap.Version
 	}
 
-	if p := s.pages.Load(); p != nil && p.version == version {
+	g := s.built.Load()
+	if p := s.pages.Load(); p != nil && p.version == version && p.glossary == g {
 		return p
+	}
+
+	entries := s.content.Entries
+	if g != nil {
+		entries = g.entries
 	}
 
 	p := &pages{
 		version:   version,
+		glossary:  g,
 		chapters:  slices.Clone(s.content.Chapters),
-		entries:   slices.Clone(s.content.Entries),
+		entries:   slices.Clone(entries),
 		reference: web.Expand(s.content.Reference, snap),
 	}
 
@@ -355,4 +369,55 @@ func (s *Server) current() *pages {
 	s.pages.Store(p)
 
 	return p
+}
+
+// builtGlossary is one build of the glossary from the published rulings.
+type builtGlossary struct {
+	entries []content.Entry
+	// sum is the hash of the rulings that it is built from.
+	sum [sha256.Size]byte
+}
+
+// SetRulings builds the glossary from the published rulings. Until the
+// rulings have the glossary rules, the glossary is the embedded rulebook.
+func (s *Server) SetRulings(list []rulings.Ruling) {
+	b, err := json.Marshal(list)
+	if err != nil {
+		s.log.Error("hash the rulings", "error", err)
+
+		return
+	}
+
+	sum := sha256.Sum256(b)
+	if g := s.built.Load(); g != nil && g.sum == sum {
+		return
+	}
+
+	title := func(string) string { return "" }
+
+	if s.cards != nil {
+		if snap := s.cards.Current(); snap != nil {
+			title = func(id string) string {
+				if c, ok := snap.Card(id); ok {
+					return c.Title
+				}
+
+				return ""
+			}
+		}
+	}
+
+	entries, err := content.FromRulings(list, title)
+	if err != nil {
+		s.log.Error("build the glossary", "error", err)
+
+		return
+	}
+
+	if entries == nil {
+		return
+	}
+
+	s.built.Store(&builtGlossary{entries: entries, sum: sum})
+	s.log.Info("built the glossary from the rulings", "entries", len(entries))
 }

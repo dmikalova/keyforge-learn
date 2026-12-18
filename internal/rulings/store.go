@@ -30,6 +30,9 @@ type Ruling struct {
 	Editors []string
 	Latest  Revision
 	Origin  Origin
+	// MBRHeading and MBRSection place the ruling in the master rulebook.
+	MBRHeading string
+	MBRSection string
 	// First is the change of the first revision: ChangeNew for a proposal,
 	// ChangeImport for a ruling from Archon Arcana.
 	First string
@@ -188,10 +191,11 @@ func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = tx.QueryRow(ctx,
 			`INSERT INTO keyforge_learn.rulings
-			 (kind, authority, status, import_key, origin_title, origin_url, origin_text)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+			 (kind, authority, status, import_key, origin_title, origin_url, origin_text,
+			  mbr_heading, mbr_section)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
 			im.Kind, im.Authority, im.Status, im.ImportKey,
-			im.Origin.Title, im.Origin.URL, im.Origin.Text,
+			im.Origin.Title, im.Origin.URL, im.Origin.Text, im.MBRHeading, im.MBRSection,
 		).Scan(&id)
 		if err != nil {
 			return 0, fmt.Errorf("insert the ruling: %w", err)
@@ -224,9 +228,11 @@ func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error
 	// The origin is context for the reviewers, not content: a change of it
 	// adds no revision.
 	_, err = tx.Exec(ctx,
-		`UPDATE keyforge_learn.rulings SET origin_title = $2, origin_url = $3, origin_text = $4
-		 WHERE id = $1 AND (origin_title, origin_url, origin_text) IS DISTINCT FROM ($2, $3, $4)`,
-		id, im.Origin.Title, im.Origin.URL, im.Origin.Text)
+		`UPDATE keyforge_learn.rulings SET origin_title = $2, origin_url = $3, origin_text = $4,
+		   mbr_heading = $5, mbr_section = $6
+		 WHERE id = $1 AND (origin_title, origin_url, origin_text, mbr_heading, mbr_section)
+		   IS DISTINCT FROM ($2, $3, $4, $5, $6)`,
+		id, im.Origin.Title, im.Origin.URL, im.Origin.Text, im.MBRHeading, im.MBRSection)
 	if err != nil {
 		return 0, fmt.Errorf("update the origin: %w", err)
 	}

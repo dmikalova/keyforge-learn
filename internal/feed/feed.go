@@ -74,6 +74,9 @@ func Build(list []rulings.Ruling, titles map[string]string, now time.Time) File 
 
 	for i := range list {
 		r := &list[i]
+		if !rulings.FeedKind(r.Kind) {
+			continue
+		}
 
 		v := r.Latest
 		f := Ruling{
@@ -179,12 +182,14 @@ type Publisher struct {
 	kick  chan struct{}
 	// titles gives the card titles by ID, or nil.
 	titles func() map[string]string
+	// listen gets each list of published rulings, or is nil.
+	listen func([]rulings.Ruling)
 	// last is the hash of the rulings of the last file that it wrote.
 	last [sha256.Size]byte
 }
 
 // NewPublisher makes a publisher that checks the rulings every period and
-// after each Kick.
+// after each Kick. A nil sink writes no file.
 func NewPublisher(src Source, sink Sink, every time.Duration, log *slog.Logger) *Publisher {
 	return &Publisher{src: src, sink: sink, log: log, every: every, kick: make(chan struct{}, 1)}
 }
@@ -193,6 +198,14 @@ func NewPublisher(src Source, sink Sink, every time.Duration, log *slog.Logger) 
 // rulings.
 func (p *Publisher) WithTitles(titles func() map[string]string) *Publisher {
 	p.titles = titles
+
+	return p
+}
+
+// WithListener sets a function that gets each list of the published
+// rulings that a check reads, such as the glossary build.
+func (p *Publisher) WithListener(f func([]rulings.Ruling)) *Publisher {
+	p.listen = f
 
 	return p
 }
@@ -231,6 +244,15 @@ func (p *Publisher) Publish(ctx context.Context) error {
 	list, err := p.src.Published(ctx)
 	if err != nil {
 		return err
+	}
+
+	if p.listen != nil {
+		p.listen(list)
+	}
+
+	// Without a sink, as in local work, the publisher only reads.
+	if p.sink == nil {
+		return nil
 	}
 
 	var titles map[string]string

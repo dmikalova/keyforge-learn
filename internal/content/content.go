@@ -1,7 +1,9 @@
-// Package content holds the guide and the glossary. Both are embedded
-// Markdown: the guide chapters are written for this site, and the glossary
-// comes from the KeyForge Master Rulebook (rulebook.md, a copy of the
-// conversion in vex/docs) plus a few quick answers (quick.md).
+// Package content holds the guide and the glossary. The guide chapters are
+// embedded Markdown written for this site. The glossary comes from the
+// published rulings (FromRulings). Until the rulings have the glossary
+// rules, it is the embedded KeyForge Master Rulebook (rulebook.md, a copy of
+// the conversion in vex/docs) plus a few quick answers (quick.md), which the
+// rulings import also reads.
 package content
 
 import (
@@ -35,9 +37,12 @@ const (
 
 // Entry is one glossary entry.
 type Entry struct {
-	ID    string
-	Title string
-	Kind  string
+	ID string
+	// AltIDs are the IDs of the entry in the rulebook glossary, so that an
+	// old link still opens it.
+	AltIDs []string
+	Title  string
+	Kind   string
 	// Aliases are extra search words, such as the words a new player uses.
 	Aliases string
 	HTML    template.HTML

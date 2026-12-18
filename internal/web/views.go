@@ -146,6 +146,7 @@ func KindCounts(entries []content.Entry) []KindCount {
 		content.KindFAQ,
 		content.KindCardFAQ,
 		content.KindTiming,
+		content.KindCommentary,
 	}
 	n := map[string]int{}
 

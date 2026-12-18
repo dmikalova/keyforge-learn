@@ -174,3 +174,30 @@ func TestGCSPut(t *testing.T) {
 		t.Errorf("auth %q, meta %v, data %q", auth, meta, data)
 	}
 }
+
+func TestPublisherGlossary(t *testing.T) {
+	rule := ruling("Play it first.")
+	rule.Kind = rulings.KindRule
+	list := []rulings.Ruling{ruling("Yes."), rule}
+
+	var heard []rulings.Ruling
+
+	p := NewPublisher(fakeSource{&list}, nil, time.Hour, slog.New(slog.DiscardHandler)).
+		WithListener(func(l []rulings.Ruling) { heard = l })
+	if err := p.Publish(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(heard) != 2 {
+		t.Errorf("listener got %d rulings, want 2", len(heard))
+	}
+
+	if f := Build(
+		list,
+		nil,
+		time.Now(),
+	); len(f.Rulings) != 1 ||
+		f.Rulings[0].Kind != rulings.KindFAQ {
+		t.Errorf("feed = %+v, want only the FAQ", f.Rulings)
+	}
+}

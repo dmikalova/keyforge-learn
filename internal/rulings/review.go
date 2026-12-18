@@ -943,11 +943,11 @@ func KindAAType(kind string) string {
 // Arcana page of the kind has it.
 func kindAuthority(kind string) (string, bool) {
 	switch kind {
-	case KindFAQ:
+	case KindFAQ, KindRule, KindTiming:
 		return AuthorityMBR, true
 	case KindRuling:
 		return AuthorityFFG, true
-	case KindCommentary:
+	case KindCommentary, KindQuick:
 		return AuthorityCommunity, true
 	}
 

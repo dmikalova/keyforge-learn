@@ -288,7 +288,11 @@
     // A link to an entry opens it, even when the search hides it.
     const openHash = () => {
       const id = decodeURIComponent(location.hash.slice(1));
-      const el = id && document.getElementById(id);
+      // An entry keeps the IDs of its old rulebook entries in data-ids.
+      const el =
+        id &&
+        (document.getElementById(id) ||
+          document.querySelector(`.entry[data-ids~="${CSS.escape(id)}"]`));
       if (!el || !el.classList.contains("entry")) return;
       if (el.hidden) {
         input.value = "";

@@ -1,0 +1,123 @@
+package content
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
+)
+
+func ruling(kind, key, q, a string) rulings.Ruling {
+	return rulings.Ruling{Kind: kind, ImportKey: key, Latest: rulings.Revision{
+		Content: rulings.Content{Question: q, Answer: a},
+	}}
+}
+
+func TestFromRulings(t *testing.T) {
+	if es, err := FromRulings(
+		[]rulings.Ruling{ruling(rulings.KindFAQ, "aa-faq:1", "Q?", "A.")},
+		nil,
+	); es != nil ||
+		err != nil {
+		t.Fatalf("no rules = %v %v", es, err)
+	}
+
+	exhausted := ruling(
+		rulings.KindRule,
+		"aa-glossary:Exhausted",
+		"Exhausted",
+		"See [[Ready and Exhausted]].",
+	)
+	exhausted.MBRHeading = "Exhaust, Exhausted"
+	alphaFAQ := ruling(
+		rulings.KindFAQ,
+		"aa-faq:2",
+		"Can I play [[Mimicry]]?",
+		"No, [[Alpha]] stops it.",
+	)
+	alphaFAQ.MBRHeading, alphaFAQ.MBRSection = "Alpha", rulings.SectionGeneral
+	tolas := ruling(rulings.KindFAQ, "aa-faq:3", "Does [[Tolas]] trigger?", "Yes.")
+	tolas.MBRHeading, tolas.MBRSection = "Timing", rulings.SectionGeneral
+	tolas.Latest.Cards = []string{"tolas"}
+	ffg := ruling(rulings.KindRuling, "aa-ffg:1", "Who wins?", "The owner.")
+	ffg.Latest.Cards = []string{"tolas"}
+	comment := ruling(
+		rulings.KindCommentary,
+		"aa-commentary:1",
+		"",
+		"Tolas is fun to play with many creatures around.",
+	)
+	comment.Latest.Cards = []string{"tolas"}
+
+	list := []rulings.Ruling{
+		comment,
+		ffg,
+		tolas,
+		alphaFAQ,
+		ruling(rulings.KindRule, "aa-glossary:Alpha", "Alpha", "Play it first. See [[Assault]]."),
+		ruling(rulings.KindRule, "aa-glossary:Assault (X)", "Assault (X)", "Deal X damage."),
+		exhausted,
+		ruling(
+			rulings.KindTiming,
+			"aa-glossary:Timing Chart",
+			"Timing Chart",
+			"==Forge==\n#Forge.",
+		),
+		ruling(rulings.KindQuick, "kfc-quick:2", "Second?", "Two."),
+		ruling(rulings.KindQuick, "kfc-quick:1", "First?", "One."),
+	}
+	title := func(id string) string {
+		if id == "tolas" {
+			return "Tolas"
+		}
+
+		return ""
+	}
+
+	es, err := FromRulings(list, title)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got []string
+	for _, e := range es {
+		got = append(got, e.Kind+"|"+e.ID+"|"+e.Title+"|"+strings.Join(e.AltIDs, ","))
+	}
+
+	want := []string{
+		"Quick answer|first|First?|",
+		"Quick answer|second|Second?|",
+		"Rule|alpha|Alpha|",
+		"Rule|assault-x|Assault (X)|",
+		"Rule|exhausted|Exhausted|exhaust-exhausted",
+		"FAQ|alpha-2|Alpha|",
+		"FAQ|timing-tolas|Timing: Tolas|timing",
+		"Card FAQ|tolas|Tolas|",
+		"Timing|timing-chart|Timing Chart|",
+		"Commentary|tolas-2|Tolas|",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("entries =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+
+	byID := map[string]Entry{}
+	for _, e := range es {
+		byID[e.ID] = e
+	}
+
+	for id, part := range map[string]string{
+		"alpha":     `<a href="#assault-x">Assault</a>`,
+		"alpha-2":   `<a href="#alpha">Alpha</a>`,
+		"exhausted": `<a href="https://www.archonarcana.com/wiki/Ready_and_Exhausted">`,
+		"tolas":     "<em>FFG ruling</em>",
+	} {
+		if !strings.Contains(string(byID[id].HTML), part) {
+			t.Errorf("%s = %s, want %s", id, byID[id].HTML, part)
+		}
+	}
+
+	if !strings.Contains(byID["exhausted"].Aliases, "tap") {
+		t.Errorf("exhausted aliases = %q", byID["exhausted"].Aliases)
+	}
+}

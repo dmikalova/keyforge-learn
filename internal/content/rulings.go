@@ -1,0 +1,332 @@
+package content
+
+import (
+	"bytes"
+	"cmp"
+	"fmt"
+	"html/template"
+	"slices"
+	"strings"
+
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/extension"
+
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
+)
+
+// KindCommentary is a glossary entry of community commentary on a card.
+const KindCommentary = "Commentary"
+
+// splitHeadings are the rulebook FAQ headings that hold unrelated questions:
+// the glossary shows each of their rulings as its own entry.
+var splitHeadings = map[string]bool{"Timing": true}
+
+// safeMD renders the Markdown of the rulings, which comes from Archon
+// Arcana and the review: raw HTML in it does not render.
+var safeMD = goldmark.New(goldmark.WithExtensions(extension.Table, extension.Typographer))
+
+// glossaryRuling is one entry of the glossary from the rulings, before the
+// render.
+type glossaryRuling struct {
+	title, kind string
+	// alt is the ID of the entry in the rulebook glossary, if it differs.
+	alt  string
+	list []rulings.Ruling
+	// sort orders the entries of one kind.
+	sort string
+}
+
+// FromRulings builds the glossary from the published rulings: the quick
+// answers, the rules, the FAQs by their rulebook heading, the timing chart
+// and the commentary by card. cardTitle gives the title of a card ID. It
+// returns nil if the rulings have no rule yet, so the glossary stays the
+// embedded rulebook until the first glossary import.
+func FromRulings(list []rulings.Ruling, cardTitle func(id string) string) ([]Entry, error) {
+	if !slices.ContainsFunc(
+		list,
+		func(r rulings.Ruling) bool { return r.Kind == rulings.KindRule },
+	) {
+		return nil, nil
+	}
+
+	groups := groupRulings(list, cardTitle)
+
+	ids := map[string]bool{}
+	links := map[string]string{}
+	out := make([]Entry, len(groups))
+
+	for i, g := range groups {
+		id := slug(g.title)
+		for n := 2; ids[id]; n++ {
+			id = fmt.Sprintf("%s-%d", slug(g.title), n)
+		}
+
+		ids[id] = true
+		out[i] = Entry{ID: id, Title: g.title, Kind: g.kind}
+
+		if g.alt != "" && g.alt != id {
+			out[i].AltIDs = []string{g.alt}
+		}
+
+		// A link goes to the first entry of a title: the rule, not the FAQ
+		// of the same name. "Assault" finds "Assault (X)".
+		keys := []string{g.title, withoutParens(g.title)}
+		if g.kind == KindRule && len(g.list) == 1 && g.list[0].MBRHeading != "" {
+			keys = append(keys, g.list[0].MBRHeading)
+		}
+
+		for _, k := range keys {
+			if _, ok := links[rulings.NormTitle(k)]; !ok {
+				links[rulings.NormTitle(k)] = id
+			}
+		}
+	}
+
+	link := func(page string) string {
+		if id, ok := links[rulings.NormTitle(page)]; ok {
+			return "#" + id
+		}
+
+		return rulings.WikiURL(page)
+	}
+
+	for i, g := range groups {
+		body := groupMarkdown(g, link)
+
+		h, err := renderSafe(body)
+		if err != nil {
+			return nil, fmt.Errorf("render %s: %w", g.title, err)
+		}
+
+		e := &out[i]
+		e.HTML, e.Text = h, plain(body)
+
+		e.Aliases = aliases[e.ID]
+		for _, a := range e.AltIDs {
+			e.Aliases = strings.TrimSpace(e.Aliases + " " + aliases[a])
+		}
+	}
+
+	return out, nil
+}
+
+// kindOrder is the order of the kinds on the glossary page.
+var kindOrder = []string{KindQuick, KindRule, KindFAQ, KindCardFAQ, KindTiming, KindCommentary}
+
+// groupRulings puts the rulings into glossary entries, in page order.
+func groupRulings(list []rulings.Ruling, cardTitle func(id string) string) []*glossaryRuling {
+	var out []*glossaryRuling
+
+	byKey := map[string]*glossaryRuling{}
+
+	add := func(key, title, kind, sortKey string, r rulings.Ruling) *glossaryRuling {
+		if g, ok := byKey[key]; ok && key != "" {
+			g.list = append(g.list, r)
+
+			return g
+		}
+
+		g := &glossaryRuling{title: title, kind: kind, list: []rulings.Ruling{r}, sort: sortKey}
+		out = append(out, g)
+
+		if key != "" {
+			byKey[key] = g
+		}
+
+		return g
+	}
+
+	firstCard := func(r rulings.Ruling) string {
+		for _, id := range r.Latest.Cards {
+			if t := cardTitle(id); t != "" {
+				return t
+			}
+		}
+
+		return ""
+	}
+
+	for i := range list {
+		r := list[i]
+		q := cmp.Or(rulings.Plain(r.Latest.Question), shortText(rulings.Plain(r.Latest.Answer)))
+
+		switch r.Kind {
+		case rulings.KindQuick:
+			add("", q, KindQuick, fmt.Sprintf("%08d", keyNumber(r.ImportKey)), r)
+		case rulings.KindRule:
+			g := add("", q, KindRule, rulings.NormTitle(q), r)
+			if r.MBRHeading != "" {
+				g.alt = slug(r.MBRHeading)
+			}
+		case rulings.KindTiming:
+			add("", "Timing Chart", KindTiming, "", r)
+		case rulings.KindCommentary:
+			c := firstCard(r)
+			if c == "" {
+				add("", q, KindCommentary, rulings.NormTitle(q), r)
+			} else {
+				add("commentary:"+c, c, KindCommentary, rulings.NormTitle(c), r)
+			}
+		default:
+			addFAQ(r, q, firstCard(r), add)
+		}
+	}
+
+	slices.SortStableFunc(out, func(a, b *glossaryRuling) int {
+		return cmp.Or(
+			cmp.Compare(slices.Index(kindOrder, a.kind), slices.Index(kindOrder, b.kind)),
+			cmp.Compare(a.sort, b.sort),
+		)
+	})
+
+	return out
+}
+
+// addFAQ adds a FAQ or an FFG ruling under its rulebook heading. A ruling
+// that the rulebook does not have goes under its first card, or alone.
+func addFAQ(
+	r rulings.Ruling,
+	q, card string,
+	add func(key, title, kind, sortKey string, r rulings.Ruling) *glossaryRuling,
+) {
+	kind := KindCardFAQ
+	if r.MBRSection == rulings.SectionGeneral || (r.MBRSection == "" && card == "") {
+		kind = KindFAQ
+	}
+
+	heading := cmp.Or(r.MBRHeading, card)
+
+	switch {
+	case heading == "":
+		add("", q, kind, rulings.NormTitle(q), r)
+	case splitHeadings[heading]:
+		title := heading + ": " + cmp.Or(card, q)
+		g := add("", title, kind, rulings.NormTitle(title), r)
+		g.alt = slug(heading)
+	default:
+		add("faq:"+kind+":"+heading, heading, kind, rulings.NormTitle(heading), r)
+	}
+}
+
+// shortWords is the most words of a title from the text of a ruling.
+const shortWords = 8
+
+// shortText is the start of a text, as the title of a ruling without a
+// question or a card.
+func shortText(s string) string {
+	w := strings.Fields(s)
+	if len(w) <= shortWords {
+		return strings.Join(w, " ")
+	}
+
+	return strings.Join(w[:shortWords], " ") + "…"
+}
+
+// withoutParens drops a "(X)" at the end of a title, as in "Assault (X)".
+func withoutParens(t string) string {
+	if i := strings.LastIndex(t, " ("); i > 0 && strings.HasSuffix(t, ")") {
+		return t[:i]
+	}
+
+	return t
+}
+
+// keyNumber is the number at the end of an import key, as in kfc-quick:3.
+func keyNumber(key string) int {
+	_, n, _ := strings.Cut(key, ":")
+
+	v := 0
+	for _, c := range n {
+		if c < '0' || c > '9' {
+			return 0
+		}
+
+		v = v*10 + int(c-'0')
+	}
+
+	return v
+}
+
+// groupMarkdown writes the body of an entry: the text of a rule, or each
+// question and answer of a FAQ.
+func groupMarkdown(g *glossaryRuling, link func(string) string) string {
+	if g.kind == KindRule || g.kind == KindTiming || g.kind == KindQuick {
+		return rulings.Markdown(g.list[0].Latest.Answer, link)
+	}
+
+	var b strings.Builder
+
+	for i := range g.list {
+		r := &g.list[i]
+		if i > 0 {
+			b.WriteString("\n")
+		}
+
+		if q := strings.TrimSpace(rulings.Markdown(r.Latest.Question, link)); q != "" {
+			for line := range strings.SplitSeq(q, "\n") {
+				b.WriteString("> " + line + "\n")
+			}
+
+			b.WriteString("\n")
+		}
+
+		b.WriteString(rulings.Markdown(r.Latest.Answer, link))
+
+		if r.Kind == rulings.KindRuling {
+			b.WriteString("\n*FFG ruling*\n")
+		}
+	}
+
+	return b.String()
+}
+
+// renderSafe turns Markdown into HTML without raw HTML.
+func renderSafe(src string) (template.HTML, error) {
+	var buf bytes.Buffer
+	if err := safeMD.Convert([]byte(src), &buf); err != nil {
+		return "", err
+	}
+
+	return template.HTML(buf.String()), nil
+}
+
+// RulebookEntries returns the embedded rulebook glossary, FAQ headings and
+// timing chart, and the quick answers, for the glossary import.
+func RulebookEntries() (mbr, quick []rulings.MBREntry, err error) {
+	rb, err := files.ReadFile("rulebook.md")
+	if err != nil {
+		return nil, nil, err
+	}
+
+	qb, err := files.ReadFile("quick.md")
+	if err != nil {
+		return nil, nil, err
+	}
+
+	kinds := map[string]string{
+		KindRule: rulings.KindRule, KindTiming: rulings.KindTiming,
+		KindFAQ: rulings.KindFAQ, KindCardFAQ: rulings.KindFAQ,
+	}
+
+	for _, r := range parseRulebook(string(rb)) {
+		e := rulings.MBREntry{ID: slug(r.title), Title: r.title, Kind: kinds[r.kind], Body: r.body}
+
+		switch r.kind {
+		case KindFAQ:
+			e.Section = rulings.SectionGeneral
+		case KindCardFAQ:
+			e.Section = rulings.SectionCard
+		}
+
+		mbr = append(mbr, e)
+	}
+
+	for _, r := range parseQuick(string(qb)) {
+		quick = append(
+			quick,
+			rulings.MBREntry{ID: r.id, Title: r.title, Kind: rulings.KindQuick, Body: r.body},
+		)
+	}
+
+	return mbr, quick, nil
+}

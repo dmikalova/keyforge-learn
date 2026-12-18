@@ -16,6 +16,19 @@ const (
 	// KindRuling is an official ruling of FFG outside the FAQ, such as an
 	// email answer.
 	KindRuling = "ruling"
+	// KindRule is one rule of the glossary. Its question is the name of the
+	// rule, which is the title of its Archon Arcana page.
+	KindRule = "rule"
+	// KindTiming is the timing chart.
+	KindTiming = "timing"
+	// KindQuick is a quick answer of learn.keyforge.cards. It is never sent
+	// to Archon Arcana.
+	KindQuick = "quick"
+
+	// SectionGeneral and SectionCard are the FAQ sections of the master
+	// rulebook.
+	SectionGeneral = "general"
+	SectionCard    = "card"
 
 	AuthorityMBR       = "mbr"
 	AuthorityGG        = "gg"
@@ -73,6 +86,10 @@ type Imported struct {
 	Revision Content
 	// Origin is the source text that a proposal rewrites.
 	Origin Origin
+	// MBRHeading and MBRSection place the ruling in the master rulebook.
+	// They are context like the origin: a change adds no revision.
+	MBRHeading string
+	MBRSection string
 }
 
 // Content is the content of one revision.

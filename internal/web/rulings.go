@@ -328,6 +328,12 @@ func rulingKindLabel(k string) string {
 		return "FFG Ruling"
 	case rulings.KindCommentary:
 		return "Commentary"
+	case rulings.KindRule:
+		return "Rule"
+	case rulings.KindTiming:
+		return "Timing chart"
+	case rulings.KindQuick:
+		return "Quick answer"
 	}
 
 	return k
@@ -662,7 +668,10 @@ type ReviewList struct {
 
 // Kinds, Statuses are the choices of the review filters.
 var (
-	ReviewKinds    = []string{rulings.KindFAQ, rulings.KindRuling, rulings.KindCommentary}
+	ReviewKinds = []string{
+		rulings.KindFAQ, rulings.KindRuling, rulings.KindCommentary,
+		rulings.KindRule, rulings.KindTiming, rulings.KindQuick,
+	}
 	ReviewStatuses = []string{
 		rulings.StatusIdea, rulings.StatusDraft, rulings.StatusInReview, rulings.StatusPublished,
 		rulings.StatusWithdrawn, rulings.StatusDeleted, rulings.StatusDuplicate,
@@ -1003,6 +1012,12 @@ func kindMeaning(k string) string {
 		return "An official ruling of FFG outside the FAQ, such as an email answer."
 	case rulings.KindCommentary:
 		return "A comment that is not an official ruling, such as a community answer."
+	case rulings.KindRule:
+		return "One rule of the glossary. The question is the name of the rule."
+	case rulings.KindTiming:
+		return "The timing chart of the master rulebook."
+	case rulings.KindQuick:
+		return "A quick answer for new players on learn.keyforge.cards. Archon Arcana does not have it."
 	}
 
 	return ""

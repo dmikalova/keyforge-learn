@@ -106,7 +106,10 @@ func run() error {
 
 	// The rulings review reads Postgres. Without a database URL the review
 	// answers 503 and the rest of the site works.
-	var store server.Rulings
+	var (
+		store server.Rulings
+		pub   *feed.Publisher
+	)
 
 	sec, err := readSecrets(feedback.DefaultSecretsPath)
 	if err != nil {
@@ -120,36 +123,41 @@ func run() error {
 		}
 		defer rs.Close()
 
-		store = rs
-
 		// The other keyforge.cards sites read the published rulings from
 		// the public bucket. Without a bucket, as in local work, the feed
-		// is off.
+		// file is off, but the publisher still builds the glossary.
+		var sink feed.Sink
 		if bucket := os.Getenv("RULINGS_FEED_BUCKET"); bucket != "" {
-			pub := feed.NewPublisher(rs, feed.GCS{Bucket: bucket}, feedPeriod, log).
-				WithTitles(func() map[string]string { return loader.Current().Titles() })
-			store = server.NotifyChanges(rs, pub.Kick)
-
-			go pub.Run(ctx)
+			sink = feed.GCS{Bucket: bucket}
 		}
+
+		pub = feed.NewPublisher(rs, sink, feedPeriod, log).
+			WithTitles(func() map[string]string { return loader.Current().Titles() })
+		store = server.NotifyChanges(rs, pub.Kick)
 	} else {
 		log.Warn("no database URL: the rulings review is off")
 	}
 
+	site := server.New(server.Options{
+		Content:     c,
+		Cards:       loader,
+		Feedback:    server.Feedback(webhook, log),
+		Groups:      groupList,
+		Rulings:     store,
+		BotSecret:   sec.BotSecret,
+		LoginSecret: sec.LoginSecret,
+		AccountData: server.AccountDataVerifier(accountDataCallers()),
+		Submissions: server.Submissions(webhook, log),
+		Logger:      log,
+	})
+
+	if pub != nil {
+		go pub.WithListener(site.SetRulings).Run(ctx)
+	}
+
 	srv := &http.Server{
-		Addr: ":" + port,
-		Handler: server.New(server.Options{
-			Content:     c,
-			Cards:       loader,
-			Feedback:    server.Feedback(webhook, log),
-			Groups:      groupList,
-			Rulings:     store,
-			BotSecret:   sec.BotSecret,
-			LoginSecret: sec.LoginSecret,
-			AccountData: server.AccountDataVerifier(accountDataCallers()),
-			Submissions: server.Submissions(webhook, log),
-			Logger:      log,
-		}).Handler(),
+		Addr:              ":" + port,
+		Handler:           site.Handler(),
 		ReadHeaderTimeout: readHeaderTimeout,
 	}
 

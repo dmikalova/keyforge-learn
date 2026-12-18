@@ -3,6 +3,7 @@ package web
 import (
 	"html/template"
 	"strconv"
+	"strings"
 
 	"github.com/dmikalova/keyforge-learn/internal/content"
 )
@@ -118,7 +119,7 @@ templ GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) {
 			}
 			<div id="entries" class={ "entries", templ.KV("pending", v.Query != "") }>
 				for _, e := range entries {
-					<details id={ e.ID } class="entry" data-kind={ e.Kind } data-title={ e.Title } data-alias={ e.Aliases }>
+					<details id={ e.ID } class="entry" data-kind={ e.Kind } data-title={ e.Title } data-alias={ e.Aliases } data-ids={ strings.Join(e.AltIDs, " ") }>
 						<summary>
 							<span class="title">{ e.Title }</span>
 							<span class={ "tag", kindClass(e.Kind) }>{ e.Kind }</span>

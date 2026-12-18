@@ -14,7 +14,10 @@ table "rulings" {
   }
 
   // faq: a question and an answer. commentary: a note on a card, with no
-  // question.
+  // question. ruling: an official FFG ruling outside the FAQ. rule: one
+  // glossary rule, with its name as the question. timing: the timing chart.
+  // quick: a quick answer of learn.keyforge.cards, never sent to Archon
+  // Arcana.
   column "kind" {
     type = text
     null = false
@@ -62,6 +65,23 @@ table "rulings" {
     default = ""
   }
 
+  // The "## " heading of the ruling in the master rulebook, such as "Timing"
+  // for a FAQ. The glossary groups the FAQs by it. Only learn uses it: the
+  // export to Archon Arcana does not.
+  column "mbr_heading" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  // The FAQ section of the master rulebook: general, card, or empty if the
+  // rulebook does not have the ruling. Only learn uses it.
+  column "mbr_section" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
   column "created_at" {
     type    = timestamptz
     null    = false
@@ -84,7 +104,11 @@ table "rulings" {
   }
 
   check "rulings_kind" {
-    expr = "kind IN ('faq', 'commentary', 'ruling')"
+    expr = "kind IN ('faq', 'commentary', 'ruling', 'rule', 'timing', 'quick')"
+  }
+
+  check "rulings_mbr_section" {
+    expr = "mbr_section IN ('', 'general', 'card')"
   }
 
   check "rulings_authority" {

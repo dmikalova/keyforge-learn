@@ -16,12 +16,13 @@ import (
 func (s *Store) Published(ctx context.Context) ([]Ruling, error) {
 	rows, err := s.db.Query(ctx, `SELECT r.id, r.kind, r.authority, r.status,
 		coalesce(r.import_key, ''), r.updated_at, coalesce(r.origin_title, ''),
-		coalesce(r.origin_url, ''), `+revisionColumns+`
+		coalesce(r.origin_url, ''), r.mbr_heading, r.mbr_section, `+revisionColumns+`
 		FROM keyforge_learn.rulings r
 		JOIN LATERAL (
 			SELECT * FROM keyforge_learn.ruling_revisions x
 			WHERE x.ruling_id = r.id
-			  AND ((x.author_id IS NULL AND r.import_key LIKE 'aa-%')
+			  AND ((x.author_id IS NULL
+			        AND (r.import_key LIKE 'aa-%' OR r.import_key LIKE 'kfc-%'))
 			    OR EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews w
 			               WHERE w.ruling_id = r.id AND w.revision = x.number
 			                 AND w.role = 'editor' AND w.verdict = 'approve'))
@@ -40,7 +41,7 @@ func (s *Store) Published(ctx context.Context) ([]Ruling, error) {
 
 		v, err := scanRevision(row, []any{
 			&r.ID, &r.Kind, &r.Authority, &r.Status, &r.ImportKey, &r.UpdatedAt,
-			&r.Origin.Title, &r.Origin.URL,
+			&r.Origin.Title, &r.Origin.URL, &r.MBRHeading, &r.MBRSection,
 		})
 		r.Latest = v
 		r.Latest.AAType = cmp.Or(v.AAType, KindAAType(r.Kind))

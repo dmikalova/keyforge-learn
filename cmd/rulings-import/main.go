@@ -11,15 +11,19 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log/slog"
 	"os"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/dmikalova/keyforge-learn/internal/cards"
+	"github.com/dmikalova/keyforge-learn/internal/content"
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
@@ -118,6 +122,13 @@ func run(args []string, out io.Writer) error {
 
 	all = append(all, proposals...)
 
+	gl, err := glossaryImports(*sources, all, out)
+	if err != nil {
+		return err
+	}
+
+	all = append(all, gl...)
+
 	if !*write {
 		_, _ = fmt.Fprintln(out, "dry run: add -write to write them")
 		return nil
@@ -150,4 +161,65 @@ func run(args []string, out io.Writer) error {
 	_, _ = fmt.Fprintf(out, "added %d, changed %d, unchanged %d\n", st.Added, st.Changed, st.Same)
 
 	return nil
+}
+
+// glossaryImports reads the Archon Arcana glossary pages and the embedded
+// rulebook into the glossary rulings, and sets the rulebook heading of each
+// FAQ in ims.
+func glossaryImports(
+	sources string,
+	ims []rulings.Imported,
+	out io.Writer,
+) ([]rulings.Imported, error) {
+	b, err := os.ReadFile(sources + "/" + rulings.GlossaryFile)
+	if err != nil {
+		return nil, fmt.Errorf("read the glossary pages: %w", err)
+	}
+
+	var pages []rulings.GlossaryPage
+	if err := json.Unmarshal(b, &pages); err != nil {
+		return nil, fmt.Errorf("read the glossary pages: %w", err)
+	}
+
+	mbr, quick, err := content.RulebookEntries()
+	if err != nil {
+		return nil, err
+	}
+
+	rulings.SetFAQHeadings(ims, rulings.MBRQuestions(mbr))
+
+	faqs, placed := 0, 0
+
+	for _, im := range ims {
+		if im.Kind == rulings.KindFAQ {
+			faqs++
+
+			if im.MBRHeading != "" {
+				placed++
+			}
+		}
+	}
+
+	rules := slices.DeleteFunc(slices.Clone(mbr), func(e rulings.MBREntry) bool {
+		return e.Kind != rulings.KindRule && e.Kind != rulings.KindTiming
+	})
+	gl := rulings.GlossaryImports(pages, rules, quick)
+
+	kfc, drafts := 0, 0
+
+	for _, im := range gl {
+		if strings.HasPrefix(im.ImportKey, rulings.KeyKfcRule+":") {
+			kfc++
+		}
+
+		if im.Status == rulings.StatusDraft {
+			drafts++
+		}
+	}
+
+	_, _ = fmt.Fprintf(out, "%s: %d pages, %d drafts with the rulebook text, %d rulebook rules "+
+		"without a page, %d quick answers; %d of %d FAQs have a rulebook heading\n",
+		rulings.PageGlossary, len(pages), drafts, kfc, len(quick), placed, faqs)
+
+	return gl, nil
 }

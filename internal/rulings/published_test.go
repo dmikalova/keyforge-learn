@@ -79,3 +79,43 @@ func TestPublished(t *testing.T) {
 		t.Errorf("published = %v", got)
 	}
 }
+
+func TestPublishedGlossary(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+
+	quick := imported(KeyKfcQuick+":1", "One.")
+	quick.Kind, quick.Authority = KindQuick, AuthorityCommunity
+	faq := imported("aa-faq:0", "Yes.")
+	faq.MBRHeading, faq.MBRSection = "Timing", SectionGeneral
+
+	if _, err := s.Import(ctx, []Imported{quick, faq}); err != nil {
+		t.Fatal(err)
+	}
+
+	// A second import moves the heading without a new revision.
+	faq.MBRHeading = "Alpha"
+
+	st, err := s.Import(ctx, []Imported{faq})
+	if err != nil || st.Same != 1 {
+		t.Fatalf("second import = %+v %v", st, err)
+	}
+
+	list, err := s.Published(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := map[string]Ruling{}
+	for i := range list {
+		got[list[i].ImportKey] = list[i]
+	}
+
+	if r, ok := got[KeyKfcQuick+":1"]; !ok || r.Kind != KindQuick || r.Latest.Answer != "One." {
+		t.Errorf("quick = %+v %v", r, ok)
+	}
+
+	if r := got["aa-faq:0"]; r.MBRHeading != "Alpha" || r.MBRSection != SectionGeneral {
+		t.Errorf("faq heading = %q %q", r.MBRHeading, r.MBRSection)
+	}
+}
