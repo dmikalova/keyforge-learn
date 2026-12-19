@@ -476,3 +476,160 @@ table "discord_follows" {
     columns = [column.user_id]
   }
 }
+
+// The revisions of a document that the review edits as one text, such as
+// the Comprehensive Timing Chart. learn.keyforge.cards is the source of
+// truth of a document: Archon Arcana gets an export. A revision never
+// changes; its state comes from the rows of document_decisions.
+table "document_revisions" {
+  schema = schema.keyforge_learn
+
+  column "id" {
+    type    = uuid
+    null    = false
+    default = sql("gen_random_uuid()")
+  }
+
+  // The document, such as "comprehensive-timing-chart".
+  column "document" {
+    type = text
+    null = false
+  }
+
+  // 1 for the first revision of a document, then 2, 3 and on.
+  column "number" {
+    type = integer
+    null = false
+  }
+
+  // The whole document, in Markdown.
+  column "body" {
+    type = text
+    null = false
+  }
+
+  // The published revision that this revision changes. NULL for the seed.
+  column "base" {
+    type = integer
+    null = true
+  }
+
+  // The open revision that this revision takes the place of, or NULL.
+  column "replaces" {
+    type = integer
+    null = true
+  }
+
+  // seed: the first text. suggestion: a change for the reviewers. agentic: a
+  // change that an agent wrote, which only the agentic role sees.
+  column "kind" {
+    type = text
+    null = false
+  }
+
+  // The login user ID of the author. NULL for the seed.
+  column "author_id" {
+    type = text
+    null = true
+  }
+
+  column "author_name" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  column "note" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.id]
+  }
+
+  unique "document_revisions_number" {
+    columns = [column.document, column.number]
+  }
+
+  check "document_revisions_kind" {
+    expr = "kind IN ('seed', 'suggestion', 'agentic')"
+  }
+}
+
+// The decisions on the document revisions. The newest decision on a
+// revision is its state: publish, reject, withdraw (by the author), or
+// promote (an agentic revision goes to the reviewers).
+table "document_decisions" {
+  schema = schema.keyforge_learn
+
+  column "id" {
+    type    = uuid
+    null    = false
+    default = sql("gen_random_uuid()")
+  }
+
+  column "document" {
+    type = text
+    null = false
+  }
+
+  column "revision" {
+    type = integer
+    null = false
+  }
+
+  column "verdict" {
+    type = text
+    null = false
+  }
+
+  // The login user ID of the reviewer. NULL for the seed.
+  column "reviewer_id" {
+    type = text
+    null = true
+  }
+
+  column "reviewer_name" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  column "note" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.id]
+  }
+
+  foreign_key "document_decisions_revision_fk" {
+    columns     = [column.document, column.revision]
+    ref_columns = [table.document_revisions.column.document, table.document_revisions.column.number]
+    on_delete   = CASCADE
+  }
+
+  index "document_decisions_revision" {
+    columns = [column.document, column.revision]
+  }
+
+  check "document_decisions_verdict" {
+    expr = "verdict IN ('publish', 'reject', 'withdraw', 'promote')"
+  }
+}

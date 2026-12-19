@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,6 +21,9 @@ const aaCacheLife = 2 * time.Minute
 
 // aaMaxBody bounds a page source: the largest page has about 120 kB.
 const aaMaxBody = 4 << 20
+
+// errAAMissing is a page that does not exist on Archon Arcana.
+var errAAMissing = errors.New("the page does not exist on Archon Arcana")
 
 type aaEntry struct {
 	text string
@@ -64,6 +68,10 @@ func liveAA() AASource {
 
 		if err != nil {
 			return "", fmt.Errorf("read the page: %w", err)
+		}
+
+		if resp.StatusCode == http.StatusNotFound {
+			return "", errAAMissing
 		}
 
 		if resp.StatusCode != http.StatusOK {

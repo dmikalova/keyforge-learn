@@ -61,6 +61,9 @@ type Options struct {
 	// AccountData checks the calls of the login service to the account data
 	// endpoints (AccountDataVerifier). Nil turns the endpoints off.
 	AccountData *idtoken.Verifier
+	// Documents is the store of the documents, such as the Comprehensive
+	// Timing Chart. Nil turns their review and their page off.
+	Documents Documents
 	// AASource reads the live Archon Arcana pages for the export diff. Nil
 	// reads them from Archon Arcana.
 	AASource AASource
@@ -89,6 +92,9 @@ type Server struct {
 	discord   DiscordUsers
 	aa        AASource
 	accounts  discordAccounts
+	docs      Documents
+	// timing is the published Comprehensive Timing Chart, or nil.
+	timing atomic.Pointer[docState]
 	// accountData checks the calls of the login service to the account
 	// data endpoints. Nil turns them off.
 	accountData *idtoken.Verifier
@@ -118,6 +124,7 @@ func New(o Options) *Server {
 		accountData: o.AccountData,
 		discord:     o.DiscordUsers,
 		aa:          o.AASource,
+		docs:        o.Documents,
 	}
 
 	if s.aa == nil {
@@ -202,6 +209,7 @@ func (s *Server) Handler() http.Handler {
 	}
 
 	s.reviewRoutes(mux)
+	s.documentRoutes(mux)
 	s.accountDataRoutes(mux)
 	mux.HandleFunc("GET "+web.CardNamesPath, s.cardNames)
 	s.botRoutes(mux)
@@ -324,7 +332,9 @@ type Cards interface {
 type pages struct {
 	version string
 	// glossary is the glossary that the entries come from.
-	glossary  *builtGlossary
+	glossary *builtGlossary
+	// timing is the timing chart that the entries come from.
+	timing    *docState
 	chapters  []content.Chapter
 	entries   []content.Entry
 	reference template.HTML
@@ -345,7 +355,9 @@ func (s *Server) current() *pages {
 	}
 
 	g := s.built.Load()
-	if p := s.pages.Load(); p != nil && p.version == version && p.glossary == g {
+	t := s.timing.Load()
+
+	if p := s.pages.Load(); p != nil && p.version == version && p.glossary == g && p.timing == t {
 		return p
 	}
 
@@ -354,9 +366,12 @@ func (s *Server) current() *pages {
 		entries = g.entries
 	}
 
+	entries = withDocEntries(entries, t)
+
 	p := &pages{
 		version:   version,
 		glossary:  g,
+		timing:    t,
 		chapters:  slices.Clone(s.content.Chapters),
 		entries:   slices.Clone(entries),
 		reference: web.Expand(s.content.Reference, snap),

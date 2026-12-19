@@ -108,6 +108,7 @@ func run() error {
 	// answers 503 and the rest of the site works.
 	var (
 		store server.Rulings
+		docs  server.Documents
 		pub   *feed.Publisher
 	)
 
@@ -134,6 +135,17 @@ func run() error {
 		pub = feed.NewPublisher(rs, sink, feedPeriod, log).
 			WithTitles(func() map[string]string { return loader.Current().Titles() })
 		store = server.NotifyChanges(rs, pub.Kick)
+		docs = rs
+
+		if seeded, err := rs.SeedDocument(
+			ctx,
+			rulings.DocTimingChart,
+			rulings.TimingChartSeed,
+		); err != nil {
+			log.Error("seed the timing chart", "error", err)
+		} else if seeded {
+			log.Info("seeded the timing chart")
+		}
 	} else {
 		log.Warn("no database URL: the rulings review is off")
 	}
@@ -144,6 +156,7 @@ func run() error {
 		Feedback:    server.Feedback(webhook, log),
 		Groups:      groupList,
 		Rulings:     store,
+		Documents:   docs,
 		BotSecret:   sec.BotSecret,
 		LoginSecret: sec.LoginSecret,
 		AccountData: server.AccountDataVerifier(accountDataCallers()),
@@ -153,6 +166,10 @@ func run() error {
 
 	if pub != nil {
 		go pub.WithListener(site.SetRulings).Run(ctx)
+	}
+
+	if docs != nil {
+		go refreshDocuments(ctx, site)
 	}
 
 	srv := &http.Server{
@@ -195,4 +212,23 @@ const accountDataCallersEnv = "ACCOUNT_DATA_CALLERS"
 func accountDataCallers() []string {
 	return strings.FieldsFunc(strings.ToLower(os.Getenv(accountDataCallersEnv)),
 		func(r rune) bool { return r == ',' || r == ' ' })
+}
+
+// docPeriod is how often an instance reads the published documents, so that
+// a publish on another instance shows within it.
+const docPeriod = time.Minute
+
+func refreshDocuments(ctx context.Context, site *server.Server) {
+	t := time.NewTicker(docPeriod)
+	defer t.Stop()
+
+	for {
+		site.RefreshDocuments(ctx)
+
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }

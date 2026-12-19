@@ -22,6 +22,28 @@ type UserData struct {
 	// Servers are the Discord servers where the person changed the
 	// assessments switch last.
 	Servers []string `json:"servers"`
+	// DocRevisions are the document revisions that the person wrote, and
+	// DocDecisions the decisions that the person gave on them.
+	DocRevisions []UserDocRevision `json:"document_revisions"`
+	DocDecisions []UserDocDecision `json:"document_decisions"`
+}
+
+// UserDocRevision is a document revision that the person wrote.
+type UserDocRevision struct {
+	Document string    `json:"document"`
+	Revision int       `json:"revision"`
+	Body     string    `json:"body"`
+	Note     string    `json:"note"`
+	Created  time.Time `json:"created_at"`
+}
+
+// UserDocDecision is a decision that the person gave on a document revision.
+type UserDocDecision struct {
+	Document string    `json:"document"`
+	Revision int       `json:"revision"`
+	Verdict  string    `json:"verdict"`
+	Note     string    `json:"note"`
+	Created  time.Time `json:"created_at"`
 }
 
 // UserRevision is a ruling revision that the person wrote.
@@ -48,7 +70,10 @@ type UserReview struct {
 
 // ExportUser returns the rulings data of the login user.
 func (s *Store) ExportUser(ctx context.Context, userID string) (UserData, error) {
-	d := UserData{Revisions: []UserRevision{}, Reviews: []UserReview{}, Servers: []string{}}
+	d := UserData{
+		Revisions: []UserRevision{}, Reviews: []UserReview{}, Servers: []string{},
+		DocRevisions: []UserDocRevision{}, DocDecisions: []UserDocDecision{},
+	}
 
 	rows, err := s.db.Query(ctx, `
 		SELECT ruling_id::text, number, question, answer, note, created_at
@@ -94,6 +119,32 @@ func (s *Store) ExportUser(ctx context.Context, userID string) (UserData, error)
 		return UserData{}, err
 	}
 
+	rows, err = s.db.Query(ctx, `
+		SELECT document, number, body, note, created_at
+		FROM keyforge_learn.document_revisions WHERE author_id = $1
+		ORDER BY created_at, number`, userID)
+	if err != nil {
+		return UserData{}, fmt.Errorf("export the document revisions: %w", err)
+	}
+
+	d.DocRevisions, err = pgx.CollectRows(rows, pgx.RowToStructByPos[UserDocRevision])
+	if err != nil {
+		return UserData{}, fmt.Errorf("read the document revisions: %w", err)
+	}
+
+	rows, err = s.db.Query(ctx, `
+		SELECT document, revision, verdict, note, created_at
+		FROM keyforge_learn.document_decisions WHERE reviewer_id = $1
+		ORDER BY created_at`, userID)
+	if err != nil {
+		return UserData{}, fmt.Errorf("export the document decisions: %w", err)
+	}
+
+	d.DocDecisions, err = pgx.CollectRows(rows, pgx.RowToStructByPos[UserDocDecision])
+	if err != nil {
+		return UserData{}, fmt.Errorf("read the document decisions: %w", err)
+	}
+
 	return d, nil
 }
 
@@ -137,6 +188,16 @@ func (s *Store) DeleteUser(ctx context.Context, userID string) error {
 			[]any{userID, gone},
 		},
 		{`DELETE FROM keyforge_learn.discord_follows WHERE user_id = $1`, []any{userID}},
+		{
+			`UPDATE keyforge_learn.document_revisions SET author_id = $2, author_name = $3
+				WHERE author_id = $1`,
+			[]any{userID, gone, DeletedName},
+		},
+		{
+			`UPDATE keyforge_learn.document_decisions SET reviewer_id = $2, reviewer_name = $3
+				WHERE reviewer_id = $1`,
+			[]any{userID, gone, DeletedName},
+		},
 	}
 
 	for _, st := range steps {

@@ -1,0 +1,220 @@
+package rulings
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+)
+
+func docStore(t *testing.T) *Store {
+	t.Helper()
+
+	s := testStore(t)
+	empty := func() {
+		if _, err := s.db.Exec(context.Background(),
+			"DELETE FROM keyforge_learn.document_revisions"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	empty()
+	t.Cleanup(empty)
+
+	return s
+}
+
+func TestDocumentReview(t *testing.T) {
+	s := docStore(t)
+	ctx := context.Background()
+	id := DocTimingChart
+	judge := Reviewer{ID: "u-judge", Name: "judge"}
+	editor := Reviewer{ID: "u-editor", Name: "editor"}
+
+	seeded, err := s.SeedDocument(ctx, id, "# Chart\n\n## One\n\nText.\n")
+	if err != nil || !seeded {
+		t.Fatalf("seed: %v %v", seeded, err)
+	}
+
+	if again, err := s.SeedDocument(ctx, id, "other"); err != nil || again {
+		t.Fatalf("second seed: %v %v", again, err)
+	}
+
+	n2, err := s.AddDocRevision(
+		ctx,
+		id,
+		DocChange{Body: "# Chart\n\n## One\n\nNew text.\n", Base: 1},
+		judge,
+	)
+	if err != nil || n2 != 2 {
+		t.Fatalf("suggest: %d %v", n2, err)
+	}
+
+	n3, err := s.AddDocRevision(
+		ctx,
+		id,
+		DocChange{Body: "# Chart\n\n## Two\n", Base: 1, Agentic: true},
+		editor,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	d, err := s.Document(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if d.Published != 1 || len(d.Waiting(false)) != 1 || len(d.Waiting(true)) != 2 {
+		t.Fatalf(
+			"published %d, waiting %d/%d",
+			d.Published,
+			len(d.Waiting(false)),
+			len(d.Waiting(true)),
+		)
+	}
+
+	if r, _ := d.Revision(n3); r.Visible(false) || r.State != DocStateAgentic {
+		t.Fatalf("agentic revision: %+v", r)
+	}
+
+	if err := s.DecideDoc(ctx, id, n3, DocPublish, "", editor); !errors.Is(err, ErrDocState) {
+		t.Fatalf("publish of an agentic revision: %v", err)
+	}
+
+	if err := s.DecideDoc(ctx, id, n3, DocPromote, "", editor); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.DecideDoc(ctx, id, n2, DocPublish, "good", editor); err != nil {
+		t.Fatal(err)
+	}
+
+	// Revision 3 started from revision 1, which is no longer published.
+	if err := s.DecideDoc(ctx, id, n3, DocPublish, "", editor); !errors.Is(err, ErrDocStale) {
+		t.Fatalf("publish of a stale revision: %v", err)
+	}
+
+	n4, err := s.AddDocRevision(
+		ctx,
+		id,
+		DocChange{
+			Body:     "# Chart\n\n## One\n\nNew text.\n\n## Two\n",
+			Base:     2,
+			Replaces: n3,
+		},
+		editor,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	d, err = s.Document(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if r, _ := d.Revision(n3); r.State != DocStateReplaced || r.ReplacedBy != n4 {
+		t.Fatalf("replaced revision: %+v", r)
+	}
+
+	if r, _ := d.Revision(n2); r.State != DocStatePublished || d.Published != n2 {
+		t.Fatalf("published revision: %+v, document %d", r, d.Published)
+	}
+
+	if err := s.DecideDoc(ctx, id, n4, DocPublish, "", editor); err != nil {
+		t.Fatal(err)
+	}
+
+	d, err = s.Document(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if cur, _ := d.Current(); cur.Number != n4 || !strings.Contains(cur.Body, "## Two") {
+		t.Fatalf("current: %+v", cur)
+	}
+
+	data, err := s.ExportUser(ctx, editor.ID)
+	if err != nil || len(data.DocRevisions) != 2 || len(data.DocDecisions) != 3 {
+		t.Fatalf(
+			"export: %d revisions, %d decisions, %v",
+			len(data.DocRevisions),
+			len(data.DocDecisions),
+			err,
+		)
+	}
+
+	if err := s.DeleteUser(ctx, editor.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err = s.ExportUser(ctx, editor.ID)
+	if err != nil || len(data.DocRevisions)+len(data.DocDecisions) != 0 {
+		t.Fatalf("export after delete: %+v %v", data, err)
+	}
+}
+
+func TestHeadingSlug(t *testing.T) {
+	for in, want := range map[string]string{
+		"§ 2 — Forge a Key (K)":                  "-2--forge-a-key-k",
+		"§ 4.1— Enter Play / Put Into Play (PU)": "-41-enter-play--put-into-play-pu",
+		"Basic KeyForge Timing":                  "basic-keyforge-timing",
+	} {
+		if got := HeadingSlug(in); got != want {
+			t.Errorf("HeadingSlug(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestTimingPointCode(t *testing.T) {
+	for in, want := range map[string]string{
+		"P1a: Repeat Eligibility Check": "P1a",
+		"UF2:":                          "UF2",
+		"T1: New Turn":                  "T1",
+		"Omni:":                         "",
+		"Sequence:":                     "",
+	} {
+		if got := TimingPointCode(in); got != want {
+			t.Errorf("TimingPointCode(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestDocWikitext(t *testing.T) {
+	info, _ := DocumentByID(DocTimingChart)
+	got := DocWikitext(info, TimingChartSeed)
+
+	for _, want := range []string{
+		"== § 4 — Play a Card (P) ==",
+		"=== § 4.1— Enter Play / Put Into Play (PU) ===",
+		`<span id="P1a"></span>'''P1a: Repeat Eligibility Check (“The Mimicry Clause”)'''<br>`,
+		"[[#§ 2 — Forge a Key (K)|§ 2 — Forge a Key (K)]]",
+		"* '''Sequence:''' The series of timing points for any given game event process.<br>(''ex.",
+		"[https://discord.gg/rpqr5h7QN3 KeyChain Discord server]",
+		"----",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the wikitext has no %q", want)
+		}
+	}
+
+	if strings.Contains(got, "= Comprehensive Timing Chart =") {
+		t.Error("the wikitext has the page title as a heading")
+	}
+
+	for line := range strings.SplitSeq(got, "\n") {
+		if strings.HasPrefix(line, "(") && strings.Contains(line, "ex.") {
+			t.Errorf("a list item broke onto its own line: %q", line)
+		}
+	}
+}
+
+func TestEscapeWiki(t *testing.T) {
+	got := lineStart(escapeWiki("* [x] {{y}} a''b <i>"))
+	want := "<nowiki/>* &#91;x&#93; &#123;&#123;y&#125;&#125; a&#39;&#39;b &lt;i&gt;"
+
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

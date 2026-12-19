@@ -2438,3 +2438,55 @@ ol.steps li::before {
 .card-chips-list li[aria-selected="true"] {
   background: var(--card-high);
 }
+
+/* The document pages: the Comprehensive Timing Chart and its review. */
+.doc-page {
+  max-width: 50rem;
+}
+
+.doc-toc ul {
+  columns: 2 16rem;
+  padding-left: 1.25rem;
+}
+
+.doc-body h2,
+.doc-body h3,
+.doc-body [id] {
+  scroll-margin-top: calc(var(--mk-top, 4rem) + 0.5rem);
+}
+
+.doc-body strong[id]:target {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.doc-list {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.doc-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.doc-note {
+  white-space: pre-wrap;
+}
+
+.doc-edit textarea[name="body"] {
+  width: 100%;
+  min-height: 60vh;
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+}
+
+.doc-edit .check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}

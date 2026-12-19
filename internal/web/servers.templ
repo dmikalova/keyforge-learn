@@ -12,6 +12,7 @@ templ reviewTabs(t Tabs) {
 			@reviewTab(NewRulingPath, "New proposal", t.Current == TabNew)
 		}
 		@reviewTab(ExportPath+"/"+ExportPages[0].Key, "Export", t.Current == TabExport)
+		@reviewTab(TimingChartReviewPath, "Comprehensive Timing Chart", t.Current == TabDocument)
 		if t.Admin {
 			@reviewTab(ServersPath, "Discord servers", t.Current == TabServers)
 		}

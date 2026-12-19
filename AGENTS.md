@@ -74,6 +74,14 @@ stub in `accountStubs` for a new live URL of a page.
   block publishes at once, also over an edit in the review. The import moves
   the import keys first, so a block that Archon Arcana added or removed does
   not shift them.
+- **A document is edited as one text on learn.** The Comprehensive Timing
+  Chart (`rulings.DocTimingChart`) is Markdown in `document_revisions`, with
+  the decisions in `document_decisions`. Learn is its source of truth:
+  Archon Arcana gets the export of `/rulings/comprehensive-timing-chart/export`.
+  A judge or an editor suggests an edit. Only `rulings-editor-timing-chart`
+  publishes or rejects one. An agentic revision is only for
+  `rulings-agentic` until that role sends it to the reviewers. The server
+  writes the seed (`internal/rulings/seed/`) into an empty document at start.
 - **Read Archon Arcana as raw wikitext.** A normal page sends a script to a
   bot challenge. The API is at `/w139/api.php`. See
   [docs/archon-arcana.md](docs/archon-arcana.md) for the addresses and the

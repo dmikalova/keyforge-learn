@@ -1,0 +1,273 @@
+package web
+
+import "github.com/dmikalova/keyforge-learn/internal/rulings"
+
+// DocPage is the public page of a document, with a link target on each
+// heading and each timing point, such as #P1a.
+templ DocPage(v PageView, d DocPageView) {
+	@page(v) {
+		<article class="doc-page prose">
+			<h1>{ d.Info.Title }</h1>
+			@templ.Raw(string(d.Doc.Intro))
+			<p class="small muted">
+				Revision { itoa(d.Revision) }, published { d.PublishedAt }.
+				Link to a timing point with its code, such as <a href="#P1">#P1</a>.
+			</p>
+			<nav class="doc-toc" aria-label="Sections">
+				<ul>
+					for _, s := range d.Doc.Sections {
+						<li><a href={ templ.SafeURL("#" + s.Slug) }>{ s.Title }</a></li>
+					}
+				</ul>
+			</nav>
+			<div class="doc-body">
+				@templ.Raw(string(d.Doc.HTML))
+			</div>
+		</article>
+	}
+}
+
+// docTabs are the links between the pages of the document review.
+templ docTabs(info rulings.DocumentInfo, rights DocRights, current string) {
+	<nav class="review-tabs" aria-label={ info.Title + " pages" }>
+		@reviewTab(DocReviewPath(info.ID), "Suggestions and history", current == "review")
+		if rights.Suggest {
+			@reviewTab(DocReviewPath(info.ID)+"/edit", "Suggest an edit", current == "edit")
+		}
+		@reviewTab(DocReviewPath(info.ID)+"/export", "Export to Archon Arcana", current == "export")
+		<a class="button" href={ templ.SafeURL(DocPagePath(info.ID)) }>Published page</a>
+	</nav>
+}
+
+// DocReviewPage lists the suggestions that wait and the history of a
+// document.
+templ DocReviewPage(v PageView, d DocReviewView) {
+	@page(v) {
+		<div class="review">
+			@reviewTabs(d.Tabs)
+			<h1>{ d.Info.Title }</h1>
+			@docTabs(d.Info, d.Rights, "review")
+			@notices(d.Error, d.Done)
+			<p>
+				Revision { itoa(d.Published) } is published, since { d.PublishedAt }.
+				A judge or an editor suggests an edit of the whole text. A timing chart editor publishes it or rejects it.
+				learn.keyforge.cards is the source of truth: Archon Arcana gets an export.
+			</p>
+			<section aria-labelledby="waiting">
+				<h2 id="waiting">Waiting</h2>
+				if len(d.Waiting) == 0 {
+					<p class="small muted">No suggestion waits.</p>
+				}
+				@docList(d.Info, d.Waiting)
+			</section>
+			<section aria-labelledby="history">
+				<h2 id="history">History</h2>
+				@docList(d.Info, d.History)
+			</section>
+		</div>
+	}
+}
+
+templ docList(info rulings.DocumentInfo, items []DocItem) {
+	<ul class="doc-list">
+		for _, it := range items {
+			<li>
+				<a class="button" href={ templ.SafeURL(DocReviewPath(info.ID) + "/" + itoa(it.Number)) }>Revision { itoa(it.Number) }</a>
+				<span class={ "tag", docStateClass(it.State) }>{ DocStateLabel(it.State) }</span>
+				<span class="small">{ it.Author } · { it.Created } · { pluralLines(it.Changed) }</span>
+				if it.Note != "" {
+					<span class="small muted doc-note">{ it.Note }</span>
+				}
+			</li>
+		}
+	</ul>
+}
+
+// DocRevisionPage shows one revision as a diff against its base, with the
+// decisions the reader may give.
+templ DocRevisionPage(v PageView, d DocRevisionView) {
+	@page(v) {
+		<div class="review">
+			@reviewTabs(d.Tabs)
+			<h1>{ d.Info.Title }: revision { itoa(d.Item.Number) }</h1>
+			@docTabs(d.Info, d.Rights, "")
+			@notices(d.Error, d.Done)
+			<p class="ruling-meta small">
+				<span class={ "tag", docStateClass(d.Item.State) }>{ DocStateLabel(d.Item.State) }</span>
+				<span>By { d.Item.Author } on { d.Item.Created }</span>
+				if d.Base > 0 {
+					<span>Changes revision { itoa(d.Base) }</span>
+				}
+				if d.Replaces > 0 {
+					<a href={ templ.SafeURL(DocReviewPath(d.Info.ID) + "/" + itoa(d.Replaces)) }>Replaces revision { itoa(d.Replaces) }</a>
+				}
+				if d.ReplacedBy > 0 {
+					<a href={ templ.SafeURL(DocReviewPath(d.Info.ID) + "/" + itoa(d.ReplacedBy)) }>Replaced by revision { itoa(d.ReplacedBy) }</a>
+				}
+			</p>
+			if d.Item.Note != "" {
+				<p class="doc-note">{ d.Item.Note }</p>
+			}
+			for _, x := range d.Decisions {
+				<p class="small">
+					{ decisionLabel(x) }
+					if x.Note != "" {
+						: { x.Note }
+					}
+				</p>
+			}
+			if len(d.Stale) > 0 {
+				<div class="review-notice" role="status">
+					<p>Revision { itoa(d.Published) } was published after this suggestion started. Continue the edit from it to bring in these published changes, then publish the new revision:</p>
+					@hunks(d.Stale)
+				</div>
+			}
+			<section aria-labelledby="changes">
+				<h2 id="changes">Changes</h2>
+				if len(d.Hunks) == 0 {
+					<p class="small muted">No change against its base.</p>
+				}
+				@hunks(d.Hunks)
+			</section>
+			if d.CanPublish() || d.CanPromote() || d.CanWithdraw() || d.CanContinue() {
+				<section class="ruling-act" aria-labelledby="act">
+					<h2 id="act">Decide</h2>
+					<form class="queue-form" method="post" action={ templ.SafeURL(DocReviewPath(d.Info.ID) + "/" + itoa(d.Item.Number) + "/decide") }>
+						if d.CanPublish() || d.CanPromote() || d.CanWithdraw() {
+							<label>
+								Note
+								<textarea name="note" rows="2" placeholder="Optional. Say why."></textarea>
+							</label>
+						}
+						<div class="queue-actions">
+							if d.CanPublish() && len(d.Stale) == 0 {
+								<button type="submit" class="button primary" name="verdict" value="publish">Publish</button>
+							}
+							if d.CanPublish() {
+								<button type="submit" class="button" name="verdict" value="reject">Reject</button>
+							}
+							if d.CanPromote() {
+								<button type="submit" class="button primary" name="verdict" value="promote">Send to the reviewers</button>
+								<button type="submit" class="button" name="verdict" value="reject">Discard</button>
+							}
+							if d.CanWithdraw() && !d.CanPromote() {
+								<button type="submit" class="button" name="verdict" value="withdraw">Withdraw</button>
+							}
+							if d.CanContinue() {
+								<a class="button" href={ templ.SafeURL(DocReviewPath(d.Info.ID) + "/edit?from=" + itoa(d.Item.Number)) }>Continue the edit</a>
+							}
+						</div>
+					</form>
+				</section>
+			}
+		</div>
+	}
+}
+
+templ hunks(hs []rulings.Hunk) {
+	for _, h := range hs {
+		<pre class="line-diff">
+			for _, l := range h {
+				<span class={ "line", lineClass(l.Op) }><span class="line-no">{ lineNo(l) }</span>{ l.Op } { l.Text }</span>
+			}
+		</pre>
+	}
+}
+
+// DocEditPage is the edit form of the whole document, in Markdown. The
+// browser keeps the text as it is typed, like the other review forms.
+templ DocEditPage(v PageView, d DocEditView) {
+	@page(v) {
+		<div class="review">
+			@reviewTabs(d.Tabs)
+			<h1>Suggest an edit of the { d.Info.Title }</h1>
+			@docTabs(d.Info, d.Rights, "edit")
+			@notices(d.Error, "")
+			if d.From > 0 {
+				<p>
+					This edit starts from <a href={ templ.SafeURL(DocReviewPath(d.Info.ID) + "/" + itoa(d.From)) }>revision { itoa(d.From) }</a>.
+					if d.Replaces > 0 {
+						Your suggestion replaces it.
+					} else {
+						Your suggestion is a new one next to it.
+					}
+				</p>
+			}
+			if len(d.Stale) > 0 {
+				<div class="review-notice" role="status">
+					<p>These changes were published after revision { itoa(d.From) } started. The text below does not have them yet. Add them again if they still apply:</p>
+					@hunks(d.Stale)
+				</div>
+			}
+			<p class="small">
+				Edit the Markdown: <code>## Heading</code>, <code>**bold**</code>, <code>*italic*</code>, <code>* list item</code>, <code>[text](#heading-link)</code>. End a line with <code>\</code> to break it inside a paragraph. A bold timing point label such as <code>**P1a:**</code> gets the link target #P1a.
+			</p>
+			<form class="queue-form doc-edit" method="post" action={ templ.SafeURL(DocReviewPath(d.Info.ID) + "/edit") }>
+				<input type="hidden" name="base" value={ itoa(d.Base) }/>
+				<input type="hidden" name="from" value={ itoa(d.From) }/>
+				<input type="hidden" name="replaces" value={ itoa(d.Replaces) }/>
+				<label>
+					Text
+					<textarea name="body" rows="30" spellcheck="true" required>{ d.Body }</textarea>
+				</label>
+				<label>
+					Note for the reviewers
+					<textarea name="note" rows="2" placeholder="Say what you changed and why.">{ d.Note }</textarea>
+				</label>
+				if d.Rights.Agentic {
+					<label class="check">
+						<input type="checkbox" name="agentic" value="1"/>
+						Agentic proposal: only the agentic role sees it, until it goes to the reviewers
+					</label>
+				}
+				<div class="queue-actions">
+					<button type="submit" class="button primary">Submit the suggestion</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// DocExportPage shows the wikitext of the published document for its
+// Archon Arcana page, and the changes against the live page.
+templ DocExportPage(v PageView, d DocExportView) {
+	@page(v) {
+		<div class="review">
+			@reviewTabs(d.Tabs)
+			<h1>Export the { d.Info.Title }</h1>
+			@docTabs(d.Info, DocRights{}, "export")
+			<p>
+				The wikitext of revision { itoa(d.Published) }, for the <a href={ templ.SafeURL(d.PageURL) } rel="noopener" target="_blank">{ d.Info.AATitle }<span class="mk-sr"> (opens in a new tab)</span></a> page of Archon Arcana.
+			</p>
+			switch {
+				case !d.Live:
+					<p class="review-notice" role="status">Archon Arcana could not be read now, so the drift check is off. Try again later.</p>
+				case d.Missing:
+					<p class="review-notice" role="status">The page does not exist on Archon Arcana yet. Create it with the wikitext below.</p>
+				case len(d.Drift) == 0:
+					<p class="review-done" role="status">The live page is the same as the export.</p>
+				default:
+					<div class="review-notice" role="status">
+						<p>
+							The live page differs from the export. A "+" line is in the export only, and a "-" line is on Archon Arcana only.
+							If a "-" line is an edit that someone made on Archon Arcana, suggest it here first: the export overwrites it.
+						</p>
+						@hunks(d.Drift)
+					</div>
+			}
+			<ol class="small">
+				<li>Press "Copy the wikitext".</li>
+				<li>Open the <a href={ templ.SafeURL(d.EditURL) } rel="noopener" target="_blank">editor of { d.Info.AATitle }<span class="mk-sr"> (opens in a new tab)</span></a>, select all of its text, then paste.</li>
+				<li>Use "Show changes" to check the diff, then save.</li>
+			</ol>
+			<div class="queue-actions export-copy">
+				<button type="button" class="button primary" data-copy="export-text">Copy the wikitext</button>
+				<span class="small muted" data-copy-status role="status"></span>
+			</div>
+			<label class="export-label">
+				Wikitext
+				<textarea id="export-text" class="export-text" readonly rows="30" spellcheck="false">{ d.Text }</textarea>
+			</label>
+		</div>
+	}
+}

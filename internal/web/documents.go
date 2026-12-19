@@ -1,0 +1,248 @@
+package web
+
+import (
+	"time"
+
+	"github.com/dmikalova/keyforge-learn/internal/content"
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
+)
+
+// DocPagePath is the public page of a document.
+func DocPagePath(id string) string { return "/" + id }
+
+// DocReviewPath is the review of a document.
+func DocReviewPath(id string) string { return "/rulings/" + id }
+
+// TimingChartReviewPath is the review of the Comprehensive Timing Chart.
+var TimingChartReviewPath = DocReviewPath(rulings.DocTimingChart)
+
+// TabDocument is the tab of the document review.
+const TabDocument = "document"
+
+// DocRights are the rights of the reader on a document.
+type DocRights struct {
+	// Suggest writes a suggestion: a judge, an editor, a timing chart editor
+	// or the agentic role.
+	Suggest bool
+	// Publish publishes or rejects a suggestion: a timing chart editor.
+	Publish bool
+	// Agentic sees the agentic suggestions and promotes or discards them.
+	Agentic bool
+	// UserID is the reader, who withdraws their own suggestions.
+	UserID string
+}
+
+// DocPageView is the public page of a document.
+type DocPageView struct {
+	Info        rulings.DocumentInfo
+	Doc         content.RenderedDoc
+	Revision    int
+	PublishedAt string
+}
+
+// DocReviewView is the review page of a document.
+type DocReviewView struct {
+	Tabs        Tabs
+	Info        rulings.DocumentInfo
+	Rights      DocRights
+	Published   int
+	PublishedAt string
+	Waiting     []DocItem
+	History     []DocItem
+	Error, Done string
+}
+
+// DocItem is one revision in a list.
+type DocItem struct {
+	Number  int
+	State   string
+	Kind    string
+	Author  string
+	Note    string
+	Created string
+	// Changed is the number of changed lines against its base.
+	Changed int
+}
+
+// NewDocItem makes the list view of a revision.
+func NewDocItem(d rulings.Document, r rulings.DocRevision) DocItem {
+	it := DocItem{
+		Number: r.Number, State: r.State, Kind: r.Kind, Note: r.Note,
+		Author:  docAuthor(r),
+		Created: r.CreatedAt.UTC().Format(time.DateOnly),
+	}
+
+	if base, ok := d.Revision(r.Base); ok {
+		for _, h := range rulings.LineDiff(base.Body, r.Body, 0) {
+			for _, l := range h {
+				if l.Op != rulings.DiffSame {
+					it.Changed++
+				}
+			}
+		}
+	}
+
+	return it
+}
+
+func docAuthor(r rulings.DocRevision) string {
+	if r.AuthorName == "" {
+		return "the import"
+	}
+
+	return r.AuthorName
+}
+
+// DocRevisionView is the page of one revision.
+type DocRevisionView struct {
+	Tabs   Tabs
+	Info   rulings.DocumentInfo
+	Rights DocRights
+	Item   DocItem
+	// Base is the published revision that the revision changes.
+	Base int
+	// Published is the revision that is published now.
+	Published int
+	Hunks     []rulings.Hunk
+	// Stale has the changes that were published after Base, when the
+	// revision is open and its base is no longer the published text.
+	Stale      []rulings.Hunk
+	Decisions  []rulings.DocDecision
+	ReplacedBy int
+	Replaces   int
+	// Mine is true for the author of the revision.
+	Mine        bool
+	Error, Done string
+}
+
+// CanPublish reports whether the reader publishes or rejects the revision.
+func (v DocRevisionView) CanPublish() bool {
+	return v.Rights.Publish && v.Item.State == rulings.DocStateOpen
+}
+
+// CanPromote reports whether the reader promotes or discards the agentic
+// revision.
+func (v DocRevisionView) CanPromote() bool {
+	return v.Rights.Agentic && v.Item.State == rulings.DocStateAgentic
+}
+
+// CanWithdraw reports whether the reader withdraws the revision.
+func (v DocRevisionView) CanWithdraw() bool {
+	return v.Mine &&
+		(v.Item.State == rulings.DocStateOpen || v.Item.State == rulings.DocStateAgentic)
+}
+
+// CanContinue reports whether the reader starts an edit from the revision.
+func (v DocRevisionView) CanContinue() bool {
+	return v.Rights.Suggest &&
+		(v.Item.State == rulings.DocStateOpen || v.Item.State == rulings.DocStateAgentic)
+}
+
+// DocEditView is the edit form of a document.
+type DocEditView struct {
+	Tabs   Tabs
+	Info   rulings.DocumentInfo
+	Rights DocRights
+	Body   string
+	Base   int
+	// From is the open revision that the edit starts from, or 0.
+	From int
+	// Replaces is From when the edit takes its place: for its author, a
+	// timing chart editor, or the agentic role on an agentic revision.
+	Replaces int
+	// Stale has the changes that were published after the base of From.
+	Stale []rulings.Hunk
+	Note  string
+	Error string
+}
+
+// DocExportView is the Archon Arcana export of a document.
+type DocExportView struct {
+	Tabs      Tabs
+	Info      rulings.DocumentInfo
+	Published int
+	Text      string
+	EditURL   string
+	PageURL   string
+	// Live is false when Archon Arcana could not be read.
+	Live bool
+	// Missing is true when the page does not exist on Archon Arcana.
+	Missing bool
+	// Drift has the changes from the live page to the export.
+	Drift []rulings.Hunk
+}
+
+// DocStateLabel is the label of a revision state.
+func DocStateLabel(state string) string {
+	switch state {
+	case rulings.DocStateOpen:
+		return "Waiting for a timing chart editor"
+	case rulings.DocStateAgentic:
+		return "Agentic proposal"
+	case rulings.DocStatePublished:
+		return "Published"
+	case rulings.DocStateRejected:
+		return "Rejected"
+	case rulings.DocStateWithdrawn:
+		return "Withdrawn"
+	case rulings.DocStateReplaced:
+		return "Replaced"
+	default:
+		return state
+	}
+}
+
+// docStateClass maps a revision state to the ruling status colors.
+func docStateClass(state string) string {
+	switch state {
+	case rulings.DocStateOpen:
+		return "status-tag status-in_review"
+	case rulings.DocStateAgentic:
+		return "status-tag status-idea"
+	case rulings.DocStatePublished:
+		return "status-tag status-published"
+	default:
+		return "status-tag status-withdrawn"
+	}
+}
+
+// DocErrors are the error messages of the document forms, by code.
+var DocErrors = map[string]string{
+	"empty":     "The text is empty.",
+	"same":      "The text is the same as the published text.",
+	"stale":     "The published text changed after this suggestion started. Continue the edit from it, then submit again.",
+	"state":     "This suggestion is no longer open for that.",
+	"forbidden": "You do not have the role for that.",
+	"save":      "The change could not be saved. Try again.",
+}
+
+// DocDone are the messages after a form, by code.
+var DocDone = map[string]string{
+	"suggested": "Your suggestion is saved.",
+	"publish":   "The suggestion is published.",
+	"reject":    "The suggestion is rejected.",
+	"withdraw":  "The suggestion is withdrawn.",
+	"promote":   "The suggestion is now open for the timing chart editors.",
+}
+
+func decisionLabel(d rulings.DocDecision) string {
+	verb := map[string]string{
+		rulings.DocPublish: "Published", rulings.DocReject: "Rejected",
+		rulings.DocWithdraw: "Withdrawn", rulings.DocPromote: "Sent to the reviewers",
+	}[d.Verdict]
+
+	name := d.ReviewerName
+	if name == "" {
+		name = "unknown"
+	}
+
+	return verb + " by " + name + " on " + d.CreatedAt.UTC().Format(time.DateOnly)
+}
+
+func pluralLines(n int) string {
+	if n == 1 {
+		return "1 changed line"
+	}
+
+	return itoa(n) + " changed lines"
+}
