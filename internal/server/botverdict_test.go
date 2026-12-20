@@ -15,7 +15,11 @@ import (
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
+// fakeDiscordUsers are the users of the login service by Discord account.
+// A key with noDiscord in front is a user without a Discord account.
 type fakeDiscordUsers map[string]client.ServiceUser
+
+const noDiscord = "no-discord:"
 
 func (f fakeDiscordUsers) DiscordUser(
 	_ context.Context, secret, id string,
@@ -55,22 +59,24 @@ func (f fakeDiscordUsers) RoleUsers(
 	return users, nil
 }
 
-func (f fakeDiscordUsers) DiscordAccounts(
-	_ context.Context, secret, role string,
-) ([]string, error) {
+func (f fakeDiscordUsers) UserByID(
+	_ context.Context, secret, userID string,
+) (client.ServiceUser, error) {
 	if secret != "login-key" {
-		return nil, http.ErrNoCookie
+		return client.ServiceUser{}, http.ErrNoCookie
 	}
 
-	var ids []string
+	for discordID, u := range f {
+		if u.ID == userID {
+			if !strings.HasPrefix(discordID, noDiscord) {
+				u.DiscordID = discordID
+			}
 
-	for id, u := range f {
-		if u.HasRole(role) {
-			ids = append(ids, id)
+			return u, nil
 		}
 	}
 
-	return ids, nil
+	return client.ServiceUser{}, client.ErrNoUser
 }
 
 func TestBotVerdict(t *testing.T) {

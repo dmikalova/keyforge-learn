@@ -86,7 +86,9 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 
-	if _, ok := s.accounts.get(ctx, s)[u.ID]; ok && sv.Reviewer {
+	if live, lerr := s.users.get(ctx, s, u.ID); lerr != nil {
+		s.log.Warn("read the Discord account", "error", lerr)
+	} else if live.DiscordID != "" && sv.Reviewer {
 		sv.Discord = true
 		sv.Follow, err = s.rulings.DiscordFollow(ctx, u.ID)
 	}

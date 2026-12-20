@@ -506,9 +506,10 @@ const (
 )
 
 // reviewerAccounts are the Discord accounts of the test reviewers: u1, the
-// judge of token, signs in with Discord.
+// user of token, signs in with Discord. The login service gives u1 every
+// role, so the token picks the roles of a test.
 var reviewerAccounts = fakeDiscordUsers{
-	"d-u1": {ID: "u1", Roles: []string{client.RoleCodexJudge}},
+	"d-u1": {ID: "u1", Roles: client.Roles, Admin: true},
 }
 
 func reviewHandler(t *testing.T, store Rulings) (http.Handler, ed25519.PrivateKey) {
@@ -1862,5 +1863,45 @@ func TestSettingsAccess(t *testing.T) {
 	if rec := getAs(h, "/overview", ""); rec.Code != http.StatusOK ||
 		!bytes.Contains(rec.Body.Bytes(), []byte(">Sign in<")) {
 		t.Errorf("overview signed out: %d", rec.Code)
+	}
+}
+
+func TestLiveRoles(t *testing.T) {
+	c, err := content.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	login := fakeDiscordUsers{"d-u1": {ID: "u1", Roles: []string{client.RoleCodexViewer}}}
+	h := New(Options{
+		Content: c, PreviewImages: blankImage, Rulings: fakeRulings{follows: &[]string{}},
+		Auth:        client.New(client.Config{Keys: client.StaticKeys{"k1": pub}}),
+		LoginSecret: "login-key", DiscordUsers: login,
+	}).Handler()
+	judge := token(t, priv, client.RoleCodexJudge)
+	follow := url.Values{"follow": {"on"}}
+
+	// The token is a judge, but the login service took the role away.
+	if rec := postAs(
+		h,
+		"/settings/discord",
+		judge,
+		follow,
+		"same-origin",
+	); rec.Code != http.StatusForbidden {
+		t.Errorf("a role that login took away: %d", rec.Code)
+	}
+
+	delete(login, "d-u1")
+
+	rec := postAs(h, "/settings/discord", judge, follow, "same-origin")
+	if rec.Code != http.StatusSeeOther ||
+		!strings.Contains(rec.Header().Get("Location"), "error=roles") {
+		t.Errorf("a failed check: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 }

@@ -70,6 +70,7 @@ var QueueErrors = map[string]string{
 	"cards":    "No card has one of the titles in the cards field. Check the spelling.",
 	"empty":    "Write the text of the ruling.",
 	"comment":  "Write why the ruling needs a review.",
+	"roles":    "Your roles could not be checked, so nothing changed. Send it again.",
 	"original": "The original ruling was not found. Paste its link or its ID, and not a deleted ruling or this ruling.",
 }
 

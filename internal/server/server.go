@@ -100,7 +100,7 @@ type Server struct {
 	agentics  Agentics
 	// aaForget drops the kept live source of a page after a save.
 	aaForget func(key string)
-	accounts discordAccounts
+	users    liveUsers
 	docs     Documents
 	// timing is the published Comprehensive Timing Chart, or nil.
 	timing atomic.Pointer[docState]
@@ -113,7 +113,7 @@ type Server struct {
 // of a role and the users of a role: client.Client does.
 type DiscordUsers interface {
 	DiscordUser(ctx context.Context, secret, discordID string) (client.ServiceUser, error)
-	DiscordAccounts(ctx context.Context, secret, role string) ([]string, error)
+	UserByID(ctx context.Context, secret, userID string) (client.ServiceUser, error)
 	RoleUsers(ctx context.Context, secret, role string) ([]client.ServiceUser, error)
 }
 

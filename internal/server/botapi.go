@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -407,77 +406,56 @@ func (s *Server) assessmentList(
 	return out, nil
 }
 
-// accountsFor is how long the bot API keeps the Discord accounts.
-const accountsFor = 10 * time.Minute
+// usersFor is how long the server keeps a user of the login service.
+const usersFor = 5 * time.Minute
 
-// discordAccounts keeps the Discord account of each judge and editor, by
-// login user ID.
-type discordAccounts struct {
-	mu     sync.Mutex
-	byUser map[string]string
-	at     time.Time
+// liveUsers keeps the users of the login service with their roles and their
+// Discord account, by user ID.
+type liveUsers struct {
+	mu   sync.Mutex
+	byID map[string]liveUser
 }
 
-// get returns the Discord account of each judge and editor by user ID.
-// After a failed read it keeps the last map.
-func (d *discordAccounts) get(ctx context.Context, s *Server) map[string]string {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-
-	if d.byUser != nil && time.Since(d.at) < accountsFor {
-		return d.byUser
-	}
-
-	m, err := s.readAccounts(ctx)
-	if err != nil {
-		s.log.Warn("list the Discord accounts of the reviewers", "error", err)
-
-		if d.byUser == nil {
-			return map[string]string{}
-		}
-
-		return d.byUser
-	}
-
-	d.byUser, d.at = m, time.Now()
-
-	return m
+type liveUser struct {
+	u  client.ServiceUser
+	at time.Time
 }
 
-// readAccounts finds the user of the Discord account of each judge and
-// editor.
-func (s *Server) readAccounts(ctx context.Context) (map[string]string, error) {
-	out := map[string]string{}
-
-	// Without the login secret the service API refuses: ask nothing.
+// get returns a user with the roles of the login service, from the cache
+// when it is younger than usersFor. After a failed read it keeps the last
+// user. Without the login secret it returns a user with no roles.
+func (c *liveUsers) get(ctx context.Context, s *Server, id string) (client.ServiceUser, error) {
 	if s.loginKey == "" {
-		return out, nil
-	}
-	seen := map[string]bool{}
-
-	for _, role := range reviewRoles {
-		accounts, err := s.discord.DiscordAccounts(ctx, s.loginKey, role)
-		if err != nil {
-			return nil, fmt.Errorf("list the Discord accounts of %s: %w", role, err)
-		}
-
-		for _, a := range accounts {
-			if seen[a] {
-				continue
-			}
-
-			seen[a] = true
-
-			u, err := s.discord.DiscordUser(ctx, s.loginKey, a)
-			if err != nil {
-				return nil, fmt.Errorf("find the user of a Discord account: %w", err)
-			}
-
-			out[u.ID] = a
-		}
+		return client.ServiceUser{ID: id}, nil
 	}
 
-	return out, nil
+	c.mu.Lock()
+	old, ok := c.byID[id]
+	c.mu.Unlock()
+
+	if ok && time.Since(old.at) < usersFor {
+		return old.u, nil
+	}
+
+	u, err := s.discord.UserByID(ctx, s.loginKey, id)
+	if err != nil {
+		if ok {
+			return old.u, nil
+		}
+
+		return client.ServiceUser{}, err
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.byID == nil {
+		c.byID = map[string]liveUser{}
+	}
+
+	c.byID[id] = liveUser{u: u, at: time.Now()}
+
+	return u, nil
 }
 
 // followers returns the Discord accounts of the reviewers who turned the
@@ -490,12 +468,18 @@ func (s *Server) followers(ctx context.Context) []string {
 		return []string{}
 	}
 
-	accounts := s.accounts.get(ctx, s)
 	ids := []string{}
 
-	for _, u := range users {
-		if a, ok := accounts[u]; ok {
-			ids = append(ids, a)
+	for _, id := range users {
+		u, err := s.users.get(ctx, s, id)
+		if err != nil {
+			s.log.Warn("read a Discord follower", "error", err)
+
+			continue
+		}
+
+		if u.DiscordID != "" && slices.ContainsFunc(reviewRoles, u.HasRole) {
+			ids = append(ids, u.DiscordID)
 		}
 	}
 

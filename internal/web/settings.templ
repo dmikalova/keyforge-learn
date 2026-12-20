@@ -97,8 +97,10 @@ templ settingsServers(servers []ServerItem) {
 templ settingsRoles(s SettingsView) {
 	<section id="roles">
 		<h2>Roles</h2>
+		<p>A role comes from an admin, or from a Discord role of a linked Discord server. A Discord role can give the viewer, proposer, agentic reviewer and judge roles. The editor roles come only from an admin. The lists below show only the roles from an admin.</p>
 		<p class="small">
 			<a class="button" href={ templ.SafeURL(adminRolesURL) }>Give or take a role</a>
+			<a class="button" href={ templ.SafeURL(adminRolesURL + "#discord") }>Link Discord roles</a>
 		</p>
 		if s.RolesError {
 			<p class="review-notice" role="status">The login service did not give the members now. Try again later.</p>

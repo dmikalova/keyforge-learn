@@ -181,10 +181,17 @@ func (s *Server) switchServer(w http.ResponseWriter, r *http.Request) {
 // backToForm sends a form post without a signed-in user back to the page of
 // the form, through the token refresh or the sign-in. A bare 401 would
 // lose the page, and learn.js keeps the text of the form for the return.
+// A post of a signed-in user gets the roles at the time of the post.
 func (s *Server) backToForm(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || client.UserFrom(r.Context()) != nil {
+		if r.Method != http.MethodPost {
 			next.ServeHTTP(w, r)
+
+			return
+		}
+
+		if client.UserFrom(r.Context()) != nil {
+			s.withLiveRoles(w, r, next)
 
 			return
 		}
@@ -196,6 +203,47 @@ func (s *Server) backToForm(next http.Handler) http.Handler {
 			http.Redirect(w, r, s.auth.SignInURL(ret), http.StatusSeeOther)
 		}
 	})
+}
+
+// withLiveRoles serves a post with only the token roles that the login
+// service still gives. The roles in the token can be 15 minutes old, and a
+// Discord role can end at any time (login ADR 0007). A new role waits for
+// the next token. Without the login secret the token roles stay.
+func (s *Server) withLiveRoles(w http.ResponseWriter, r *http.Request, next http.Handler) {
+	if s.loginKey == "" {
+		next.ServeHTTP(w, r)
+
+		return
+	}
+
+	u := *client.UserFrom(r.Context())
+
+	live, err := s.discord.UserByID(r.Context(), s.loginKey, u.ID)
+	if err != nil {
+		s.log.Warn("check the roles of a post", "error", err)
+
+		// The error in the query keeps the draft of learn.js for a retry.
+		back, perr := url.Parse(formPage(r))
+		if perr != nil {
+			http.Error(w, web.QueueErrors["roles"], http.StatusServiceUnavailable)
+
+			return
+		}
+
+		q := back.Query()
+		q.Set("error", "roles")
+		back.RawQuery = q.Encode()
+		http.Redirect(w, r, back.String(), http.StatusSeeOther)
+
+		return
+	}
+
+	u.Roles = slices.DeleteFunc(
+		slices.Clone(u.Roles),
+		func(r string) bool { return !live.HasRole(r) },
+	)
+	u.Admin = u.Admin && live.Admin
+	next.ServeHTTP(w, r.WithContext(client.WithUser(r.Context(), &u)))
 }
 
 // formPage is the absolute URL of the page that posted a form: the referrer

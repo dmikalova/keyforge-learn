@@ -51,6 +51,11 @@ stub in `accountStubs` for a new live URL of a page.
 - **The review is behind a role.** Codex (`codex.keyforge.cards`, the `/review` pages) uses
   `client.RequireRole` of login. It sends `no-store` and `noindex`, so use
   `renderPrivate`, not `render`. Without a database URL it answers 503.
+- **A post checks the roles again.** `backToForm` asks the login service
+  (`UserByID`) and keeps only the token roles that login still gives. A
+  Discord role can give a Codex role and can end at any time (login ADR
+  0007). A failed check goes back to the form with `error=roles`, so
+  learn.js keeps the draft.
 - **A verdict is on one revision.** `ruling_reviews` keeps each verdict
   with its revision number and role. A draft needs 2 judge approvals of
   its newest revision, then any editor publishes it, also the author or a
