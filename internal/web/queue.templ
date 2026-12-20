@@ -6,8 +6,8 @@ import "github.com/dmikalova/keyforge-learn/internal/rulings"
 // verdict form.
 templ QueuePage(v PageView, q QueueView) {
 	@page(v) {
-		<div class="review">
-			@reviewTabs(q.Tabs)
+		@codexNav(q.Tabs, "", nil) {
+			<div class="review">
 			<h1>Review draft rulings</h1>
 			@notices(q.Error, q.Done)
 			if q.Done != "" && rulings.IsUUID(q.Last) {
@@ -21,7 +21,8 @@ templ QueuePage(v PageView, q QueueView) {
 				</p>
 				@rulingDetail(q.Ruling, "queue")
 			}
-		</div>
+			</div>
+		}
 	}
 }
 

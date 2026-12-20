@@ -1,7 +1,6 @@
 package web
 
 import (
-	"github.com/dmikalova/mklv-ui/layout"
 	"github.com/dmikalova/mklv-ui/icons"
 
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
@@ -29,19 +28,13 @@ templ DocPage(v PageView, d DocPageView) {
 	}
 }
 
-// docTabs are the links between the pages of the document review.
-templ docTabs(info rulings.DocumentInfo, rights DocRights, current string) {
-	@layout.Tabs(docTabBar(info, rights, current))
-}
-
 // DocReviewPage lists the suggestions that wait and the history of a
 // document.
 templ DocReviewPage(v PageView, d DocReviewView) {
 	@page(v) {
-		<div class="review">
-			@reviewTabs(d.Tabs)
+		@codexNav(d.Tabs, TabDocument, docNav(d.Info, d.Rights, "review")) {
+			<div class="review">
 			<h1>{ d.Info.Title }</h1>
-			@docTabs(d.Info, d.Rights, "review")
 			@notices(d.Error, d.Done)
 			<p>
 				Revision { itoa(d.Published) } is published, since { d.PublishedAt }.
@@ -59,7 +52,8 @@ templ DocReviewPage(v PageView, d DocReviewView) {
 				<h2 id="history">History</h2>
 				@docList(d.Info, d.History)
 			</section>
-		</div>
+			</div>
+		}
 	}
 }
 
@@ -82,10 +76,9 @@ templ docList(info rulings.DocumentInfo, items []DocItem) {
 // decisions the reader may give.
 templ DocRevisionPage(v PageView, d DocRevisionView) {
 	@page(v) {
-		<div class="review">
-			@reviewTabs(d.Tabs)
+		@codexNav(d.Tabs, TabDocument, docNav(d.Info, d.Rights, "")) {
+			<div class="review">
 			<h1>{ d.Info.Title }: revision { itoa(d.Item.Number) }</h1>
-			@docTabs(d.Info, d.Rights, "")
 			@notices(d.Error, d.Done)
 			<p class="ruling-meta small">
 				<span class={ "tag", docStateClass(d.Item.State) }>{ DocStateLabel(d.Item.State) }</span>
@@ -155,7 +148,8 @@ templ DocRevisionPage(v PageView, d DocRevisionView) {
 					</form>
 				</section>
 			}
-		</div>
+			</div>
+		}
 	}
 }
 
@@ -173,10 +167,9 @@ templ hunks(hs []rulings.Hunk) {
 // browser keeps the text as it is typed, like the other review forms.
 templ DocEditPage(v PageView, d DocEditView) {
 	@page(v) {
-		<div class="review">
-			@reviewTabs(d.Tabs)
+		@codexNav(d.Tabs, TabDocument, docNav(d.Info, d.Rights, "edit")) {
+			<div class="review">
 			<h1>Suggest an edit of the { d.Info.Title }</h1>
-			@docTabs(d.Info, d.Rights, "edit")
 			@notices(d.Error, "")
 			if d.From > 0 {
 				<p>
@@ -246,7 +239,8 @@ templ DocEditPage(v PageView, d DocEditView) {
 					}
 				</section>
 			}
-		</div>
+			</div>
+		}
 	}
 }
 
@@ -254,10 +248,9 @@ templ DocEditPage(v PageView, d DocEditView) {
 // Archon Arcana page, and the changes against the live page.
 templ DocExportPage(v PageView, d DocExportView) {
 	@page(v) {
-		<div class="review">
-			@reviewTabs(d.Tabs)
+		@codexNav(d.Tabs, TabDocument, docNav(d.Info, DocRights{}, "export")) {
+			<div class="review">
 			<h1>Export the { d.Info.Title }</h1>
-			@docTabs(d.Info, DocRights{}, "export")
 			@notices(d.Error, d.Done)
 			<p>
 				The wikitext of revision { itoa(d.Published) }, for the <a href={ templ.SafeURL(d.PageURL) } rel="noopener" target="_blank">{ d.Info.AATitle }<span class="mk-sr"> (opens in a new tab)</span></a> page of Archon Arcana.
@@ -278,7 +271,8 @@ templ DocExportPage(v PageView, d DocExportView) {
 				Wikitext
 				<textarea id="export-text" class="export-text" readonly rows="30" spellcheck="false">{ d.Text }</textarea>
 			</label>
-		</div>
+			</div>
+		}
 	}
 }
 
@@ -325,10 +319,9 @@ templ aaSaveDialog(a AASave) {
 // chart, which learn builds from the rulebook appendix.
 templ TimingChartExportPage(v PageView, d DocExportView) {
 	@page(v) {
-		<div class="review">
-			@reviewTabs(d.Tabs)
+		@codexNav(d.Tabs, TabExport, exportNav(d.Info.ID)) {
+			<div class="review">
 			<h1>Export the Timing Chart</h1>
-			@exportLinks(d.Info.ID)
 			@notices(d.Error, d.Done)
 			<p>
 				The rulebook is the source of the <a href={ templ.SafeURL(d.PageURL) } rel="noopener" target="_blank">{ d.Info.AATitle }<span class="mk-sr"> (opens in a new tab)</span></a> page of Archon Arcana and of its glossary entry.
@@ -345,7 +338,8 @@ templ TimingChartExportPage(v PageView, d DocExportView) {
 				Wikitext
 				<textarea id="export-text" class="export-text" readonly rows="30" spellcheck="false">{ d.Text }</textarea>
 			</label>
-		</div>
+			</div>
+		}
 	}
 }
 

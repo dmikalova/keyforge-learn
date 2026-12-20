@@ -1277,7 +1277,10 @@ func TestNewRuling(t *testing.T) {
 
 	if rec := getAs(h, "/new", judge); rec.Code != http.StatusOK ||
 		!bytes.Contains(rec.Body.Bytes(), []byte("New proposal")) ||
-		!bytes.Contains(rec.Body.Bytes(), []byte(`aria-current="page">New proposal`)) {
+		!bytes.Contains(
+			rec.Body.Bytes(),
+			[]byte(`aria-current="page"><span class="mk-sidenav-label">New proposal`),
+		) {
 		t.Fatalf("form %d", rec.Code)
 	}
 

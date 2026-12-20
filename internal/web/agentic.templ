@@ -8,8 +8,8 @@ import (
 // role sees them, until a promotion sends one to the reviewers.
 templ AgenticPage(v PageView, a AgenticView) {
 	@page(v) {
-		<div class="review">
-			@reviewTabs(a.Tabs)
+		@codexNav(a.Tabs, "", nil) {
+			<div class="review">
 			<h1>Agentic proposals</h1>
 			<p>
 				An agent wrote these proposals. Nobody else sees them. Promote a proposal to send it to the reviewers as your proposal, or discard it.
@@ -29,7 +29,8 @@ templ AgenticPage(v PageView, a AgenticView) {
 					}
 				</section>
 			}
-		</div>
+			</div>
+		}
 	}
 }
 

@@ -1,7 +1,6 @@
 package web
 
 import (
-	"github.com/dmikalova/mklv-ui/layout"
 	"strings"
 
 	"github.com/dmikalova/login/client"
@@ -13,8 +12,8 @@ import (
 // every matching ruling with its full text, on one page.
 templ ReviewPage(v PageView, l ReviewList) {
 	@page(v) {
-		<div class="review">
-			@reviewTabs(l.Tabs)
+		@codexNav(l.Tabs, "", nil) {
+			<div class="review">
 			<h1>Codex</h1>
 			@notices("", l.Done)
 			@overview(l)
@@ -80,7 +79,8 @@ templ ReviewPage(v PageView, l ReviewList) {
 					</li>
 				}
 			</ol>
-		</div>
+			</div>
+		}
 	}
 }
 
@@ -159,12 +159,13 @@ templ privacy() {
 // review of the signed-in user and the history.
 templ RulingPage(v PageView, r RulingView) {
 	@page(v) {
-		<div class="review">
-			@reviewTabs(r.Tabs)
+		@codexNav(r.Tabs, "", nil) {
+			<div class="review">
 			<h1>{ r.Item.Heading() }</h1>
 			@notices(r.Error, r.Done)
 			@rulingDetail(r, "ruling")
-		</div>
+			</div>
+		}
 	}
 }
 
@@ -333,19 +334,13 @@ templ revisionBody(rev RevisionItem) {
 	@cardImages(rev.Cards)
 }
 
-// exportLinks are the links to the export of each Archon Arcana page.
-templ exportLinks(current string) {
-	@layout.Tabs(exportTabBar(current))
-}
-
 // GlossaryExportPage shows the source of each glossary page that differs
 // from the published rule, ready to paste into the wiki editor.
 templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 	@page(v) {
-		<div class="review">
-			@reviewTabs(e.Tabs)
+		@codexNav(e.Tabs, TabExport, exportNav(rulings.PageGlossary)) {
+			<div class="review">
 			<h1>Export to Archon Arcana</h1>
-			@exportLinks(rulings.PageGlossary)
 			if e.Missing {
 				<p class="review-notice" role="status">No import saved the glossary pages yet. Run the rulings import with -write.</p>
 			} else {
@@ -378,7 +373,8 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 					</section>
 				}
 			}
-		</div>
+			</div>
+		}
 	}
 }
 
@@ -386,10 +382,9 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 // rulings, ready to paste into the wiki editor.
 templ ExportPage(v PageView, e ExportView) {
 	@page(v) {
-		<div class="review">
-			@reviewTabs(e.Tabs)
+		@codexNav(e.Tabs, TabExport, exportNav(e.Page.Key)) {
+			<div class="review">
 			<h1>Export to Archon Arcana</h1>
-			@exportLinks(e.Page.Key)
 			if e.Missing {
 				<p class="review-notice" role="status">No import saved this page yet. Run the rulings import with -write.</p>
 			} else {
@@ -452,7 +447,8 @@ templ ExportPage(v PageView, e ExportView) {
 					<textarea id="export-text" class="export-text" readonly rows="30" spellcheck="false" aria-label="Wikitext">{ e.Text }</textarea>
 				</details>
 			}
-		</div>
+			</div>
+		}
 	}
 }
 

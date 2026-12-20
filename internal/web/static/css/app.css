@@ -2605,3 +2605,8 @@ ol.steps li::before {
 .agentic-text dt {
   font-weight: 600;
 }
+
+/* Codex pages keep the whole width right of the side navigation. */
+.mk-sidenav-layout {
+  --mk-sidenav-max: none;
+}

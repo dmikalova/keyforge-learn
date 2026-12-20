@@ -2,18 +2,20 @@ package web
 
 import "github.com/dmikalova/mklv-ui/layout"
 
-// reviewTabs are the tabs of the rulings pages, at the top of each one.
-// Only an admin sees the servers tab. A ruling page has no current tab.
-templ reviewTabs(t Tabs) {
-	@layout.Tabs(codexTabBar(t))
+// codexNav shows a Codex page right of the side navigation of Codex. sub
+// are the pages under the link under, such as the pages of a document.
+templ codexNav(t Tabs, under string, sub []layout.NavLink) {
+	@layout.WithSideNav(codexSideNav(t, under, sub)) {
+		{ children... }
+	}
 }
 
 // ServersPage lists the Discord servers of the bot, with the switch of the
 // assessments posts of each one.
 templ ServersPage(v PageView, t Tabs, servers []ServerItem) {
 	@page(v) {
-		<div class="review">
-			@reviewTabs(t)
+		@codexNav(t, "", nil) {
+			<div class="review">
 			<h1>Discord servers</h1>
 			<p>
 				The bot posts the rulings that wait for review in the forum channel named <code>assessments</code> of each server that is on. It posts at most 10 at a time and checks once a minute. A server needs the forum and must let the bot post in it.
@@ -43,6 +45,7 @@ templ ServersPage(v PageView, t Tabs, servers []ServerItem) {
 					</li>
 				}
 			</ul>
-		</div>
+			</div>
+		}
 	}
 }

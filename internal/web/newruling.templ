@@ -3,8 +3,8 @@ package web
 // NewRulingPage is the form of a new ruling proposal.
 templ NewRulingPage(v PageView, n NewRulingView) {
 	@page(v) {
-		<div class="review">
-			@reviewTabs(n.Tabs)
+		@codexNav(n.Tabs, "", nil) {
+			<div class="review">
 			<h1>New proposal</h1>
 			<p class="muted small">The ruling starts as a draft. It needs 2 judge approvals, then an editor who did not write it publishes it. The KF Cards bot posts it in the Discord assessments forum.</p>
 			@notices(n.Error, "")
@@ -40,7 +40,8 @@ templ NewRulingPage(v PageView, n NewRulingView) {
 					<button type="submit" class="button primary">Save the draft</button>
 				</div>
 			</form>
-		</div>
+			</div>
+		}
 	}
 }
 
