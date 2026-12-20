@@ -200,10 +200,18 @@ templ DocEditPage(v PageView, d DocEditView) {
 					@hunks(d.Stale)
 				</div>
 			}
-			<p class="small">
-				Edit the Markdown: <code>## Heading</code>, <code>**bold**</code>, <code>*italic*</code>, <code>* list item</code>, <code>[text](#heading-link)</code>. End a line with <code>\</code> to break it inside a paragraph. A bold timing point label such as <code>**P1a:**</code> gets the link target #P1a.
-				A footnote is <code>[^1]</code> in the text and <code>[^1]: The note.</code> on its own line. <code>[Ghostly Hand](ruling:Ghostly_Hand)</code> links to the rulings of a card or a rule: the glossary entry here, the page on Archon Arcana.
-			</p>
+			<p class="small">The text is Markdown:</p>
+			<ul class="small doc-hints">
+				<li>Heading: <code>## § 4 — Play a Card</code></li>
+				<li>Timing point: <code>**P1a: Repeat Eligibility Check**</code> gets the link target #P1a.</li>
+				<li>Bold: <code>**bold**</code></li>
+				<li>Italic: <code>*italic*</code></li>
+				<li>List item: <code>* Each creature in the fight…</code></li>
+				<li>Line break inside a paragraph: end the line with <code>\</code></li>
+				<li>Link to a part of the chart: <code>[see D2](#D2)</code></li>
+				<li>Link to the rulings of a card or a rule: <code>[Ghostly Hand](ruling:Ghostly_Hand)</code></li>
+				<li>Footnote: <code>[^1]</code> in the text, and <code>[^1]: The note.</code> on its own line</li>
+			</ul>
 			<form class="queue-form doc-edit" method="post" action={ templ.SafeURL(DocReviewPath(d.Info.ID) + "/edit") }>
 				<input type="hidden" name="base" value={ itoa(d.Base) }/>
 				<input type="hidden" name="from" value={ itoa(d.From) }/>

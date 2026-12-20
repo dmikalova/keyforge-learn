@@ -2452,17 +2452,6 @@ ol.steps li::before {
   scroll-margin-top: calc(var(--mk-top, 4rem) + 0.5rem);
 }
 
-/* The highlight starts a little left of the text, so the indent sets
-   --tp-indent and the highlight takes the pad from the margin. */
-.doc-body :target,
-.doc-body .is-target {
-  margin-left: calc(var(--tp-indent, 0rem) - 0.5rem);
-  padding-inline: 0.5rem;
-  border-radius: var(--radius);
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-}
-
 /* The indent of a timing point, its subpoints and its text. */
 .doc-body .tp-1 {
   --tp-indent: 1.25rem;
@@ -2480,6 +2469,18 @@ ol.steps li::before {
 .doc-body .tp-2,
 .doc-body .tp-3 {
   margin-left: var(--tp-indent);
+}
+
+/* The highlight of the marked part starts a little left of the text: the
+   indent sets --tp-indent and the highlight takes its pad from the margin.
+   It comes after the indent rules, which have the same weight. learn.js
+   marks one part at a time, so it is a class and not :target. */
+.doc-body .is-target {
+  margin-left: calc(var(--tp-indent, 0rem) - 0.5rem);
+  padding-inline: 0.5rem;
+  border-radius: var(--radius);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
 }
 
 .doc-body p.tp {

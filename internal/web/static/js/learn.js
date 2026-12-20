@@ -1118,6 +1118,12 @@
     return el;
   };
 
+  // A heading link of the contents changes the hash, and a link button the
+  // path, so the mark follows both and only one part is marked.
+  const fromHash = () => mark(decodeURIComponent(location.hash.slice(1)));
+  addEventListener("hashchange", fromHash);
+  if (location.hash) fromHash();
+
   const target = doc.dataset.docTarget;
   const el = target && !location.hash ? mark(target) : null;
   if (el) {
