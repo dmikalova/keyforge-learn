@@ -50,11 +50,10 @@ var (
 // docState is the published text of a document, rendered for its page and
 // the glossary.
 type docState struct {
-	info        rulings.DocumentInfo
-	revision    int
-	publishedAt time.Time
-	rendered    content.RenderedDoc
-	entries     []content.Entry
+	info     rulings.DocumentInfo
+	revision int
+	rendered content.RenderedDoc
+	entries  []content.Entry
 }
 
 // RefreshDocuments reads the published documents and renders a new one.
@@ -99,7 +98,7 @@ func (s *Server) RefreshDocuments(ctx context.Context) {
 	}
 
 	s.timing.Store(&docState{
-		info: info, revision: cur.Number, publishedAt: d.PublishedAt,
+		info: info, revision: cur.Number,
 		rendered: rendered, entries: entries,
 	})
 	s.log.Info("rendered the document", "document", info.ID, "revision", cur.Number)
@@ -137,10 +136,7 @@ func (s *Server) docPage(w http.ResponseWriter, r *http.Request) {
 	d := st.rendered
 	d.HTML = web.Expand(d.HTML, s.snapshot())
 
-	view := web.DocPageView{
-		Info: st.info, Doc: d, Revision: st.revision,
-		PublishedAt: st.publishedAt.UTC().Format(time.DateOnly),
-	}
+	view := web.DocPageView{Info: st.info, Doc: d}
 
 	v := s.view(
 		r,
@@ -424,6 +420,12 @@ func (s *Server) docSuggest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if r.PostFormValue("preview") != "" {
+		s.docPreview(w, r, d, body)
+
+		return
+	}
+
 	if body == normalizeBody(cur.Body) {
 		back("same")
 
@@ -460,6 +462,47 @@ func (s *Server) docSuggest(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.Redirect(w, r, base+"/"+strconv.Itoa(n)+"?done=suggested", http.StatusSeeOther)
 	}
+}
+
+// docPreview shows the edit form again with the rendered text, its changed
+// items marked, and the changed lines against the published text.
+func (s *Server) docPreview(
+	w http.ResponseWriter,
+	r *http.Request,
+	d rulings.Document,
+	body string,
+) {
+	cur, _ := d.Current()
+	from, _ := strconv.Atoi(r.PostFormValue("from"))
+	replaces, _ := strconv.Atoi(r.PostFormValue("replaces"))
+
+	view := web.DocEditView{
+		Tabs: docTabs(r), Info: d.Info, Rights: docRights(r), Body: body, Base: cur.Number,
+		From: from, Replaces: replaces, Note: r.PostFormValue("note"), Previewed: true,
+		Changes: rulings.LineDiff(normalizeBody(cur.Body), body, diffContext),
+	}
+
+	changed := map[int]bool{}
+	for _, h := range view.Changes {
+		for _, l := range h {
+			if l.Op == rulings.DiffInsert {
+				changed[l.New] = true
+			}
+		}
+	}
+
+	rendered, err := content.RenderDocumentChanges(body, web.DocPagePath(d.Info.ID), changed)
+	if err != nil {
+		s.log.Error("render the preview", "error", err)
+		http.Error(w, "the preview could not be rendered", http.StatusInternalServerError)
+
+		return
+	}
+
+	view.Preview = web.Expand(rendered.Intro+rendered.HTML, s.snapshot())
+
+	v := s.view(r, "Suggest an edit", "", "")
+	s.renderPrivate(w, r, web.DocEditPage(v, view))
 }
 
 // normalizeBody keeps the line ends of a form post as \n, with one at the

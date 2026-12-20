@@ -101,3 +101,24 @@ func TestDocumentAnchors(t *testing.T) {
 		t.Error("no overview anchor")
 	}
 }
+
+func TestRenderDocumentNotes(t *testing.T) {
+	md := "# T\n\n## A\n\n**P1: Play**[^1] [Ghostly Hand](ruling:Ghostly_Hand).\n\n[^1]: A note.\n"
+
+	d, err := RenderDocument(md, "/doc")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	page := string(d.HTML)
+	for _, want := range []string{`href="/glossary#ghostly-hand"`, `class="footnotes"`, `href="#fn:1"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page has no %q:\n%s", want, page)
+		}
+	}
+
+	sec := string(d.Sections[0].HTML)
+	if !strings.Contains(sec, `href="/doc#fn:1"`) || strings.Contains(sec, "footnotes") {
+		t.Errorf("the section notes are wrong:\n%s", sec)
+	}
+}

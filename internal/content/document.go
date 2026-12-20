@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/yuin/goldmark/ast"
+	east "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/text"
 
@@ -84,6 +85,8 @@ type docItem struct {
 	// code is the timing point code of a label line.
 	code string
 	rank int
+	// changed marks an item of the edit preview with a changed line.
+	changed bool
 }
 
 // RenderDocument renders the Markdown of a document. A paragraph is split
@@ -94,95 +97,142 @@ type docItem struct {
 // sections, links inside the document go to page, and there are no ids or
 // link buttons. Raw HTML does not render.
 func RenderDocument(md, page string) (RenderedDoc, error) {
+	return renderDocument(md, page, nil)
+}
+
+// RenderDocumentChanges renders a document like RenderDocument, for the
+// preview of an edit: each item that holds a line of changed, numbered
+// from 1, gets the class doc-changed.
+func RenderDocumentChanges(md, page string, changed map[int]bool) (RenderedDoc, error) {
+	return renderDocument(md, page, changed)
+}
+
+func renderDocument(md, page string, changed map[int]bool) (RenderedDoc, error) {
 	src := []byte(md)
 	doc := rulings.DocMarkdown.Parser().Parse(text.NewReader(src))
-	r := rulings.DocMarkdown.Renderer()
 
-	var (
-		out     RenderedDoc
-		full    bytes.Buffer
-		intro   bytes.Buffer
-		current *DocSection
-		body    bytes.Buffer
-		plainB  strings.Builder
-		lines   []docLine
-	)
+	rulingLinks(doc)
 
-	flush := func() {
-		if current == nil {
-			return
-		}
-
-		current.HTML = template.HTML(body.String())
-		current.Text = strings.TrimSpace(plainB.String())
-		out.Sections = append(out.Sections, *current)
-		body.Reset()
-		plainB.Reset()
-	}
-
-	point := 0
+	b := docBuilder{src: src, r: rulings.DocMarkdown.Renderer(), page: page, changed: changed}
 
 	for n := doc.FirstChild(); n != nil; {
 		next := n.NextSibling()
 
-		h, isHeading := n.(*ast.Heading)
-		if isHeading && h.Level == 1 {
-			n = next
-
-			continue
-		}
-
-		if current == nil && (!isHeading || h.Level != 2) {
-			if err := r.Render(&intro, src, n); err != nil {
-				return out, fmt.Errorf("render the document: %w", err)
-			}
-
-			n = next
-
-			continue
-		}
-
-		if isHeading && h.Level == 2 {
-			flush()
-
-			t := rulings.NodeText(h, src)
-			current = &DocSection{Slug: rulings.HeadingSlug(t), Title: t}
-		}
-
-		for _, it := range docItems(n, src, &point) {
-			pageHTML, err := renderItem(r, src, it, page, true)
-			if err != nil {
-				return out, err
-			}
-
-			full.WriteString(pageHTML)
-
-			lines = append(lines, itemLine(it, src))
-
-			pointLinks(it.node, page)
-
-			sectionHTML, err := renderItem(r, src, it, page, false)
-			if err != nil {
-				return out, err
-			}
-
-			if _, ok := it.node.(*ast.Heading); !ok || it.rank != rankSection {
-				body.WriteString(sectionHTML)
-			}
-
-			plainB.WriteString(rulings.NodeText(it.node, src) + " ")
+		if err := b.block(n); err != nil {
+			return b.out, err
 		}
 
 		n = next
 	}
 
-	flush()
+	b.flush()
 
-	out.HTML = template.HTML(full.String())
-	out.Intro = template.HTML(intro.String())
-	out.Anchors = anchors(lines)
+	b.out.HTML = template.HTML(b.full.String())
+	b.out.Intro = template.HTML(b.intro.String())
+	b.out.Anchors = anchors(b.lines)
 
-	return out, nil
+	return b.out, nil
+}
+
+// docBuilder holds the parts of a document render.
+type docBuilder struct {
+	src     []byte
+	r       renderer.Renderer
+	page    string
+	changed map[int]bool
+
+	out     RenderedDoc
+	full    bytes.Buffer
+	intro   bytes.Buffer
+	current *DocSection
+	body    bytes.Buffer
+	plain   strings.Builder
+	lines   []docLine
+	point   int
+}
+
+// flush ends the current major section.
+func (b *docBuilder) flush() {
+	if b.current == nil {
+		return
+	}
+
+	// The notes are only on the page, so a note mark of a section links
+	// there.
+	b.current.HTML = template.HTML(
+		strings.ReplaceAll(b.body.String(), `href="#fn:`, `href="`+b.page+`#fn:`),
+	)
+	b.current.Text = strings.TrimSpace(b.plain.String())
+	b.out.Sections = append(b.out.Sections, *b.current)
+	b.body.Reset()
+	b.plain.Reset()
+}
+
+// block adds one top-level block of the document.
+func (b *docBuilder) block(n ast.Node) error {
+	h, isHeading := n.(*ast.Heading)
+
+	switch {
+	case isHeading && h.Level == 1:
+		return nil
+	case b.current == nil && (!isHeading || h.Level != 2):
+		if err := b.r.Render(&b.intro, b.src, n); err != nil {
+			return fmt.Errorf("render the document: %w", err)
+		}
+
+		return nil
+	}
+
+	if _, ok := n.(*east.FootnoteList); ok {
+		if err := b.r.Render(&b.full, b.src, n); err != nil {
+			return fmt.Errorf("render the notes: %w", err)
+		}
+
+		return nil
+	}
+
+	if isHeading && h.Level == 2 {
+		b.flush()
+
+		t := rulings.NodeText(h, b.src)
+		b.current = &DocSection{Slug: rulings.HeadingSlug(t), Title: t}
+	}
+
+	for _, it := range docItems(n, b.src, &b.point) {
+		if err := b.item(it); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// item adds one item to the page and to its major section.
+func (b *docBuilder) item(it docItem) error {
+	it.changed = touches(it.node, b.src, b.changed)
+
+	pageHTML, err := renderItem(b.r, b.src, it, b.page, true)
+	if err != nil {
+		return err
+	}
+
+	b.full.WriteString(pageHTML)
+	b.lines = append(b.lines, itemLine(it, b.src))
+
+	pointLinks(it.node, b.page)
+
+	sectionHTML, err := renderItem(b.r, b.src, it, b.page, false)
+	if err != nil {
+		return err
+	}
+
+	if _, ok := it.node.(*ast.Heading); !ok || it.rank != rankSection {
+		b.body.WriteString(sectionHTML)
+	}
+
+	b.plain.WriteString(rulings.NodeText(it.node, b.src) + " ")
+
+	return nil
 }
 
 // docItems splits a block into the items of the page. point is the level
@@ -340,6 +390,10 @@ func renderItem(
 		class = "tp-text " + class
 	}
 
+	if it.changed {
+		class = strings.TrimSpace(class + " doc-changed")
+	}
+
 	_, isBlock := n.(*ast.Paragraph)
 	_, isHeading := n.(*ast.Heading)
 
@@ -383,6 +437,20 @@ func renderItem(
 	}
 
 	return html + "\n", nil
+}
+
+// rulingLinks makes each ruling link, such as "ruling:Ghostly_Hand", go to
+// the glossary entry of the card or the rule.
+func rulingLinks(doc ast.Node) {
+	_ = ast.Walk(doc, func(c ast.Node, entering bool) (ast.WalkStatus, error) {
+		if l, ok := c.(*ast.Link); ok && entering {
+			if title, ok := rulings.RulingTitle(string(l.Destination)); ok {
+				l.Destination = []byte("/glossary#" + slug(title))
+			}
+		}
+
+		return ast.WalkContinue, nil
+	})
 }
 
 // pointLinks makes the links inside the document go to page, for a view
@@ -497,4 +565,36 @@ func DocumentEntries(info rulings.DocumentInfo, md, page string) ([]Entry, error
 	}
 
 	return out, nil
+}
+
+// touches reports whether a node holds one of the changed lines.
+func touches(n ast.Node, src []byte, changed map[int]bool) bool {
+	if len(changed) == 0 {
+		return false
+	}
+
+	found := false
+	line := func(offset int) {
+		if changed[bytes.Count(src[:offset], []byte("\n"))+1] {
+			found = true
+		}
+	}
+
+	_ = ast.Walk(n, func(c ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering || found {
+			return ast.WalkSkipChildren, nil
+		}
+
+		if t, ok := c.(*ast.Text); ok {
+			line(t.Segment.Start)
+		} else if c.Type() == ast.TypeBlock {
+			for i := range c.Lines().Len() {
+				line(c.Lines().At(i).Start)
+			}
+		}
+
+		return ast.WalkContinue, nil
+	})
+
+	return found
 }

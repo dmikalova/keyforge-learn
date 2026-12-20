@@ -9,10 +9,6 @@ templ DocPage(v PageView, d DocPageView) {
 		<article class="doc-page prose" data-doc-target={ d.Target }>
 			<h1>{ d.Info.Title }</h1>
 			@templ.Raw(string(d.Doc.Intro))
-			<p class="small muted">
-				Revision { itoa(d.Revision) }, published { d.PublishedAt }.
-				Press the link button after a heading or a timing point to copy its link. A shared link shows that part in the chat preview.
-			</p>
 			<p class="mk-sr" role="status" aria-live="polite" data-doc-status></p>
 			<nav class="doc-toc" aria-label="Sections">
 				<ul>
@@ -202,6 +198,7 @@ templ DocEditPage(v PageView, d DocEditView) {
 			}
 			<p class="small">
 				Edit the Markdown: <code>## Heading</code>, <code>**bold**</code>, <code>*italic*</code>, <code>* list item</code>, <code>[text](#heading-link)</code>. End a line with <code>\</code> to break it inside a paragraph. A bold timing point label such as <code>**P1a:**</code> gets the link target #P1a.
+				A footnote is <code>[^1]</code> in the text and <code>[^1]: The note.</code> on its own line. <code>[Ghostly Hand](ruling:Ghostly_Hand)</code> links to the rulings of a card or a rule: the glossary entry here, the page on Archon Arcana.
 			</p>
 			<form class="queue-form doc-edit" method="post" action={ templ.SafeURL(DocReviewPath(d.Info.ID) + "/edit") }>
 				<input type="hidden" name="base" value={ itoa(d.Base) }/>
@@ -223,8 +220,26 @@ templ DocEditPage(v PageView, d DocEditView) {
 				}
 				<div class="queue-actions">
 					<button type="submit" class="button primary">Submit the suggestion</button>
+					<button type="submit" class="button" name="preview" value="1" formaction={ templ.SafeURL(DocReviewPath(d.Info.ID) + "/edit#preview") }>Preview</button>
 				</div>
 			</form>
+			if d.Previewed {
+				<section class="doc-preview" id="preview" aria-labelledby="preview-title">
+					<h2 id="preview-title">Preview</h2>
+					if len(d.Changes) == 0 {
+						<p class="small muted">The text is the same as the published text.</p>
+					} else {
+						<p class="small">A changed line has a green bar. The changed lines, with the removed ones, are under the preview.</p>
+					}
+					<div class="doc-body prose">
+						@templ.Raw(string(d.Preview))
+					</div>
+					if len(d.Changes) > 0 {
+						<h3>Changed lines</h3>
+						@hunks(d.Changes)
+					}
+				</section>
+			}
 		</div>
 	}
 }

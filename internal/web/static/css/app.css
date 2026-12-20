@@ -2452,8 +2452,12 @@ ol.steps li::before {
   scroll-margin-top: calc(var(--mk-top, 4rem) + 0.5rem);
 }
 
+/* The highlight starts a little left of the text, so the indent sets
+   --tp-indent and the highlight takes the pad from the margin. */
 .doc-body :target,
 .doc-body .is-target {
+  margin-left: calc(var(--tp-indent, 0rem) - 0.5rem);
+  padding-inline: 0.5rem;
   border-radius: var(--radius);
   background: var(--primary-container);
   color: var(--on-primary-container);
@@ -2461,15 +2465,21 @@ ol.steps li::before {
 
 /* The indent of a timing point, its subpoints and its text. */
 .doc-body .tp-1 {
-  margin-left: 1.25rem;
+  --tp-indent: 1.25rem;
 }
 
 .doc-body .tp-2 {
-  margin-left: 2.5rem;
+  --tp-indent: 2.5rem;
 }
 
 .doc-body .tp-3 {
-  margin-left: 3.75rem;
+  --tp-indent: 3.75rem;
+}
+
+.doc-body .tp-1,
+.doc-body .tp-2,
+.doc-body .tp-3 {
+  margin-left: var(--tp-indent);
 }
 
 .doc-body p.tp {
@@ -2490,43 +2500,44 @@ ol.steps li::before {
 
 @media (width < 600px) {
   .doc-body .tp-1 {
-    margin-left: 0.75rem;
+    --tp-indent: 0.75rem;
   }
 
   .doc-body .tp-2 {
-    margin-left: 1.5rem;
+    --tp-indent: 1.5rem;
   }
 
   .doc-body .tp-3 {
-    margin-left: 2.25rem;
+    --tp-indent: 2.25rem;
   }
 }
 
-/* The link button after a heading or a timing point. */
+/* The link button after a heading or a timing point: a bare icon in the
+   color of the text, with a 24px target. */
 .doc-link {
   position: relative;
   display: inline-block;
   width: 24px;
   height: 24px;
-  margin-left: 0.4rem;
-  border: 1px solid var(--line);
+  margin-left: 0.25rem;
   border-radius: 6px;
-  background: var(--surface);
+  color: inherit;
+  opacity: 0.55;
   vertical-align: middle;
 }
 
 .doc-link::before {
   position: absolute;
-  inset: 3px;
-  background: var(--muted);
+  inset: 2px;
+  background: currentcolor;
   content: "";
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'/%3E%3C/svg%3E")
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.75' stroke-linecap='round' d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'/%3E%3C/svg%3E")
     center / contain no-repeat;
 }
 
-.doc-link:hover::before,
-.doc-link:focus-visible::before {
-  background: var(--primary);
+.doc-link:hover,
+.doc-link:focus-visible {
+  opacity: 1;
 }
 
 .doc-link[data-copied]::after {
@@ -2541,6 +2552,21 @@ ol.steps li::before {
   white-space: nowrap;
   content: attr(data-copied);
   transform: translateX(-50%);
+}
+
+/* An item of the edit preview with a changed line. */
+.doc-body .doc-changed {
+  box-shadow: -0.5rem 0 0 0 #2e7d32;
+  background: color-mix(in srgb, #2e7d32 12%, transparent);
+}
+
+.doc-preview {
+  margin-top: 2rem;
+}
+
+/* The notes at the end of a document. */
+.doc-body .footnotes {
+  font-size: 0.9rem;
 }
 
 .doc-list {

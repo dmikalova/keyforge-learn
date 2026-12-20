@@ -1,18 +1,46 @@
 package rulings
 
 import (
+	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/extension"
+	east "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/text"
 )
 
 // DocMarkdown is the Markdown parser of the documents: CommonMark, as the
-// markdownlint of keyforge-data checks the source.
-var DocMarkdown = goldmark.New()
+// markdownlint of keyforge-data checks the source, with footnotes.
+var DocMarkdown = goldmark.New(goldmark.WithExtensions(extension.Footnote))
+
+// rulingScheme starts the destination of a link to the rulings of a card or
+// a rule, such as "ruling:Ghostly_Hand".
+const rulingScheme = "ruling:"
+
+// titleMarks are the characters that a wiki title cannot have.
+var titleMarks = strings.NewReplacer("[", "", "]", "", "|", "", "{", "", "}", "", "#", "")
+
+// RulingTitle returns the card or rule title of a ruling link, such as
+// "Ghostly Hand" for "ruling:Ghostly_Hand".
+func RulingTitle(dest string) (string, bool) {
+	t, ok := strings.CutPrefix(dest, rulingScheme)
+	if !ok {
+		return "", false
+	}
+
+	if u, err := url.PathUnescape(t); err == nil {
+		t = u
+	}
+
+	t = strings.TrimSpace(titleMarks.Replace(strings.ReplaceAll(t, "_", " ")))
+
+	return t, t != ""
+}
 
 // HeadingSlug is the link target of a heading in the document Markdown. It
 // is the markdownlint slug, so the links of the source stay valid: lower
@@ -87,12 +115,24 @@ func DocWikitext(info DocumentInfo, md string) string {
 	src := []byte(md)
 	doc := DocMarkdown.Parser().Parse(text.NewReader(src))
 
-	w := wikiWriter{src: src, headings: map[string]string{}}
+	w := wikiWriter{
+		src:      src,
+		headings: map[string]string{},
+		notes:    map[int]*east.Footnote{},
+		used:     map[int]bool{},
+	}
 
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if h, ok := n.(*ast.Heading); ok && entering {
-			t := NodeText(h, src)
-			w.headings[HeadingSlug(t)] = t
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+
+		switch t := n.(type) {
+		case *ast.Heading:
+			s := NodeText(t, src)
+			w.headings[HeadingSlug(s)] = s
+		case *east.Footnote:
+			w.notes[t.Index] = t
 		}
 
 		return ast.WalkContinue, nil
@@ -125,6 +165,10 @@ type wikiWriter struct {
 	// headings maps the slug of each heading to its text, for the links
 	// inside the page.
 	headings map[string]string
+	// notes are the footnotes by number. used marks the ones that a
+	// <ref> already holds, so a later reference only names it.
+	notes map[int]*east.Footnote
+	used  map[int]bool
 }
 
 // block writes one block. prefix is the list marks of the list around it.
@@ -137,6 +181,9 @@ func (w wikiWriter) block(n ast.Node, prefix string) string {
 		return lineStart(w.inlines(t))
 	case *ast.ThematicBreak:
 		return "----"
+	case *east.FootnoteList:
+		// Each <ref> holds the text of its note, and Cite lists them here.
+		return "----\n<references />"
 	case *ast.List:
 		mark := "*"
 		if t.IsOrdered() {
@@ -233,9 +280,34 @@ func (w wikiWriter) inline(b *strings.Builder, n ast.Node) {
 		}
 
 		b.WriteString(q + w.inlines(t) + q)
+	case *east.FootnoteLink:
+		name := `"n` + strconv.Itoa(t.Index) + `"`
+		fn, ok := w.notes[t.Index]
+
+		if !ok || w.used[t.Index] {
+			b.WriteString("<ref name=" + name + " />")
+
+			return
+		}
+
+		w.used[t.Index] = true
+
+		var parts []string
+		for c := fn.FirstChild(); c != nil; c = c.NextSibling() {
+			parts = append(parts, w.inlines(c))
+		}
+
+		b.WriteString("<ref name=" + name + ">" + strings.Join(parts, " ") + "</ref>")
+	case *east.FootnoteBacklink:
 	case *ast.Link:
 		label := w.inlines(t)
 		dest := string(t.Destination)
+
+		if title, ok := RulingTitle(dest); ok {
+			b.WriteString("[[" + title + "|" + label + "]]")
+
+			return
+		}
 
 		if slug, ok := strings.CutPrefix(dest, "#"); ok {
 			target := slug

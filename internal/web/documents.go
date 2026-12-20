@@ -1,6 +1,7 @@
 package web
 
 import (
+	"html/template"
 	"time"
 
 	"github.com/dmikalova/keyforge-learn/internal/content"
@@ -34,10 +35,8 @@ type DocRights struct {
 
 // DocPageView is the public page of a document.
 type DocPageView struct {
-	Info        rulings.DocumentInfo
-	Doc         content.RenderedDoc
-	Revision    int
-	PublishedAt string
+	Info rulings.DocumentInfo
+	Doc  content.RenderedDoc
 	// Target is the id of the element of a share link, which the page
 	// scrolls to and marks.
 	Target string
@@ -157,6 +156,12 @@ type DocEditView struct {
 	Stale []rulings.Hunk
 	Note  string
 	Error string
+	// Preview is the rendered text of a preview, with the changed items
+	// marked. Changes are its lines against the published text.
+	Preview template.HTML
+	Changes []rulings.Hunk
+	// Previewed is true on the page of a preview, even with no change.
+	Previewed bool
 }
 
 // DocExportView is the Archon Arcana export of a document.

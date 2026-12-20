@@ -227,3 +227,29 @@ func TestEscapeWiki(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+func TestDocWikitextNotes(t *testing.T) {
+	md := "# T\n\n## A\n\n**P1: Play**[^why] again[^why] and [Ghostly Hand](ruling:Ghostly_Hand).\n\n[^why]: See [the FAQ](ruling:Library_Access).\n"
+	got := DocWikitext(DocumentInfo{Title: "T"}, md)
+
+	for _, want := range []string{
+		`<ref name="n1">See [[Library Access|the FAQ]].</ref>`,
+		`<ref name="n1" />`,
+		`[[Ghostly Hand|Ghostly Hand]]`,
+		"----\n<references />",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("DocWikitext has no %q:\n%s", want, got)
+		}
+	}
+}
+
+func TestRulingTitle(t *testing.T) {
+	if got, ok := RulingTitle("ruling:Ghostly_Hand"); !ok || got != "Ghostly Hand" {
+		t.Errorf("RulingTitle = %q, %v", got, ok)
+	}
+
+	if _, ok := RulingTitle("https://x"); ok {
+		t.Error("RulingTitle took a web link")
+	}
+}

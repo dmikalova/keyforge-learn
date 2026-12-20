@@ -322,6 +322,24 @@ func TestDocumentPages(t *testing.T) {
 		!added[1].Agentic {
 		t.Fatalf("agentic suggest: %d", code)
 	}
+
+	preview := url.Values{
+		"body":    {strings.Replace(body, "New Turn", "Fresh Turn", 1)},
+		"base":    {"1"},
+		"preview": {"1"},
+	}
+
+	rec = postAs(h, "/rulings/comprehensive-timing-chart/edit", judge, preview, "same-origin")
+	if rec.Code != http.StatusOK || len(added) != 2 {
+		t.Fatalf("preview: %d, %d added", rec.Code, len(added))
+	}
+
+	page := rec.Body.String()
+	for _, want := range []string{`id="preview"`, "doc-changed", "Fresh Turn", "line-del"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the preview has no %q", want)
+		}
+	}
 }
 
 func TestPreviewText(t *testing.T) {
