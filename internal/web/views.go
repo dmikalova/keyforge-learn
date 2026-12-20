@@ -42,6 +42,10 @@ type PageView struct {
 // always uses it, never the request host: a Cloud Run host must not leak.
 const Origin = "https://learn.keyforge.cards"
 
+// CodexOrigin is the origin of Codex, the rulings manager. The learn service
+// serves it too, by the host.
+const CodexOrigin = "https://codex.keyforge.cards"
+
 // Canonical returns the canonical URL of a routed path. No query parameter
 // picks the content of a page, so the URL has no query.
 func Canonical(path string) string {
@@ -83,9 +87,9 @@ func frame(v PageView) layout.Page {
 
 // RulingsManager is the name of the rulings pages, in the menu and in the
 // header after the site name.
-const RulingsManager = "Rulings Manager"
+const RulingsManager = "Codex"
 
-// crumb returns the part name of the header: Rulings Manager on the rulings
+// crumb returns the part name of the header: Codex on the rulings
 // pages, and none on the other pages.
 func crumb(path string) string {
 	if strings.HasPrefix(path, "/rulings/") {
@@ -95,14 +99,14 @@ func crumb(path string) string {
 	return ""
 }
 
-// rulingsAction is the Rulings Manager item of the menu. The pages are public and
+// rulingsAction is the Codex item of the menu. The pages are public and
 // cached, so the browser shows it only to a user with a rulings role
 // (data-mk-role). The rulings pages check the role again.
 var rulingsAction = layout.Action{
 	ItemID:   "mk-rulings",
 	Label:    RulingsManager,
 	Icon:     icons.Document(icons.Size(18)),
-	Href:     ReviewPath,
+	Href:     CodexOrigin + ReviewPath,
 	MenuOnly: true,
 	Attrs: templ.Attributes{
 		"hidden": true,

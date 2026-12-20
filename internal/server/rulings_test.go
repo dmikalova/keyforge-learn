@@ -1121,7 +1121,7 @@ func TestBotAssessments(t *testing.T) {
 	if len(out.Items) != 1 || out.Items[0].Question != "Does Anger ready?" ||
 		out.Items[0].Step != "judge" ||
 		out.Items[0].Needed != 2 ||
-		out.Items[0].URL != "https://learn.keyforge.cards/rulings/review/"+rulingID ||
+		out.Items[0].URL != "https://codex.keyforge.cards/rulings/review/"+rulingID ||
 		!strings.HasPrefix(out.Items[0].Why, "New ruling proposal.") ||
 		out.Items[0].OriginTitle != "Bad Penny Press: Issue #9" ||
 		out.Items[0].OriginURL != "https://example.com/9" ||

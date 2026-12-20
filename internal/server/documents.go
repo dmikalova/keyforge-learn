@@ -667,7 +667,7 @@ func (s *Server) docExportSave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	page := d.Info.AAPage()
-	summary := fmt.Sprintf("Export of revision %d from learn.keyforge.cards", cur.Number)
+	summary := fmt.Sprintf("Export of revision %d from codex.keyforge.cards", cur.Number)
 	text := rulings.DocWikitext(d.Info, cur.Body)
 
 	err := s.aaWiki.Save(r.Context(), page.Title, r.PostFormValue("live"), summary,
@@ -784,7 +784,7 @@ func (s *Server) timingChartSave(w http.ResponseWriter, r *http.Request) {
 
 	page := rulings.TimingChartPage
 	err = s.aaWiki.Save(r.Context(), page.Title, r.PostFormValue("live"),
-		"Export of the rulebook timing chart from learn.keyforge.cards",
+		"Export of the rulebook timing chart from codex.keyforge.cards",
 		func(string) (string, error) { return text, nil })
 
 	s.aaForget(page.Key)

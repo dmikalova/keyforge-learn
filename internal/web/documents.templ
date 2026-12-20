@@ -36,7 +36,7 @@ templ docTabs(info rulings.DocumentInfo, rights DocRights, current string) {
 			@reviewTab(DocReviewPath(info.ID)+"/edit", "Suggest an edit", current == "edit")
 		}
 		@reviewTab(DocReviewPath(info.ID)+"/export", "Export to Archon Arcana", current == "export")
-		<a class="button" href={ templ.SafeURL(DocPagePath(info.ID)) }>Published page</a>
+		<a class="button" href={ templ.SafeURL(Origin + DocPagePath(info.ID)) }>Published page</a>
 	</nav>
 }
 
@@ -52,7 +52,7 @@ templ DocReviewPage(v PageView, d DocReviewView) {
 			<p>
 				Revision { itoa(d.Published) } is published, since { d.PublishedAt }.
 				A judge or an editor suggests an edit of the whole text. A timing chart editor publishes it or rejects it.
-				learn.keyforge.cards is the source of truth: Archon Arcana gets an export.
+				Codex is the source of truth: Archon Arcana gets an export.
 			</p>
 			<section aria-labelledby="waiting">
 				<h2 id="waiting">Waiting</h2>

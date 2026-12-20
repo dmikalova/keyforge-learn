@@ -225,7 +225,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /", s.notFound())
 
 	// Headers is the outer wrap, so the redirects get the headers too.
-	h := httpx.Headers(httpx.TrimSlash(mux), httpx.WithFunc("X-Robots-Tag", robotsTag))
+	h := httpx.Headers(httpx.TrimSlash(codexHosts(mux)), httpx.WithFunc("X-Robots-Tag", robotsTag))
 
 	return ratelimit.Wrap(compress.Wrap(h, compress.Default))
 }

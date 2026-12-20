@@ -190,9 +190,9 @@ func docTabs(info rulings.DocumentInfo, rights DocRights, current string) templ.
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var9 string
-		templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(DocPagePath(info.ID))).ResolveURL(ctx)
+		templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(Origin + DocPagePath(info.ID))).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `documents.templ`, Line: 39, Col: 62}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `documents.templ`, Line: 39, Col: 71}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
 		if templ_7745c5c3_Err != nil {
@@ -296,7 +296,7 @@ func DocReviewPage(v PageView, d DocReviewView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, ". A judge or an editor suggests an edit of the whole text. A timing chart editor publishes it or rejects it. learn.keyforge.cards is the source of truth: Archon Arcana gets an export.</p><section aria-labelledby=\"waiting\"><h2 id=\"waiting\">Waiting</h2>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, ". A judge or an editor suggests an edit of the whole text. A timing chart editor publishes it or rejects it. Codex is the source of truth: Archon Arcana gets an export.</p><section aria-labelledby=\"waiting\"><h2 id=\"waiting\">Waiting</h2>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

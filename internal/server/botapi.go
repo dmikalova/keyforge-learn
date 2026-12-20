@@ -27,7 +27,7 @@ import (
 const AssessmentsPath = "/api/bot/assessments"
 
 // siteURL is the address that the bot links to.
-const siteURL = "https://learn.keyforge.cards"
+const siteURL = web.CodexOrigin
 
 // Assessment is one ruling that waits for a review, as the bot reads it.
 type Assessment struct {

@@ -140,9 +140,9 @@ func DocWikitext(info DocumentInfo, md string) string {
 
 	var b strings.Builder
 
-	b.WriteString("<!-- This page is an export of learn.keyforge.cards, where the " + info.Title +
+	b.WriteString("<!-- This page is an export of codex.keyforge.cards, where the " + info.Title +
 		" is edited and reviewed. An edit here is overwritten by the next export: " +
-		"suggest the edit on learn.keyforge.cards. -->\n")
+		"suggest the edit on codex.keyforge.cards. -->\n")
 
 	for c := doc.FirstChild(); c != nil; c = c.NextSibling() {
 		if h, ok := c.(*ast.Heading); ok && h.Level == 1 {

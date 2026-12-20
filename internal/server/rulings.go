@@ -227,7 +227,7 @@ func formPage(r *http.Request) string {
 // sameSite refuses a form post from another site.
 func sameSite(h http.Handler) http.Handler {
 	return client.CrossOrigin(client.OriginPolicy{
-		Origins: []string{"https://learn.keyforge.cards"}, Dev: true,
+		Origins: []string{web.Origin, web.CodexOrigin}, Dev: true,
 	})(h)
 }
 
@@ -1393,7 +1393,7 @@ func (s *Server) exportSave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err = s.aaWiki.Save(ctx, p.Title, r.PostFormValue("live"),
-		"Export of the published rulings from learn.keyforge.cards",
+		"Export of the published rulings from codex.keyforge.cards",
 		func(live string) (string, error) { return rulings.Build(live, source, p, list).Text, nil })
 
 	s.aaForget(p.Key)

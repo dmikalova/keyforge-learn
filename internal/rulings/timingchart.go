@@ -79,7 +79,7 @@ func TimingChartWikitext(rulebook string) (string, error) {
 	var b strings.Builder
 
 	b.WriteString("{{Sharing}}\n<templatestyles src=\"Template:Timing_Chart/styles.css\" />\n")
-	b.WriteString("<!-- This page is built from the rulebook by learn.keyforge.cards. " +
+	b.WriteString("<!-- This page is built from the rulebook by codex.keyforge.cards. " +
 		"An edit here is overwritten by the next export. -->\n")
 
 	for _, p := range intro {
