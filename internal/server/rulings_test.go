@@ -618,7 +618,9 @@ func TestReviewAccess(t *testing.T) {
 			"/manage/review",
 			token(t, priv, client.RoleCodexJudge),
 			http.StatusOK,
-			"Does Anger ready?",
+			// The review shows the ruling as the Codex does: the page
+			// is a search link.
+			`Does <a href="/?q=Anger">Anger</a> ready?`,
 		},
 		{
 			"editor",

@@ -146,6 +146,7 @@ templ GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) {
 						</summary>
 						<div class="body prose">
 							@templ.Raw(string(e.HTML))
+							@entryCards(e.Cards)
 							<p class="permalink"><a href={ templ.SafeURL("#" + e.ID) }>Link to this entry</a></p>
 						</div>
 					</details>
@@ -158,6 +159,21 @@ templ GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) {
 					No match. Try one word, such as a keyword or a card name.
 				}
 			</p>
+		</div>
+	}
+}
+
+// entryCards are the images of the cards of a glossary entry. Each shows
+// its card view on a hover and opens it on a tap.
+templ entryCards(cs []content.EntryCard) {
+	if len(cs) > 0 {
+		<div class="ruling-card-images entry-cards">
+			for _, c := range cs {
+				{{ v := CardRef{ID: c.ID, Title: c.Title, Image: c.Image}.View() }}
+				<a href={ templ.SafeURL(content.SearchHref(c.Title)) } title={ c.Title } { v.peekAttrs()... }>
+					<img src={ c.Image } alt={ c.Title } loading="lazy" width="120" height="168"/>
+				</a>
+			}
 		</div>
 	}
 }

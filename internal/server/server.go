@@ -440,21 +440,36 @@ func (s *Server) SetRulings(list []rulings.Ruling) {
 		return
 	}
 
-	title := func(string) string { return "" }
+	var cards content.Cards
 
 	if s.cards != nil {
 		if snap := s.cards.Current(); snap != nil {
-			title = func(id string) string {
-				if c, ok := snap.Card(id); ok {
-					return c.Title
+			cards.Card = func(id string) (string, string, bool) {
+				c, ok := snap.Card(id)
+				if !ok {
+					return "", "", false
 				}
 
-				return ""
+				return c.Title, c.Image(""), true
+			}
+			// One map, so that the links of each entry do not scan
+			// every card.
+			byTitle := map[string]string{}
+
+			for id, t := range snap.Titles() {
+				k := strings.ToLower(t)
+				if old, ok := byTitle[k]; !ok || id < old {
+					byTitle[k] = id
+				}
+			}
+
+			cards.ID = func(title string) string {
+				return byTitle[strings.ToLower(strings.TrimSpace(title))]
 			}
 		}
 	}
 
-	entries, err := content.FromRulings(list, title)
+	entries, err := content.FromRulings(list, cards)
 	if err != nil {
 		s.log.Error("build the glossary", "error", err)
 

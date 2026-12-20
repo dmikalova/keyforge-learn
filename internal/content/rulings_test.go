@@ -17,7 +17,7 @@ func ruling(kind, key, q, a string) rulings.Ruling {
 func TestFromRulings(t *testing.T) {
 	if es, err := FromRulings(
 		[]rulings.Ruling{ruling(rulings.KindFAQ, "aa-faq:1", "Q?", "A.")},
-		nil,
+		Cards{},
 	); es != nil ||
 		err != nil {
 		t.Fatalf("no rules = %v %v", es, err)
@@ -76,7 +76,18 @@ func TestFromRulings(t *testing.T) {
 		return ""
 	}
 
-	es, err := FromRulings(list, title)
+	es, err := FromRulings(list, Cards{
+		Card: func(id string) (string, string, bool) {
+			return title(id), "https://img/" + id + ".webp", title(id) != ""
+		},
+		ID: func(t string) string {
+			if t == "Tolas" {
+				return "tolas"
+			}
+
+			return ""
+		},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,13 +121,22 @@ func TestFromRulings(t *testing.T) {
 	for id, part := range map[string]string{
 		"alpha":              `<a href="#assault-x">Assault</a>`,
 		"can-i-play-mimicry": `<a href="#alpha">Alpha</a>`,
-		"exhausted":          `<a href="https://www.archonarcana.com/wiki/Ready_and_Exhausted">`,
+		"exhausted":          `<a href="/?q=Ready+and+Exhausted">`,
+		"does-tolas-trigger": `<a href="/?q=Tolas" data-mk-peek="https://gallery.keyforge.cards/peek/tolas" data-mk-peek-touch="tap">Tolas</a>`,
 		"tolas":              "<em>FFG ruling</em>",
 		"tolas-2":            `<em>Source: <a href="#alpha">Alpha</a></em>`,
 	} {
 		if !strings.Contains(string(byID[id].HTML), part) {
 			t.Errorf("%s = %s, want %s", id, byID[id].HTML, part)
 		}
+	}
+
+	if c := byID["tolas"].Cards; len(c) != 1 || c[0].Image != "https://img/tolas.webp" {
+		t.Errorf("tolas cards = %+v", c)
+	}
+
+	if c := byID["alpha"].Cards; len(c) != 0 {
+		t.Errorf("a rule without cards has the cards %+v", c)
 	}
 
 	if byID["does-tolas-trigger"].Aliases != "Timing" {

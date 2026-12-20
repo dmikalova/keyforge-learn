@@ -48,6 +48,13 @@ type Entry struct {
 	HTML    template.HTML
 	// Text is the plain text of the body, for search.
 	Text string
+	// Cards are the cards of the rulings of the entry.
+	Cards []EntryCard
+}
+
+// EntryCard is a card of a glossary entry.
+type EntryCard struct {
+	ID, Title, Image string
 }
 
 // Chapter is one chapter of the guide.

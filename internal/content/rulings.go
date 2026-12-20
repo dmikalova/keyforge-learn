@@ -5,9 +5,12 @@ import (
 	"cmp"
 	"fmt"
 	"html/template"
+	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 
+	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 
@@ -39,12 +42,49 @@ type glossaryRuling struct {
 	sort string
 }
 
+// Cards finds the cards of the rulings in the card dataset. A nil func
+// finds no card.
+type Cards struct {
+	// Card gives the title and the image URL of a card ID.
+	Card func(id string) (title, image string, ok bool)
+	// ID gives the ID of a card title, or "".
+	ID func(title string) string
+}
+
+func (c Cards) title(id string) string {
+	if c.Card == nil {
+		return ""
+	}
+
+	t, _, _ := c.Card(id)
+
+	return t
+}
+
+func (c Cards) id(title string) string {
+	if c.ID == nil {
+		return ""
+	}
+
+	return c.ID(title)
+}
+
+// maxEntryCards is the most card images under one entry.
+const maxEntryCards = 8
+
+// cardHref marks a link to a card in the Markdown. cardLinks turns it into a
+// search of the card with its card view on a hover.
+const cardHref = "kfcard:"
+
+var cardHrefAttr = regexp.MustCompile(`href="` + cardHref + `([^"]+)"`)
+
 // FromRulings builds the glossary from the published rulings: the quick
 // answers, the rules, the FAQs by their rulebook heading, the timing chart
-// and the commentary by card. cardTitle gives the title of a card ID. It
-// returns nil if the rulings have no rule yet, so the glossary stays the
-// embedded rulebook until the first glossary import.
-func FromRulings(list []rulings.Ruling, cardTitle func(id string) string) ([]Entry, error) {
+// and the commentary by card. A link goes to another entry, or to a search
+// of the Codex: never to Archon Arcana. It returns nil if the rulings have
+// no rule yet, so the glossary stays the embedded rulebook until the first
+// glossary import.
+func FromRulings(list []rulings.Ruling, cards Cards) ([]Entry, error) {
 	if !slices.ContainsFunc(
 		list,
 		func(r rulings.Ruling) bool { return r.Kind == rulings.KindRule },
@@ -52,7 +92,7 @@ func FromRulings(list []rulings.Ruling, cardTitle func(id string) string) ([]Ent
 		return nil, nil
 	}
 
-	groups := groupRulings(list, cardTitle)
+	groups := groupRulings(list, cards.title)
 
 	ids := map[string]bool{}
 	links := map[string]string{}
@@ -85,12 +125,28 @@ func FromRulings(list []rulings.Ruling, cardTitle func(id string) string) ([]Ent
 		}
 	}
 
+	kindOf := map[string]string{}
+	for _, e := range out {
+		kindOf[e.ID] = e.Kind
+	}
+
+	// A card name searches all the entries of the card and shows the card
+	// on a hover. A rule keeps the link to its entry.
 	link := func(page string) string {
-		if id, ok := links[rulings.NormTitle(page)]; ok {
+		id, ok := links[rulings.NormTitle(page)]
+		if ok && kindOf[id] != KindCardFAQ && kindOf[id] != KindCommentary {
 			return "#" + id
 		}
 
-		return rulings.WikiURL(page)
+		if cid := cards.id(page); cid != "" {
+			return cardHref + cid
+		}
+
+		if ok {
+			return "#" + id
+		}
+
+		return SearchHref(page)
 	}
 
 	for i, g := range groups {
@@ -102,7 +158,8 @@ func FromRulings(list []rulings.Ruling, cardTitle func(id string) string) ([]Ent
 		}
 
 		e := &out[i]
-		e.HTML, e.Text = h, plain(body)
+		e.HTML, e.Text = cardLinks(h, cards), plain(body)
+		e.Cards = entryCards(g, cards)
 
 		e.Aliases = strings.TrimSpace(groups[i].aliases + " " + aliases[e.ID])
 		for _, a := range e.AltIDs {
@@ -365,4 +422,75 @@ func ParseRulebook(md string) []rulings.MBREntry {
 	}
 
 	return mbr
+}
+
+// SearchHref is the link to a search of the Codex.
+func SearchHref(q string) string { return "/?q=" + url.QueryEscape(q) }
+
+// cardLinks turns each card link of h into a search of the card that shows
+// the card view of the gallery on a hover (peek.js of mklv-ui).
+func cardLinks(h template.HTML, cards Cards) template.HTML {
+	return template.HTML(cardHrefAttr.ReplaceAllStringFunc(string(h), func(m string) string {
+		id := cardHrefAttr.FindStringSubmatch(m)[1]
+		title := cmp.Or(cards.title(id), id)
+
+		return `href="` + template.HTMLEscapeString(SearchHref(title)) +
+			`" data-mk-peek="` + template.HTMLEscapeString(kfui.PeekURL(id)) +
+			`" data-mk-peek-touch="tap"`
+	}))
+}
+
+// entryCards are the cards of the rulings of an entry, each once, for the
+// images under it.
+func entryCards(g *glossaryRuling, cards Cards) []EntryCard {
+	var out []EntryCard
+
+	seen := map[string]bool{}
+
+	for i := range g.list {
+		for _, id := range g.list[i].Latest.Cards {
+			if seen[id] || len(out) == maxEntryCards || cards.Card == nil {
+				continue
+			}
+
+			if t, img, ok := cards.Card(id); ok && img != "" {
+				seen[id] = true
+				out = append(out, EntryCard{ID: id, Title: t, Image: img})
+			}
+		}
+	}
+
+	return out
+}
+
+// RulingHTML renders one ruling as its glossary entry shows it: the
+// question as a quote, the answer, the FFG mark and the source. A card name
+// searches the Codex and shows the card on a hover.
+func RulingHTML(kind string, c rulings.Content, cards Cards) (template.HTML, error) {
+	g := &glossaryRuling{kind: KindFAQ, list: []rulings.Ruling{{Kind: kind}}}
+	g.list[0].Latest.Content = c
+
+	switch kind {
+	case rulings.KindRule:
+		g.kind = KindRule
+	case rulings.KindTiming:
+		g.kind = KindTiming
+	case rulings.KindQuick:
+		g.kind = KindQuick
+	}
+
+	link := func(page string) string {
+		if id := cards.id(page); id != "" {
+			return cardHref + id
+		}
+
+		return SearchHref(page)
+	}
+
+	h, err := renderSafe(groupMarkdown(g, link))
+	if err != nil {
+		return "", err
+	}
+
+	return cardLinks(h, cards), nil
 }

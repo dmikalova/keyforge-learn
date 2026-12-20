@@ -1,6 +1,7 @@
 package web
 
 import (
+	"html/template"
 	"net/url"
 	"slices"
 	"strconv"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"github.com/dmikalova/keyforge-learn/internal/cards"
+	"github.com/dmikalova/keyforge-learn/internal/content"
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
@@ -675,6 +677,9 @@ func noteBy(author string) string {
 
 // RevisionItem is one revision as the review shows it.
 type RevisionItem struct {
+	// Body is the question, the answer and the source as the Codex glossary
+	// shows them.
+	Body template.HTML
 	// AuthorID is the login user ID of the author, or "" for an import.
 	AuthorID string
 	Number   int
@@ -773,7 +778,7 @@ func NewRulingItem(r rulings.Ruling, snap *cards.Snapshot) RulingItem {
 		ImportKey: r.ImportKey,
 		Revisions: r.Revisions,
 		Editors:   r.Editors,
-		Latest:    termItem(NewRevisionItem(r.Latest, snap), r.Kind),
+		Latest:    revItem(r.Latest, r.Kind, snap),
 		Origin:    newOriginItem(r.Origin, r.Latest.Answer),
 		Proposal:  r.Proposal(),
 		Base:      r.Base,
@@ -877,7 +882,7 @@ func NewHistory(
 	out := make([]HistoryEntry, 0, len(revs)+len(dups))
 
 	for i, v := range revs {
-		e := HistoryEntry{Rev: termItem(NewRevisionItem(v, snap), ru.Kind), at: v.CreatedAt}
+		e := HistoryEntry{Rev: revItem(v, ru.Kind, snap), at: v.CreatedAt}
 
 		if i+1 < len(revs) {
 			prev := revs[i+1]
@@ -903,10 +908,7 @@ func NewHistory(
 		d := &dups[i]
 
 		out = append(out, HistoryEntry{
-			Rev: termItem(
-				NewRevisionItem(d.Latest, snap),
-				d.Kind,
-			),
+			Rev:       revItem(d.Latest, d.Kind, snap),
 			Duplicate: d.ID,
 			at:        d.UpdatedAt,
 		})
@@ -922,8 +924,8 @@ func NewHistory(
 func revisionCount(h []HistoryEntry) int {
 	n := 0
 
-	for _, e := range h {
-		if e.Duplicate == "" {
+	for i := range h {
+		if h[i].Duplicate == "" {
 			n++
 		}
 	}
@@ -934,8 +936,8 @@ func revisionCount(h []HistoryEntry) int {
 // reviewCount returns the number of reviews in the history.
 func reviewCount(h []HistoryEntry) int {
 	n := 0
-	for _, e := range h {
-		n += len(e.Reviews)
+	for i := range h {
+		n += len(h[i].Reviews)
 	}
 
 	return n
@@ -963,6 +965,49 @@ func termItem(it RevisionItem, kind string) RevisionItem {
 	it.Term = IsTerm(kind)
 
 	return it
+}
+
+// revItem is the view of a revision of a ruling of the kind, with its text
+// rendered as the Codex glossary shows it.
+func revItem(v rulings.Revision, kind string, snap *cards.Snapshot) RevisionItem {
+	it := termItem(NewRevisionItem(v, snap), kind)
+
+	// The term of a rule is the title of its entry, not a part of the body.
+	c := v.Content
+	if it.Term {
+		c.Question = ""
+	}
+
+	if h, err := content.RulingHTML(kind, c, glossaryCards(snap)); err == nil {
+		it.Body = h
+	}
+
+	return it
+}
+
+// glossaryCards finds the cards of a ruling in the snapshot.
+func glossaryCards(snap *cards.Snapshot) content.Cards {
+	if snap == nil {
+		return content.Cards{}
+	}
+
+	return content.Cards{
+		Card: func(id string) (string, string, bool) {
+			c, ok := snap.Card(id)
+			if !ok {
+				return "", "", false
+			}
+
+			return c.Title, c.Image(""), true
+		},
+		ID: func(title string) string {
+			if ids := snap.IDsByTitle(title); len(ids) > 0 {
+				return ids[0]
+			}
+
+			return ""
+		},
+	}
 }
 
 func questionLabel(kind string) string {

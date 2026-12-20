@@ -232,6 +232,12 @@ templ cardImages(cs []CardRef) {
 templ revisionBody(rev RevisionItem) {
 	if rev.Term {
 		<p class="ruling-q"><strong>{ rev.Question }</strong></p>
+	}
+	if rev.Body != "" {
+		<div class="ruling-body prose">
+			@templ.Raw(string(rev.Body))
+		</div>
+	} else if rev.Term {
 		<p class="ruling-a">{ rev.Answer }</p>
 	} else if rev.Question != "" {
 		<p class="ruling-q"><strong>Q:</strong> { rev.Question }</p>
@@ -249,7 +255,7 @@ templ revisionBody(rev RevisionItem) {
 			<dt>Date</dt>
 			<dd>{ rev.DateRaw }</dd>
 		}
-		if rev.AASource != "" {
+		if rev.AASource != "" && rev.Body == "" {
 			<dt>Source</dt>
 			<dd>{ rev.AASource }</dd>
 		}
