@@ -109,6 +109,7 @@ func run() error {
 	var (
 		store server.Rulings
 		docs  server.Documents
+		agent server.Agentics
 		pub   *feed.Publisher
 	)
 
@@ -136,6 +137,7 @@ func run() error {
 			WithTitles(func() map[string]string { return loader.Current().Titles() })
 		store = server.NotifyChanges(rs, pub.Kick)
 		docs = rs
+		agent = rs
 
 		if seeded, err := rs.SeedDocument(
 			ctx,
@@ -158,6 +160,7 @@ func run() error {
 		Rulings:     store,
 		Documents:   docs,
 		AAWiki:      server.NewAAWiki(sec.AAUser, sec.AAPassword),
+		Agentics:    agent,
 		BotSecret:   sec.BotSecret,
 		LoginSecret: sec.LoginSecret,
 		AccountData: server.AccountDataVerifier(accountDataCallers()),

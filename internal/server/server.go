@@ -69,6 +69,9 @@ type Options struct {
 	AASource AASource
 	// AAWiki saves the exports to Archon Arcana. Nil turns the save off.
 	AAWiki AAWiki
+	// Agentics is the store of the agentic proposals. Nil turns their page
+	// off.
+	Agentics Agentics
 	// PreviewImages loads the images of the chapter previews. Nil gets them
 	// from the public bucket; tests set it.
 	PreviewImages kfpreview.Images
@@ -94,6 +97,7 @@ type Server struct {
 	discord   DiscordUsers
 	aa        AASource
 	aaWiki    AAWiki
+	agentics  Agentics
 	// aaForget drops the kept live source of a page after a save.
 	aaForget func(key string)
 	accounts discordAccounts
@@ -130,6 +134,7 @@ func New(o Options) *Server {
 		discord:     o.DiscordUsers,
 		aa:          o.AASource,
 		aaWiki:      o.AAWiki,
+		agentics:    o.Agentics,
 		aaForget:    func(string) {},
 		docs:        o.Documents,
 	}

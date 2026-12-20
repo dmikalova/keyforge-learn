@@ -514,6 +514,16 @@ var reviewerAccounts = fakeDiscordUsers{
 func reviewHandler(t *testing.T, store Rulings) (http.Handler, ed25519.PrivateKey) {
 	t.Helper()
 
+	return reviewHandlerWith(t, store, nil)
+}
+
+func reviewHandlerWith(
+	t *testing.T,
+	store Rulings,
+	agentics Agentics,
+) (http.Handler, ed25519.PrivateKey) {
+	t.Helper()
+
 	c, err := content.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -528,7 +538,7 @@ func reviewHandler(t *testing.T, store Rulings) (http.Handler, ed25519.PrivateKe
 
 	return New(Options{
 		Content: c, PreviewImages: blankImage, Rulings: store, Auth: auth,
-		LoginSecret: "login-key", DiscordUsers: reviewerAccounts,
+		LoginSecret: "login-key", DiscordUsers: reviewerAccounts, Agentics: agentics,
 		AASource: func(ctx context.Context, p rulings.AAPage) (string, error) {
 			src, _, err := fakeRulings{}.Page(ctx, p.Key)
 

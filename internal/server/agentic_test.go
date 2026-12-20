@@ -18,8 +18,6 @@ var _ Agentics = (*rulings.Store)(nil)
 const agenticID = "6d1f8b8e-3c2a-4f6e-9a51-0c7d2b1e4f00"
 
 type fakeAgentic struct {
-	fakeRulings
-
 	decided *[]string
 }
 
@@ -55,7 +53,7 @@ func (f fakeAgentic) DiscardAgentic(_ context.Context, id string, _ rulings.Revi
 func TestAgenticPage(t *testing.T) {
 	var decided []string
 
-	h, priv := reviewHandler(t, fakeAgentic{decided: &decided})
+	h, priv := reviewHandlerWith(t, fakeRulings{}, fakeAgentic{decided: &decided})
 	agentic := token(t, priv, client.RoleRulingsAgentic)
 	both := token(t, priv, client.RoleRulingsAgentic, client.RoleRulingsJudge)
 

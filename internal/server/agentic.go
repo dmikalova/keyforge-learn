@@ -12,7 +12,6 @@ import (
 )
 
 // Agentics is the part of the rulings store for the agentic proposals.
-// The Postgres store has it; a store without it turns the page off.
 type Agentics interface {
 	OpenAgentic(ctx context.Context) ([]rulings.Agentic, error)
 	PromoteAgentic(ctx context.Context, id string, rv rulings.Reviewer) (string, error)
@@ -22,8 +21,8 @@ type Agentics interface {
 // agenticRoutes adds the page of the agentic proposals for the agentic
 // role.
 func (s *Server) agenticRoutes(mux *http.ServeMux) {
-	store, ok := s.rulings.(Agentics)
-	if !ok {
+	store := s.agentics
+	if store == nil {
 		return
 	}
 
