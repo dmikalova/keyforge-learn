@@ -1,7 +1,7 @@
 package web
 
 // SettingsPath is the Codex settings page.
-const SettingsPath = "/settings"
+const SettingsPath = ManagePath + "/settings"
 
 // SettingsView is the settings page. Each reader sees the Discord posts and
 // the own roles. An admin of keyforge.cards also sees the Discord servers

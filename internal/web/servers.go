@@ -8,7 +8,7 @@ import (
 
 // ServersPath is the form path of the Discord servers of the bot. Their
 // list is on the settings page.
-const ServersPath = "/servers"
+const ServersPath = ManagePath + "/servers"
 
 // ServerItem is one Discord server as the servers page shows it.
 type ServerItem struct {

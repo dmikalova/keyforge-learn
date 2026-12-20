@@ -26,11 +26,11 @@ func TestRulingFlag(t *testing.T) {
 	}
 	h, priv := reviewHandler(t, fakeRulings{edits: &edits, list: []rulings.Ruling{pub}})
 	judge := token(t, priv, client.RoleCodexJudge)
-	page := "/review/" + rulingID
+	page := "/manage/review/" + rulingID
 
 	body := getAs(h, page, judge).Body.String()
 	if !strings.Contains(body, "Bring up for review") ||
-		!strings.Contains(body, `action="/review/`+rulingID+`/flag"`) {
+		!strings.Contains(body, `action="/manage/review/`+rulingID+`/flag"`) {
 		t.Error("a published ruling has no flag form")
 	}
 
@@ -82,7 +82,7 @@ func TestRulingDeleteOwn(t *testing.T) {
 		fakeRulings{edits: &edits, list: []rulings.Ruling{own}, unreviewed: true},
 	)
 	judge := token(t, priv, client.RoleCodexJudge)
-	page := "/review/" + rulingID
+	page := "/manage/review/" + rulingID
 
 	if body := getAs(h, page, judge).Body.String(); !strings.Contains(body, "Delete my proposal") {
 		t.Error("the author has no delete button")

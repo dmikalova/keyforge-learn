@@ -58,16 +58,16 @@ func TestAgenticPage(t *testing.T) {
 	both := token(t, priv, client.RoleCodexAgentic, client.RoleCodexJudge)
 	judge := token(t, priv, client.RoleCodexJudge)
 
-	if rec := getAs(h, "/agentic", both); rec.Code != http.StatusMovedPermanently ||
-		rec.Header().Get("Location") != "/queue#agentic" {
+	if rec := getAs(h, "/manage/agentic", both); rec.Code != http.StatusMovedPermanently ||
+		rec.Header().Get("Location") != "/manage/queue#agentic" {
 		t.Errorf("the old agentic page: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 
-	if b := getAs(h, "/queue", judge).Body.String(); strings.Contains(b, `id="agentic"`) {
+	if b := getAs(h, "/manage/queue", judge).Body.String(); strings.Contains(b, `id="agentic"`) {
 		t.Error("a judge without the agentic role sees the agentic proposals")
 	}
 
-	rec := getAs(h, "/queue", both)
+	rec := getAs(h, "/manage/queue", both)
 	body := rec.Body.String()
 
 	for _, want := range []string{
@@ -79,28 +79,28 @@ func TestAgenticPage(t *testing.T) {
 		}
 	}
 
-	rec = getAs(h, "/queue", agentic)
+	rec = getAs(h, "/manage/queue", agentic)
 	if b := rec.Body.String(); rec.Code != http.StatusOK || strings.Contains(b, ">Promote<") ||
 		!strings.Contains(b, `id="agentic"`) || strings.Contains(b, "No ruling waits for you") {
 		t.Errorf("the agentic role alone: %d", rec.Code)
 	}
 
-	rec = postAs(h, "/agentic/"+agenticID+"/promote", agentic, url.Values{}, "same-origin")
-	if loc := rec.Header().Get("Location"); loc != "/queue?agentic_error=role#agentic" {
+	rec = postAs(h, "/manage/agentic/"+agenticID+"/promote", agentic, url.Values{}, "same-origin")
+	if loc := rec.Header().Get("Location"); loc != "/manage/queue?agentic_error=role#agentic" {
 		t.Errorf("promote without the judge role: %d %q", rec.Code, loc)
 	}
 
-	rec = postAs(h, "/agentic/"+agenticID+"/promote", both, url.Values{}, "same-origin")
-	if loc := rec.Header().Get("Location"); loc != "/queue?agentic_done=promoted#agentic" {
+	rec = postAs(h, "/manage/agentic/"+agenticID+"/promote", both, url.Values{}, "same-origin")
+	if loc := rec.Header().Get("Location"); loc != "/manage/queue?agentic_done=promoted#agentic" {
 		t.Errorf("promote: %d %q", rec.Code, loc)
 	}
 
-	rec = postAs(h, "/agentic/"+agenticID+"/discard", agentic, url.Values{}, "cross-site")
+	rec = postAs(h, "/manage/agentic/"+agenticID+"/discard", agentic, url.Values{}, "cross-site")
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("a cross-site discard: %d", rec.Code)
 	}
 
-	postAs(h, "/agentic/"+agenticID+"/discard", agentic, url.Values{}, "same-origin")
+	postAs(h, "/manage/agentic/"+agenticID+"/discard", agentic, url.Values{}, "same-origin")
 
 	if strings.Join(decided, ",") != "promote "+agenticID+",discard "+agenticID {
 		t.Errorf("decided %q", decided)

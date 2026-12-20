@@ -54,20 +54,20 @@ func OverviewPage(v PageView, o OverviewView) templ.Component {
 					}()
 				}
 				ctx = templ.InitializeContext(ctx)
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"review review-overview\"><h1>Codex</h1><p class=\"lede\">Codex is where the KeyForge rulings are kept, reviewed and published. It holds the FAQ of the master rulebook, the official rulings, the community commentary, the glossary rules, the quick answers for new players and the Comprehensive Timing Chart.</p><p>A published ruling goes to the glossary of <a href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"review review-overview\"><h1>Codex</h1><p class=\"lede\">Codex is where the KeyForge rulings are kept, reviewed and published. It holds the FAQ of the master rulebook, the official rulings, the community commentary, the glossary rules, the quick answers for new players and the Comprehensive Timing Chart.</p><p>A published ruling goes to the <a href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var4 string
-				templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(Origin + "/glossary")).ResolveURL(ctx)
+				templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(GlossaryURL)).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `overview.templ`, Line: 14, Col: 93}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `overview.templ`, Line: 14, Col: 72}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\">learn.keyforge.cards</a>, to the rulings feed of the other keyforge.cards sites, to the Discord bot, and through the export to Archon Arcana.</p><h2>The rulings</h2><p class=\"small muted\">Each count opens the list with that filter.</p><div class=\"overview-counts\" aria-label=\"Rulings by kind\"><a class=\"chip\" href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\">Codex glossary</a>, to the rulings feed of the other keyforge.cards sites, to the Discord bot, and through the export to Archon Arcana.</p><h2>The rulings</h2><p class=\"small muted\">Each count opens the list with that filter.</p><div class=\"overview-counts\" aria-label=\"Rulings by kind\"><a class=\"chip\" href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

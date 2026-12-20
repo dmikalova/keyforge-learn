@@ -41,12 +41,12 @@ func TestSignedOutPostGoesBackToTheForm(t *testing.T) {
 		{"signed out", "", form, "/?return=" + url.QueryEscape(form)},
 		{
 			"another site", "", "https://other.example/x",
-			"/?return=" + url.QueryEscape("https://example.com/review"),
+			"/?return=" + url.QueryEscape("https://example.com/manage/review"),
 		},
 	} {
 		r := httptest.NewRequest(
 			http.MethodPost,
-			"/review/"+rulingID+"/edit",
+			"/manage/review/"+rulingID+"/edit",
 			strings.NewReader("answer=Yes."),
 		)
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")

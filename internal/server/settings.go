@@ -17,7 +17,11 @@ func (s *Server) codexHome(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case u == nil:
 		v := s.view(r, "Codex", "Codex, the rulings manager of the KeyForge judges.", "")
-		s.renderPrivate(w, r, web.WelcomePage(v, s.auth.SignInURL(web.CodexOrigin+web.HomePath)))
+		s.renderPrivate(
+			w,
+			r,
+			web.WelcomePage(v, s.auth.SignInURL(web.CodexOrigin+web.OverviewPath)),
+		)
 	case !u.Admin && !u.HasRole(viewRoles...):
 		v := s.view(r, "Codex", "Codex, the rulings manager of the KeyForge judges.", "")
 		s.renderPrivate(w, r, web.WelcomePage(v, ""))

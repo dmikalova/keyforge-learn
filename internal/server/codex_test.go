@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -20,26 +21,31 @@ func TestCodexHosts(t *testing.T) {
 		code        int
 		to, path    string
 	}{
-		{"GET", "https://learn.keyforge.cards/rulings/review?x=1", 301, "https://codex.keyforge.cards/all?x=1", ""},
-		{"GET", "https://codex.keyforge.cards/all?kind=faq", http.StatusTeapot, "", "/all"},
-		{"GET", "https://learn.keyforge.cards/rulings/review/abc", 301, "https://codex.keyforge.cards/review/abc", ""},
-		{"POST", "https://learn.keyforge.cards/rulings/new", 308, "https://codex.keyforge.cards/new", ""},
+		{"GET", "https://learn.keyforge.cards/rulings/review?x=1", 301, "https://codex.keyforge.cards/manage/all?x=1", ""},
+		{"GET", "https://codex.keyforge.cards/manage/all?kind=faq", http.StatusTeapot, "", "/manage/all"},
+		{"GET", "https://learn.keyforge.cards/rulings/review/abc", 301, "https://codex.keyforge.cards/manage/review/abc", ""},
+		{"POST", "https://learn.keyforge.cards/rulings/new", 308, "https://codex.keyforge.cards/manage/new", ""},
 		{"GET", "https://learn.keyforge.cards/rulings/comprehensive-timing-chart/3", 301,
-			"https://codex.keyforge.cards/documents/comprehensive-timing-chart/3", ""},
-		{"GET", "https://learn.keyforge.cards/export/aa-faq", 301, "https://codex.keyforge.cards/export/aa-faq", ""},
-		{"GET", "https://learn.keyforge.cards/glossary", http.StatusTeapot, "", "/glossary"},
+			"https://codex.keyforge.cards/manage/documents/comprehensive-timing-chart/3", ""},
+		{"GET", "https://learn.keyforge.cards/export/aa-faq", 301, "https://codex.keyforge.cards/manage/export/aa-faq", ""},
+		{"GET", "https://learn.keyforge.cards/manage/queue", 301, "https://codex.keyforge.cards/manage/queue", ""},
+		{"GET", "https://learn.keyforge.cards/glossary?q=ward", 301, "https://codex.keyforge.cards/?q=ward", ""},
 		{"GET", "https://learn.keyforge.cards/comprehensive-timing-chart/P1", http.StatusTeapot, "", "/comprehensive-timing-chart/P1"},
-		{"GET", "https://codex.keyforge.cards/", http.StatusTeapot, "", "/overview"},
-		{"GET", "https://codex.keyforge.cards/overview", 301, "/", ""},
-		{"GET", "https://codex.keyforge.cards/review", http.StatusTeapot, "", "/review"},
-		{"GET", "https://codex.keyforge.cards/settings", http.StatusTeapot, "", "/settings"},
-		{"GET", "https://codex.keyforge.cards/glossary", 301, "https://learn.keyforge.cards/glossary", ""},
-		{"GET", "https://codex.keyforge.cards/review/abc", http.StatusTeapot, "", "/review/abc"},
+		{"GET", "https://codex.keyforge.cards/", http.StatusTeapot, "", "/glossary"},
+		{"GET", "https://codex.keyforge.cards/glossary?q=ward", 301, "https://codex.keyforge.cards/?q=ward", ""},
+		{"GET", "https://codex.keyforge.cards/manage", http.StatusTeapot, "", "/manage"},
+		{"GET", "https://codex.keyforge.cards/overview", 301, "https://codex.keyforge.cards/manage", ""},
+		{"GET", "https://codex.keyforge.cards/review", 301, "https://codex.keyforge.cards/manage/review", ""},
+		{"POST", "https://codex.keyforge.cards/review/abc/edit", 308, "https://codex.keyforge.cards/manage/review/abc/edit", ""},
+		{"GET", "https://codex.keyforge.cards/manage/settings", http.StatusTeapot, "", "/manage/settings"},
+		{"GET", "https://codex.keyforge.cards/manage/review/abc", http.StatusTeapot, "", "/manage/review/abc"},
+		{"GET", "https://codex.keyforge.cards/learn/the-goal", 301, "https://learn.keyforge.cards/learn/the-goal", ""},
 		{"GET", "https://codex.keyforge.cards/static/css/app.css", http.StatusTeapot, "", "/static/css/app.css"},
 		{"POST", "https://codex.keyforge.cards/api/bot/assessments", http.StatusTeapot, "", "/api/bot/assessments"},
 		{"GET", "https://codex.keyforge.cards/robots.txt", 200, "", ""},
-		{"GET", "http://codex.localhost:8080/", http.StatusTeapot, "", "/overview"},
-		{"GET", "https://example.com/review", http.StatusTeapot, "", "/review"},
+		{"GET", "http://codex.localhost:8080/", http.StatusTeapot, "", "/glossary"},
+		{"GET", "http://codex.localhost:8080/review/abc", 301, "/manage/review/abc", ""},
+		{"GET", "https://example.com/manage/review", http.StatusTeapot, "", "/manage/review"},
 	} {
 		got = ""
 		rec := httptest.NewRecorder()
@@ -54,6 +60,44 @@ func TestCodexHosts(t *testing.T) {
 				rec.Header().Get("Location"),
 				got,
 			)
+		}
+	}
+}
+
+// TestCodexGlossary checks the root of Codex: the public glossary, with the
+// live search and the Manage button for the readers with a Codex role.
+func TestCodexGlossary(t *testing.T) {
+	h := newHandler(t, nil)
+
+	for path, want := range map[string][]string{
+		"https://codex.keyforge.cards/": {
+			`<link rel="canonical" href="https://codex.keyforge.cards/"`,
+			`id="q"`,
+			`action="/"`,
+			`href="https://learn.keyforge.cards/learn/the-goal"`,
+			`class="mk-button manage" href="/manage" hidden data-mk-role=`,
+		},
+		"https://codex.keyforge.cards/robots.txt": {"Disallow: /manage\n"},
+		"https://learn.keyforge.cards/learn/setup": {
+			`action="/glossary"`,
+		},
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, http.NoBody))
+
+		body := rec.Body.String()
+		if rec.Code != http.StatusOK {
+			t.Errorf("GET %s: %d", path, rec.Code)
+		}
+
+		for _, w := range want {
+			if !strings.Contains(body, w) {
+				t.Errorf("GET %s: no %q", path, w)
+			}
+		}
+
+		if strings.Contains(body, "Disallow: /\n") {
+			t.Errorf("GET %s: Codex blocks the glossary", path)
 		}
 	}
 }

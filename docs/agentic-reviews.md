@@ -2,7 +2,7 @@
 
 An agentic review is a set of ruling proposals that an agent writes. Only
 the `codex-agentic` role sees them, in the proposal queue of Codex
-(`https://codex.keyforge.cards/queue#agentic`).
+(`https://codex.keyforge.cards/manage/queue#agentic`).
 That role promotes each proposal to the reviewers or discards it.
 
 ## Steps

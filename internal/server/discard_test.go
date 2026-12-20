@@ -26,7 +26,7 @@ func TestRulingDiscard(t *testing.T) {
 	}
 	h, priv := reviewHandler(t, fakeRulings{edits: &edits, list: []rulings.Ruling{edit}})
 	judge := token(t, priv, client.RoleCodexJudge)
-	page := "/review/" + rulingID
+	page := "/manage/review/" + rulingID
 
 	if body := getAs(
 		h,
@@ -36,7 +36,7 @@ func TestRulingDiscard(t *testing.T) {
 		body,
 		"Discard this change",
 	) ||
-		!strings.Contains(body, `action="/review/`+rulingID+`/discard"`) {
+		!strings.Contains(body, `action="/manage/review/`+rulingID+`/discard"`) {
 		t.Error("the author of the edit has no discard button")
 	}
 

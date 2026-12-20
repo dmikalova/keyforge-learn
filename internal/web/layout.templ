@@ -18,15 +18,16 @@ templ page(v PageView) {
 // headerNav is the middle of the header: the Guide and Glossary links and
 // the rules search. On the glossary page the search is the live search of
 // the entries (id q), which learn.js runs. On the other pages it sends the
-// words to the glossary. The / key goes to it (data-mk-search).
+// words to the glossary on Codex. The / key goes to it (data-mk-search).
+// On Codex, the Manage button shows to a reader with a Codex role.
 templ headerNav(v PageView) {
 	<div class="hnav">
 		<nav class="sections" aria-label="Site">
-			<a href="/learn/the-goal" class={ templ.KV("on", v.Section == "learn") } aria-current={ ariaCurrent(v.Section == "learn") }>Guide</a>
-			<a href="/glossary" class={ templ.KV("on", v.Section == "glossary") } aria-current={ ariaCurrent(v.Section == "glossary") }>Glossary</a>
-			<a href="/local" class={ "wide-only", templ.KV("on", v.Section == "local") } aria-current={ ariaCurrent(v.Section == "local") }>Groups</a>
+			<a href={ templ.SafeURL(learnURL(v, "/learn/the-goal")) } class={ templ.KV("on", v.Section == "learn") } aria-current={ ariaCurrent(v.Section == "learn") }>Guide</a>
+			<a href={ templ.SafeURL(glossaryURL(v)) } class={ templ.KV("on", v.Section == "glossary") } aria-current={ ariaCurrent(v.Section == "glossary") }>Glossary</a>
+			<a href={ templ.SafeURL(learnURL(v, "/local")) } class={ "wide-only", templ.KV("on", v.Section == "local") } aria-current={ ariaCurrent(v.Section == "local") }>Groups</a>
 		</nav>
-		<form class="rules-search" action="/glossary" method="get" role="search">
+		<form class="rules-search" action={ templ.SafeURL(glossaryURL(v)) } method="get" role="search">
 			@icons.Search(icons.Size(18))
 			if v.Section == "glossary" {
 				<input
@@ -54,6 +55,9 @@ templ headerNav(v PageView) {
 				/>
 			}
 		</form>
+		if v.Codex {
+			<a class="mk-button manage" href={ templ.SafeURL(OverviewPath) } hidden data-mk-role={ managerRoles }>Manage</a>
+		}
 	</div>
 }
 

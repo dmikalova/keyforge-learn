@@ -133,6 +133,16 @@ button.link {
   background: var(--surface-container-high);
 }
 
+/* The Manage button of the Codex glossary. mklv-ui shows it to a reader
+   with a Codex role. */
+.hnav .manage {
+  flex: none;
+}
+
+.hnav .manage[hidden] {
+  display: none;
+}
+
 .sections a.on {
   background: var(--secondary-container);
   color: var(--on-secondary-container);

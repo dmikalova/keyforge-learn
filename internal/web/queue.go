@@ -9,7 +9,7 @@ import (
 )
 
 // QueuePath is the page of the next ruling for the signed-in reviewer.
-const QueuePath = "/queue"
+const QueuePath = ManagePath + "/queue"
 
 // ReviewItem is one verdict as the review shows it.
 type ReviewItem struct {

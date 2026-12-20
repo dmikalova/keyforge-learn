@@ -29,7 +29,7 @@ func codexSideNav(t Tabs, under string, sub []layout.NavLink) layout.SideNav {
 	n := layout.SideNav{
 		Label: "Codex pages",
 		Links: []layout.NavLink{
-			link(HomePath, "Overview", TabOverview),
+			link(OverviewPath, "Overview", TabOverview),
 			link(ListPath, "All rulings", TabRulings),
 		},
 	}

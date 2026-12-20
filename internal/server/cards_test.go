@@ -68,7 +68,7 @@ func TestEditCards(t *testing.T) {
 	}}}
 	h, priv := cardsHandler(t, store)
 	judge := token(t, priv, client.RoleCodexJudge)
-	page := "/review/" + rulingID
+	page := "/manage/review/" + rulingID
 
 	if body := getAs(
 		h,
@@ -148,7 +148,7 @@ func TestMergeKeepsCards(t *testing.T) {
 		}
 		if rec := postAs(
 			h,
-			"/review/"+rulingID+"/end",
+			"/manage/review/"+rulingID+"/end",
 			judge,
 			form,
 			"same-origin",

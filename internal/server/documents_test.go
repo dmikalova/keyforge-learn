@@ -164,7 +164,7 @@ func TestDocumentPages(t *testing.T) {
 	}{
 		{
 			"signed out",
-			"/documents/comprehensive-timing-chart",
+			"/manage/documents/comprehensive-timing-chart",
 			"",
 			http.StatusUnauthorized,
 			"",
@@ -172,7 +172,7 @@ func TestDocumentPages(t *testing.T) {
 		},
 		{
 			"no role",
-			"/documents/comprehensive-timing-chart",
+			"/manage/documents/comprehensive-timing-chart",
 			token(t, priv),
 			http.StatusForbidden,
 			"",
@@ -180,7 +180,7 @@ func TestDocumentPages(t *testing.T) {
 		},
 		{
 			"judge list",
-			"/documents/comprehensive-timing-chart",
+			"/manage/documents/comprehensive-timing-chart",
 			judge,
 			http.StatusOK,
 			"Revision 2",
@@ -188,7 +188,7 @@ func TestDocumentPages(t *testing.T) {
 		},
 		{
 			"agentic list",
-			"/documents/comprehensive-timing-chart",
+			"/manage/documents/comprehensive-timing-chart",
 			agentic,
 			http.StatusOK,
 			"Revision 3",
@@ -196,7 +196,7 @@ func TestDocumentPages(t *testing.T) {
 		},
 		{
 			"judge agentic revision",
-			"/documents/comprehensive-timing-chart/3",
+			"/manage/documents/comprehensive-timing-chart/3",
 			judge,
 			http.StatusNotFound,
 			"",
@@ -204,7 +204,7 @@ func TestDocumentPages(t *testing.T) {
 		},
 		{
 			"judge revision",
-			"/documents/comprehensive-timing-chart/2",
+			"/manage/documents/comprehensive-timing-chart/2",
 			judge,
 			http.StatusOK,
 			"Next Turn",
@@ -212,7 +212,7 @@ func TestDocumentPages(t *testing.T) {
 		},
 		{
 			"timing revision",
-			"/documents/comprehensive-timing-chart/2",
+			"/manage/documents/comprehensive-timing-chart/2",
 			timing,
 			http.StatusOK,
 			`value="publish"`,
@@ -220,7 +220,7 @@ func TestDocumentPages(t *testing.T) {
 		},
 		{
 			"agentic revision",
-			"/documents/comprehensive-timing-chart/3",
+			"/manage/documents/comprehensive-timing-chart/3",
 			agentic,
 			http.StatusOK,
 			`value="promote"`,
@@ -228,7 +228,7 @@ func TestDocumentPages(t *testing.T) {
 		},
 		{
 			"judge edit",
-			"/documents/comprehensive-timing-chart/edit",
+			"/manage/documents/comprehensive-timing-chart/edit",
 			judge,
 			http.StatusOK,
 			"Submit the suggestion",
@@ -236,7 +236,7 @@ func TestDocumentPages(t *testing.T) {
 		},
 		{
 			"viewer edit",
-			"/documents/comprehensive-timing-chart/edit",
+			"/manage/documents/comprehensive-timing-chart/edit",
 			token(t, priv, client.RoleCodexViewer),
 			http.StatusForbidden,
 			"",
@@ -244,7 +244,7 @@ func TestDocumentPages(t *testing.T) {
 		},
 		{
 			"export",
-			"/documents/comprehensive-timing-chart/export",
+			"/manage/documents/comprehensive-timing-chart/export",
 			judge,
 			http.StatusOK,
 			"does not exist on Archon Arcana yet",
@@ -275,7 +275,7 @@ func TestDocumentPages(t *testing.T) {
 	}
 
 	if code := post(
-		"/documents/comprehensive-timing-chart/2/decide",
+		"/manage/documents/comprehensive-timing-chart/2/decide",
 		judge,
 		url.Values{"verdict": {"publish"}},
 	); code != http.StatusSeeOther ||
@@ -284,7 +284,7 @@ func TestDocumentPages(t *testing.T) {
 	}
 
 	if code := post(
-		"/documents/comprehensive-timing-chart/2/decide",
+		"/manage/documents/comprehensive-timing-chart/2/decide",
 		timing,
 		url.Values{"verdict": {"publish"}},
 	); code != http.StatusSeeOther ||
@@ -294,7 +294,7 @@ func TestDocumentPages(t *testing.T) {
 
 	body := strings.ReplaceAll(rulings.TimingChartSeed, "\n", "\r\n")
 	if code := post(
-		"/documents/comprehensive-timing-chart/edit",
+		"/manage/documents/comprehensive-timing-chart/edit",
 		judge,
 		url.Values{"body": {body}, "base": {"1"}},
 	); code != http.StatusSeeOther ||
@@ -309,7 +309,7 @@ func TestDocumentPages(t *testing.T) {
 		"note":    {" why "},
 	}
 	if code := post(
-		"/documents/comprehensive-timing-chart/edit",
+		"/manage/documents/comprehensive-timing-chart/edit",
 		judge,
 		edit,
 	); code != http.StatusSeeOther ||
@@ -322,7 +322,7 @@ func TestDocumentPages(t *testing.T) {
 	}
 
 	if code := post(
-		"/documents/comprehensive-timing-chart/edit",
+		"/manage/documents/comprehensive-timing-chart/edit",
 		agentic,
 		edit,
 	); code != http.StatusSeeOther ||
@@ -336,7 +336,13 @@ func TestDocumentPages(t *testing.T) {
 		"preview": {"1"},
 	}
 
-	rec = postAs(h, "/documents/comprehensive-timing-chart/edit", judge, preview, "same-origin")
+	rec = postAs(
+		h,
+		"/manage/documents/comprehensive-timing-chart/edit",
+		judge,
+		preview,
+		"same-origin",
+	)
 	if rec.Code != http.StatusOK || len(added) != 2 {
 		t.Fatalf("preview: %d, %d added", rec.Code, len(added))
 	}

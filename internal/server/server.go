@@ -268,8 +268,8 @@ func (s *Server) view(r *http.Request, title, description, section string) web.P
 }
 
 // sitemapURLs lists the pages for search engines: the home page, each guide
-// chapter and the glossary. A glossary entry is an anchor on the glossary
-// page, not a page. The content has no dates, so no URL has a lastmod.
+// chapter and the other learn pages. The glossary is on Codex. The content
+// has no dates, so no URL has a lastmod.
 func (s *Server) sitemapURLs() []sitemap.URL {
 	urls := make([]sitemap.URL, 0, len(s.content.Chapters)+2)
 	urls = append(urls, sitemap.URL{Loc: web.Canonical("/")})
@@ -280,7 +280,6 @@ func (s *Server) sitemapURLs() []sitemap.URL {
 
 	urls = append(
 		urls,
-		sitemap.URL{Loc: web.Canonical("/glossary")},
 		sitemap.URL{Loc: web.Canonical("/local")},
 		sitemap.URL{Loc: web.Canonical("/reference")},
 	)
@@ -323,6 +322,10 @@ func (s *Server) chapter(w http.ResponseWriter, r *http.Request) {
 func (s *Server) glossary(w http.ResponseWriter, r *http.Request) {
 	v := s.view(r, "Glossary", web.GlossaryDescription, "glossary")
 	v.Query = strings.TrimSpace(r.URL.Query().Get("q"))
+
+	// The glossary is the root of Codex, with the Codex header.
+	v.Codex, v.Path, v.Head = true, "/", nil
+
 	p := s.current()
 	s.render(w, r, web.GlossaryPage(v, p.entries, web.KindCounts(p.entries)))
 }

@@ -29,8 +29,8 @@ func TestCanonical(t *testing.T) {
 		{"/?utm_source=x", "https://learn.keyforge.cards/"},
 		{"/learn/setup", "https://learn.keyforge.cards/learn/setup"},
 		{"/learn/setup?utm_source=x&fbclid=y", "https://learn.keyforge.cards/learn/setup"},
-		{"/glossary", "https://learn.keyforge.cards/glossary"},
-		{"/glossary?q=taunt&utm_source=x", "https://learn.keyforge.cards/glossary"},
+		{"/glossary", "https://codex.keyforge.cards/"},
+		{"/glossary?q=taunt&utm_source=x", "https://codex.keyforge.cards/"},
 	}
 
 	for _, c := range cases {
@@ -71,7 +71,7 @@ func TestNotFoundHasNoCanonical(t *testing.T) {
 }
 
 // TestSitemap checks that the sitemap is XML with the home page, each
-// chapter and the glossary.
+// chapter and the other learn pages. The glossary is on Codex.
 func TestSitemap(t *testing.T) {
 	rec := httptest.NewRecorder()
 	newHandler(
@@ -117,7 +117,6 @@ func TestSitemap(t *testing.T) {
 		"https://learn.keyforge.cards/learn/using-cards",
 		"https://learn.keyforge.cards/learn/aember",
 		"https://learn.keyforge.cards/learn/first-game",
-		"https://learn.keyforge.cards/glossary",
 		"https://learn.keyforge.cards/local",
 		"https://learn.keyforge.cards/reference",
 	}
@@ -206,9 +205,10 @@ func TestBreadcrumbs(t *testing.T) {
 		t.Errorf("breadcrumbs = %+v", ld)
 	}
 
-	// Every page under the home page has breadcrumbs. The home page has none.
+	// Every learn page under the home page has breadcrumbs. The home page
+	// and the glossary, which is on Codex, have none.
 	for p, want := range map[string]bool{
-		"/": false, "/glossary": true, "/reference": true, "/local": true,
+		"/": false, "/glossary": false, "/reference": true, "/local": true,
 	} {
 		if _, body := get(t, h, p); strings.Contains(body, "BreadcrumbList") != want {
 			t.Errorf("GET %s: breadcrumbs %v, want %v", p, !want, want)
@@ -259,7 +259,7 @@ func TestHomeWebSite(t *testing.T) {
 		t.Fatalf("parse JSON-LD: %v", err)
 	}
 	if ld.Type != "WebSite" || ld.URL != "https://learn.keyforge.cards/" ||
-		ld.Action.Target != "https://learn.keyforge.cards/glossary?q={search_term_string}" {
+		ld.Action.Target != "https://codex.keyforge.cards/?q={search_term_string}" {
 		t.Errorf("JSON-LD = %+v", ld)
 	}
 }

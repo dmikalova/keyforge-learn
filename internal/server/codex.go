@@ -20,45 +20,59 @@ const (
 // legacyPrefix starts each Codex path from the time it was a part of learn.
 const legacyPrefix = "/rulings"
 
-// codexPrefixes start the paths of Codex.
-var codexPrefixes = []string{
-	web.ReviewPath, web.ExportPath, web.QueuePath, web.NewRulingPath,
-	web.ServersPath, web.DocumentsPath, web.AgenticPath, web.OverviewPath,
-	web.SettingsPath, web.ListPath,
+// oldPrefixes start the paths of Codex from the time before /manage.
+var oldPrefixes = []string{
+	"/review", "/export", "/queue", "/new", "/servers", "/documents",
+	"/agentic", "/overview", "/settings", "/all",
 }
 
-// codexPath reports whether a path belongs to Codex, the rulings manager.
-func codexPath(p string) bool {
-	for _, prefix := range codexPrefixes {
-		if p == prefix || strings.HasPrefix(p, prefix+"/") {
-			return true
+// glossaryRoute is the route of the glossary page. The Codex root serves it.
+const glossaryRoute = "/glossary"
+
+// underPrefix reports whether a path is a prefix or under it.
+func underPrefix(p, prefix string) bool {
+	return p == prefix || strings.HasPrefix(p, prefix+"/")
+}
+
+// codexPath reports whether a path belongs to the rulings manager.
+func codexPath(p string) bool { return underPrefix(p, web.ManagePath) }
+
+// oldCodexPath is the /manage path of a Codex path from the time before
+// /manage, or "".
+func oldCodexPath(p string) string {
+	if p == "/overview" {
+		return web.OverviewPath
+	}
+
+	for _, prefix := range oldPrefixes {
+		if underPrefix(p, prefix) {
+			return web.ManagePath + p
 		}
 	}
 
-	return false
+	return ""
 }
 
 // legacyPath reports whether a path is an old learn address of Codex.
-func legacyPath(p string) bool {
-	return p == legacyPrefix || strings.HasPrefix(p, legacyPrefix+"/")
-}
+func legacyPath(p string) bool { return underPrefix(p, legacyPrefix) }
 
 // fromLegacy is the Codex path of an old address: /rulings/review/x is
-// /review/x, and /rulings/comprehensive-timing-chart is under /documents.
+// /manage/review/x, and /rulings/comprehensive-timing-chart is under the
+// documents.
 func fromLegacy(p string) string {
 	rest := strings.TrimPrefix(p, legacyPrefix)
 
 	for _, d := range rulings.Documents {
-		if rest == "/"+d.ID || strings.HasPrefix(rest, "/"+d.ID+"/") {
+		if underPrefix(rest, "/"+d.ID) {
 			return web.DocumentsPath + rest
 		}
 	}
 
-	if rest == "" || rest == "/" || rest == web.ReviewPath {
+	if rest == "" || rest == "/" || rest == "/review" {
 		return web.ListPath
 	}
 
-	return rest
+	return web.ManagePath + rest
 }
 
 // sharedPath reports whether both hosts serve a path: the files, the APIs
@@ -77,36 +91,42 @@ func isCodexHost(host string) bool {
 	return host == codexHost || strings.HasPrefix(host, "codex.")
 }
 
-// codexHosts sends each page to its host: the rulings manager to Codex, and
-// the guide and the glossary to learn. The home page of Codex is the
-// overview. A form post keeps its method (308).
+// codexHosts sends each page to its host. Codex serves the glossary at
+// its root and the rulings manager under /manage. Learn serves the guide.
+// An old path moves to its new place, and a form post keeps its method
+// (308).
 func codexHosts(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
 		codex := isCodexHost(r.Host)
+		learn := r.Host == learnHost
 
 		switch {
 		case sharedPath(p):
-		case legacyPath(p) && (codex || r.Host == learnHost):
+		case legacyPath(p) && (codex || learn):
 			moveTo(w, r, codexOrigin(r), fromLegacy(p))
 
 			return
-		case codex && p == web.HomePath:
-			r.URL.Path = web.OverviewPath
-		case codex && p == web.OverviewPath:
-			moveTo(w, r, "", web.HomePath)
-
-			return
+		case codex && p == "/":
+			r.URL.Path = glossaryRoute
 		case codex && p == "/robots.txt":
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			_, _ = io.WriteString(w, "User-agent: *\nDisallow: /\n")
+			_, _ = io.WriteString(w, "User-agent: *\nDisallow: "+web.ManagePath+"\n")
+
+			return
+		case (codex || learn) && p == glossaryRoute:
+			moveTo(w, r, codexOrigin(r), "/")
+
+			return
+		case (codex || learn) && oldCodexPath(p) != "":
+			moveTo(w, r, codexOrigin(r), oldCodexPath(p))
 
 			return
 		case codex && !codexPath(p):
 			moveTo(w, r, web.Origin, p)
 
 			return
-		case r.Host == learnHost && codexPath(p):
+		case learn && codexPath(p):
 			moveTo(w, r, web.CodexOrigin, p)
 
 			return

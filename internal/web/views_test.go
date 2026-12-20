@@ -19,7 +19,14 @@ func TestCodexFrame(t *testing.T) {
 		t.Error("a Codex page has the learn header")
 	}
 
-	if rulingsAction.Label != RulingsManager || rulingsAction.Href != CodexOrigin+ListPath {
+	if f := frame(
+		PageView{Codex: true, Section: "glossary"},
+	); f.Middle == nil ||
+		len(f.Actions) != 0 {
+		t.Error("the Codex glossary has no search")
+	}
+
+	if rulingsAction.Label != RulingsManager || rulingsAction.Href != CodexOrigin+OverviewPath {
 		t.Errorf("menu item = %q %q", rulingsAction.Label, rulingsAction.Href)
 	}
 }

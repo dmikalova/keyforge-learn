@@ -49,6 +49,7 @@ func TestFromRulings(t *testing.T) {
 		"Tolas is fun to play with many creatures around.",
 	)
 	comment.Latest.Cards = []string{"tolas"}
+	comment.Latest.AASource = "[[Alpha]]"
 
 	list := []rulings.Ruling{
 		comment,
@@ -111,6 +112,7 @@ func TestFromRulings(t *testing.T) {
 		"can-i-play-mimicry": `<a href="#alpha">Alpha</a>`,
 		"exhausted":          `<a href="https://www.archonarcana.com/wiki/Ready_and_Exhausted">`,
 		"tolas":              "<em>FFG ruling</em>",
+		"tolas-2":            `<em>Source: <a href="#alpha">Alpha</a></em>`,
 	} {
 		if !strings.Contains(string(byID[id].HTML), part) {
 			t.Errorf("%s = %s, want %s", id, byID[id].HTML, part)

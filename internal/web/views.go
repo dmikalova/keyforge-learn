@@ -77,9 +77,14 @@ const (
 // has the Codex header and no guide links.
 func frame(v PageView) layout.Page {
 	if v.Codex {
-		return layout.Page{
+		p := layout.Page{
 			Title: v.Title, Description: v.Description, Path: v.Path, Wide: true,
 		}
+		if v.Section == "glossary" {
+			p.Middle = headerNav(v)
+		}
+
+		return p
 	}
 
 	return layout.Page{
@@ -97,22 +102,41 @@ func frame(v PageView) layout.Page {
 // RulingsManager is the name of the rulings manager in the menu of learn.
 const RulingsManager = "Codex"
 
-// rulingsAction is the Codex item of the menu. The pages are public and
-// cached, so the browser shows it only to a user with a rulings role
-// (data-mk-role). The rulings pages check the role again.
+// managerRoles are the roles that see the links to the rulings manager, for
+// data-mk-role. The pages are public and cached, so the browser shows a
+// link only to a user with a role. The manager pages check the role again.
+var managerRoles = strings.Join([]string{
+	client.RoleCodexJudge, client.RoleCodexEditor,
+	client.RoleCodexProposer, client.RoleCodexViewer,
+}, " ")
+
+// rulingsAction is the Codex item of the menu.
 var rulingsAction = layout.Action{
 	ItemID:   "mk-rulings",
 	Label:    RulingsManager,
 	Icon:     icons.Document(icons.Size(18)),
-	Href:     CodexOrigin + ListPath,
+	Href:     CodexOrigin + OverviewPath,
 	MenuOnly: true,
-	Attrs: templ.Attributes{
-		"hidden": true,
-		"data-mk-role": strings.Join([]string{
-			client.RoleCodexJudge, client.RoleCodexEditor,
-			client.RoleCodexProposer, client.RoleCodexViewer,
-		}, " "),
-	},
+	Attrs:    templ.Attributes{"hidden": true, "data-mk-role": managerRoles},
+}
+
+// learnURL is the address of a learn page from a page: the path on learn,
+// or the whole URL on Codex.
+func learnURL(v PageView, path string) string {
+	if v.Codex {
+		return Origin + path
+	}
+
+	return path
+}
+
+// glossaryURL is the address of the glossary from a page.
+func glossaryURL(v PageView) string {
+	if v.Codex {
+		return "/"
+	}
+
+	return "/glossary"
 }
 
 // Breadcrumbs returns the BreadcrumbList JSON-LD of a chapter: the home
@@ -131,7 +155,7 @@ func HomeJSONLD() templ.Component {
 		Site.Title,
 		Canonical("/"),
 		HomeDescription,
-		Canonical("/glossary")+"?q={search_term_string}",
+		GlossaryURL+"?q={search_term_string}",
 	))
 }
 

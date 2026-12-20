@@ -8,12 +8,17 @@ import (
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
-// OverviewPath is the path that serves the overview, the home page of
-// Codex. The server serves it at "/" on the Codex host.
-const OverviewPath = "/overview"
+// ManagePath starts every path of the rulings manager. The root of the
+// Codex host is the public glossary.
+const ManagePath = "/manage"
 
-// HomePath is the address of the Codex home page.
-const HomePath = "/"
+// OverviewPath is the overview, the home page of the rulings manager.
+const OverviewPath = ManagePath
+
+// GlossaryURL is the address of the glossary: the root of Codex. A learn
+// page links to /glossary, which the learn host sends to it, so that a test
+// or local host keeps the glossary on its own host.
+const GlossaryURL = CodexOrigin + "/"
 
 // OverviewView is the Codex home page: what Codex is, the counts, the
 // roles and the workflow.

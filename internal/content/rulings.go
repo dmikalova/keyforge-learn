@@ -283,9 +283,22 @@ func groupMarkdown(g *glossaryRuling, link func(string) string) string {
 		if r.Kind == rulings.KindRuling {
 			b.WriteString("\n*FFG ruling*\n")
 		}
+
+		b.WriteString(sourceLine(r.Latest.AASource, link))
 	}
 
 	return b.String()
+}
+
+// sourceLine is the source of a ruling under its answer, such as the rule
+// that a commentary comes from, or "" for a ruling without a source.
+func sourceLine(wiki string, link func(string) string) string {
+	src := strings.Join(strings.Fields(rulings.Markdown(wiki, link)), " ")
+	if src == "" {
+		return ""
+	}
+
+	return "\n*Source: " + src + "*\n"
 }
 
 // renderSafe turns Markdown into HTML without raw HTML.

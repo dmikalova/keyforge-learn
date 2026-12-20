@@ -601,82 +601,82 @@ func TestReviewAccess(t *testing.T) {
 		want            int
 		body            string
 	}{
-		{"signed out", "/review", "", http.StatusUnauthorized, ""},
-		{"no role", "/review", token(t, priv), http.StatusForbidden, ""},
+		{"signed out", "/manage/review", "", http.StatusUnauthorized, ""},
+		{"no role", "/manage/review", token(t, priv), http.StatusForbidden, ""},
 		{
 			"judge",
-			"/review",
+			"/manage/review",
 			token(t, priv, client.RoleCodexJudge),
 			http.StatusOK,
 			"Does Anger ready?",
 		},
 		{
 			"editor",
-			"/review?kind=faq",
+			"/manage/review?kind=faq",
 			token(t, priv, client.RoleCodexEditor),
 			http.StatusOK,
 			"aa-faq:0",
 		},
 		{
 			"other kind",
-			"/review?kind=commentary",
+			"/manage/review?kind=commentary",
 			token(t, priv, client.RoleCodexEditor),
 			http.StatusOK,
 			"0 rulings match",
 		},
 		{
 			"rule not on archon arcana",
-			"/review?notaa=1",
+			"/manage/review?notaa=1",
 			token(t, priv, client.RoleCodexEditor),
 			http.StatusOK,
 			"0 rulings match",
 		},
 		{
 			"card missing",
-			"/review?card=Nope",
+			"/manage/review?card=Nope",
 			token(t, priv, client.RoleCodexJudge),
 			http.StatusOK,
 			"No card has the title",
 		},
 		{
 			"one ruling",
-			"/review/" + rulingID,
+			"/manage/review/" + rulingID,
 			token(t, priv, client.RoleCodexJudge),
 			http.StatusOK,
 			"Revision 1 · imported",
 		},
 		{
 			"export",
-			"/export/aa-faq",
+			"/manage/export/aa-faq",
 			token(t, priv, client.RoleCodexEditor),
 			http.StatusOK,
 			"|RulesText=Does [[Anger]] ready?//&#39;&#39;&#39;Yes.&#39;&#39;&#39;",
 		},
 		{
 			"export without a source",
-			"/export/aa-ffg",
+			"/manage/export/aa-ffg",
 			token(t, priv, client.RoleCodexJudge),
 			http.StatusOK,
 			"No import saved this page yet",
 		},
 		{
 			"export of no page",
-			"/export/nope",
+			"/manage/export/nope",
 			token(t, priv, client.RoleCodexJudge),
 			http.StatusNotFound,
 			"",
 		},
 		{
 			"glossary export",
-			"/export/aa-glossary",
+			"/manage/export/aa-glossary",
 			token(t, priv, client.RoleCodexEditor),
 			http.StatusOK,
 			"0 pages to update",
 		},
-		{"export signed out", "/export/aa-faq", "", http.StatusUnauthorized, ""},
+		{"export signed out", "/manage/export/aa-faq", "", http.StatusUnauthorized, ""},
 		{
 			"no ruling",
-			"/review/nope",
+			"/manage/review/nope",
 			token(t, priv, client.RoleCodexJudge),
 			http.StatusNotFound,
 			"",
@@ -710,7 +710,7 @@ func TestReviewOff(t *testing.T) {
 
 	if rec := getAs(
 		h,
-		"/review",
+		"/manage/review",
 		token(t, priv, client.RoleCodexJudge),
 	); rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status %d, want 503", rec.Code)
@@ -761,19 +761,19 @@ func TestReviewQueue(t *testing.T) {
 	judge := token(t, priv, client.RoleCodexJudge)
 	editor := token(t, priv, client.RoleCodexEditor)
 
-	rec := getAs(h, "/queue", judge)
+	rec := getAs(h, "/manage/queue", judge)
 	body := rec.Body.String()
 
 	if rec.Code != http.StatusOK || !strings.Contains(body, "Anger readies.") ||
 		!strings.Contains(body, "Your approval as a judge is approval 2 of 2.") ||
-		!strings.Contains(body, `action="/queue/`+rulingID+`"`) ||
+		!strings.Contains(body, `action="/manage/queue/`+rulingID+`"`) ||
 		!strings.Contains(body, "<strong>Judge One</strong> (judge) approved") {
 		t.Fatalf("queue page %d:\n%s", rec.Code, body)
 	}
 
 	if rec := getAs(
 		h,
-		"/queue",
+		"/manage/queue",
 		editor,
 	); !bytes.Contains(
 		rec.Body.Bytes(),
@@ -782,7 +782,7 @@ func TestReviewQueue(t *testing.T) {
 		t.Errorf("an editor got a draft")
 	}
 
-	path := "/queue/" + rulingID
+	path := "/manage/queue/" + rulingID
 	cases := []struct {
 		name     string
 		form     url.Values
@@ -791,18 +791,18 @@ func TestReviewQueue(t *testing.T) {
 		location string
 	}{
 		{"approve", url.Values{"verdict": {"approve"}, "revision": {"1"}}, "same-origin",
-			http.StatusSeeOther, "/queue?done=in_review&last=" + rulingID},
+			http.StatusSeeOther, "/manage/queue?done=in_review&last=" + rulingID},
 		{
 			"changes without a note",
 			url.Values{"verdict": {"changes"}, "revision": {"1"}},
 			"same-origin",
 			http.StatusSeeOther,
-			"/queue?done=in_review&last=" + rulingID,
+			"/manage/queue?done=in_review&last=" + rulingID,
 		},
 		{"changes", url.Values{"verdict": {"changes"}, "revision": {"1"}, "note": {" Name it. "}},
-			"same-origin", http.StatusSeeOther, "/queue?done=in_review&last=" + rulingID},
+			"same-origin", http.StatusSeeOther, "/manage/queue?done=in_review&last=" + rulingID},
 		{"stale", url.Values{"verdict": {"skip"}, "revision": {"2"}}, "same-origin",
-			http.StatusSeeOther, "/queue?error=stale"},
+			http.StatusSeeOther, "/manage/queue?error=stale"},
 		{"bad verdict", url.Values{"verdict": {"publish"}, "revision": {"1"}}, "same-origin",
 			http.StatusBadRequest, ""},
 		{"cross site", url.Values{"verdict": {"approve"}, "revision": {"1"}}, "cross-site",
@@ -823,12 +823,12 @@ func TestReviewQueue(t *testing.T) {
 
 	if rec := getAs(
 		h,
-		"/queue?done=in_review&last="+rulingID,
+		"/manage/queue?done=in_review&last="+rulingID,
 		judge,
 	); !bytes.Contains(
 		rec.Body.Bytes(),
 		[]byte("waits for an editor"),
-	) || !bytes.Contains(rec.Body.Bytes(), []byte(`href="/review/`+rulingID+`"`)) {
+	) || !bytes.Contains(rec.Body.Bytes(), []byte(`href="/manage/review/`+rulingID+`"`)) {
 		t.Error("the queue shows no result of the verdict")
 	}
 }
@@ -851,7 +851,7 @@ func TestRulingPageReview(t *testing.T) {
 	h, priv := reviewHandler(t, store)
 	judge := token(t, priv, client.RoleCodexJudge)
 	editor := token(t, priv, client.RoleCodexEditor)
-	page := "/review/" + rulingID
+	page := "/manage/review/" + rulingID
 
 	body := getAs(h, page, judge).Body.String()
 	for _, want := range []string{
@@ -861,11 +861,11 @@ func TestRulingPageReview(t *testing.T) {
 		"Your approval as a judge is approval 2 of 2.",
 		"Judge approvals: 1 of 2: ✅ Judge One",
 		"<h2>Judge review</h2>",
-		`action="/queue/` + rulingID + `"`,
+		`action="/manage/queue/` + rulingID + `"`,
 		`name="from" value="ruling"`,
 		">Later</button>",
 		"Edit draft",
-		`action="/review/` + rulingID + `/edit"`,
+		`action="/manage/review/` + rulingID + `/edit"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("judge page has no %q", want)
@@ -879,7 +879,7 @@ func TestRulingPageReview(t *testing.T) {
 
 	if !strings.Contains(
 		body,
-		`id="edit-form" class="queue-form" method="post" action="/review/`+
+		`id="edit-form" class="queue-form" method="post" action="/manage/review/`+
 			rulingID+`/edit" hidden`,
 	) {
 		t.Error("the edit form is open without a press of the button")
@@ -901,12 +901,12 @@ func TestRulingPageReview(t *testing.T) {
 		form       url.Values
 		location   string
 	}{
-		{"verdict from the page", "/queue/" + rulingID,
+		{"verdict from the page", "/manage/queue/" + rulingID,
 			url.Values{"verdict": {"approve"}, "revision": {"1"}, "from": {"ruling"}},
 			page + "?done=in_review"},
-		{"later", "/queue/" + rulingID,
+		{"later", "/manage/queue/" + rulingID,
 			url.Values{"verdict": {"skip"}, "revision": {"1"}},
-			"/queue?done=later&last=" + rulingID},
+			"/manage/queue?done=later&last=" + rulingID},
 		{"edit", page + "/edit",
 			url.Values{"revision": {"1"}, "answer": {" Anger readies a creature. "},
 				"note": {"Clearer."}, "from": {"ruling"}, "source": {" [https://x/34 Issue #34] "},
@@ -917,7 +917,7 @@ func TestRulingPageReview(t *testing.T) {
 			page + "?error=date"},
 		{"edit without a change", page + "/edit",
 			url.Values{"revision": {"1"}, "answer": {"Anger readies."}, "from": {"queue"}},
-			"/queue?error=same"},
+			"/manage/queue?error=same"},
 		{"empty edit", page + "/edit",
 			url.Values{"revision": {"1"}, "answer": {" "}, "from": {"ruling"}},
 			page + "?error=empty"},
@@ -929,7 +929,7 @@ func TestRulingPageReview(t *testing.T) {
 			page + "?done=dismissed"},
 		{"stale dismiss", page + "/dismiss",
 			url.Values{"revision": {"2"}, "from": {"queue"}},
-			"/queue?error=stale"},
+			"/manage/queue?error=stale"},
 		{"retract", page + "/retract",
 			url.Values{"revision": {"1"}, "from": {"ruling"}},
 			page + "?done=retracted"},
@@ -979,13 +979,13 @@ func TestRulingEnd(t *testing.T) {
 	}}
 	h, priv := reviewHandler(t, store)
 	judge := token(t, priv, client.RoleCodexJudge)
-	page := "/review/" + rulingID
+	page := "/manage/review/" + rulingID
 	original := "99999999-2222-3333-4444-555555555555"
 
 	body := getAs(h, page, judge).Body.String()
 	for _, want := range []string{
 		"Withdraw or delete", "Mark as a duplicate", `id="end-form"`, `id="duplicate-form"`,
-		`value="withdraw" checked`, `action="/review/` + rulingID + `/end"`,
+		`value="withdraw" checked`, `action="/manage/review/` + rulingID + `/end"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the page has no %q", want)
@@ -1007,7 +1007,7 @@ func TestRulingEnd(t *testing.T) {
 				"revision": {"1"},
 				"change":   {"duplicate"},
 				"original": {
-					"https://learn.keyforge.cards/review/" + original,
+					"https://codex.keyforge.cards/manage/review/" + original,
 				},
 				"from": {"ruling"},
 			},
@@ -1132,7 +1132,7 @@ func TestBotAssessments(t *testing.T) {
 	if len(out.Items) != 1 || out.Items[0].Question != "Does Anger ready?" ||
 		out.Items[0].Step != "judge" ||
 		out.Items[0].Needed != 2 ||
-		out.Items[0].URL != "https://codex.keyforge.cards/review/"+rulingID ||
+		out.Items[0].URL != "https://codex.keyforge.cards/manage/review/"+rulingID ||
 		!strings.HasPrefix(out.Items[0].Why, "New ruling proposal.") ||
 		out.Items[0].OriginTitle != "Bad Penny Press: Issue #9" ||
 		out.Items[0].OriginURL != "https://example.com/9" ||
@@ -1204,24 +1204,24 @@ func TestServersPage(t *testing.T) {
 	admin := adminToken(t, priv)
 	judge := token(t, priv, client.RoleCodexJudge)
 
-	if rec := getAs(h, "/servers", admin); rec.Code != http.StatusMovedPermanently ||
-		rec.Header().Get("Location") != "/settings#servers" {
+	if rec := getAs(h, "/manage/servers", admin); rec.Code != http.StatusMovedPermanently ||
+		rec.Header().Get("Location") != "/manage/settings#servers" {
 		t.Errorf("the old servers page: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 
-	if rec := getAs(h, "/settings", judge); rec.Code != http.StatusOK ||
+	if rec := getAs(h, "/manage/settings", judge); rec.Code != http.StatusOK ||
 		bytes.Contains(rec.Body.Bytes(), []byte("Discord servers")) ||
 		bytes.Contains(rec.Body.Bytes(), []byte(`id="roles"`)) {
 		t.Errorf("a judge sees the admin settings: %d", rec.Code)
 	}
 
-	rec := getAs(h, "/settings", admin)
+	rec := getAs(h, "/manage/settings", admin)
 	body := rec.Body.String()
 
 	if rec.Code != http.StatusOK || !strings.Contains(body, "MKLV") ||
 		!strings.Contains(
 			body,
-			`action="/servers/g2"`,
+			`action="/manage/servers/g2"`,
 		) || !strings.Contains(body, "Turn off") ||
 		!strings.Contains(body, "Give or take a role") ||
 		!strings.Contains(body, "All rulings") {
@@ -1230,7 +1230,7 @@ func TestServersPage(t *testing.T) {
 
 	if rec := postAs(
 		h,
-		"/servers/g2",
+		"/manage/servers/g2",
 		admin,
 		url.Values{"assessments": {"on"}},
 		"same-origin",
@@ -1241,7 +1241,7 @@ func TestServersPage(t *testing.T) {
 
 	if rec := postAs(
 		h,
-		"/servers/g9",
+		"/manage/servers/g9",
 		admin,
 		url.Values{"assessments": {"on"}},
 		"same-origin",
@@ -1252,7 +1252,7 @@ func TestServersPage(t *testing.T) {
 
 	if rec := postAs(
 		h,
-		"/servers/g2",
+		"/manage/servers/g2",
 		judge,
 		url.Values{"assessments": {"on"}},
 		"same-origin",
@@ -1273,7 +1273,7 @@ func TestNewRuling(t *testing.T) {
 	h, priv := reviewHandler(t, store)
 	judge := token(t, priv, client.RoleCodexJudge)
 
-	if rec := getAs(h, "/new", judge); rec.Code != http.StatusOK ||
+	if rec := getAs(h, "/manage/new", judge); rec.Code != http.StatusOK ||
 		!bytes.Contains(rec.Body.Bytes(), []byte("New proposal")) ||
 		!bytes.Contains(
 			rec.Body.Bytes(),
@@ -1282,7 +1282,7 @@ func TestNewRuling(t *testing.T) {
 		t.Fatalf("form %d", rec.Code)
 	}
 
-	if rec := getAs(h, "/new", ""); rec.Code != http.StatusUnauthorized {
+	if rec := getAs(h, "/manage/new", ""); rec.Code != http.StatusUnauthorized {
 		t.Errorf("signed out: %d", rec.Code)
 	}
 
@@ -1312,7 +1312,7 @@ func TestNewRuling(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		rec := postAs(h, "/new", judge, tc.form, "same-origin")
+		rec := postAs(h, "/manage/new", judge, tc.form, "same-origin")
 		if rec.Code != tc.code || !bytes.Contains(rec.Body.Bytes(), []byte(tc.want)) {
 			t.Errorf("%s: %d %s", tc.name, rec.Code, rec.Header().Get("Location"))
 		}
@@ -1324,7 +1324,7 @@ func TestNewRuling(t *testing.T) {
 		t.Errorf("creates %q", edits)
 	}
 
-	if rec := postAs(h, "/new", judge, url.Values{"kind": {"faq"}, "answer": {"A"}},
+	if rec := postAs(h, "/manage/new", judge, url.Values{"kind": {"faq"}, "answer": {"A"}},
 		"cross-site"); rec.Code != http.StatusForbidden {
 		t.Errorf("cross-site: %d", rec.Code)
 	}
@@ -1413,13 +1413,13 @@ func TestExportDiff(t *testing.T) {
 		AASource: func(context.Context, rulings.AAPage) (string, error) {
 			return src, nil
 		},
-	}).Handler(), "/export/aa-faq", editor).Body.String()
+	}).Handler(), "/manage/export/aa-faq", editor).Body.String()
 	if !strings.Contains(body, ">Removed</span>") {
 		t.Error("the export does not remove the block of a deleted ruling")
 	}
 
 	for _, tc := range cases {
-		body := getAs(handler(tc.live, tc.err), "/export/aa-faq", editor).Body.String()
+		body := getAs(handler(tc.live, tc.err), "/manage/export/aa-faq", editor).Body.String()
 
 		for _, w := range tc.want {
 			if !strings.Contains(body, w) {
@@ -1464,13 +1464,13 @@ func TestExportTake(t *testing.T) {
 
 	rec := postAs(
 		h,
-		"/export/aa-faq/take",
+		"/manage/export/aa-faq/take",
 		editor,
 		url.Values{"index": {"1"}},
 		"same-origin",
 	)
 	if rec.Code != http.StatusSeeOther ||
-		rec.Header().Get("Location") != "/export/aa-faq?done=taken" {
+		rec.Header().Get("Location") != "/manage/export/aa-faq?done=taken" {
 		t.Fatalf("take: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 
@@ -1480,7 +1480,7 @@ func TestExportTake(t *testing.T) {
 
 	if rec := postAs(
 		h,
-		"/export/aa-faq/take",
+		"/manage/export/aa-faq/take",
 		editor,
 		url.Values{"index": {"5"}},
 		"same-origin",
@@ -1492,7 +1492,7 @@ func TestExportTake(t *testing.T) {
 	form := url.Values{"index": {"0"}}
 	if rec := postAs(
 		h,
-		"/export/aa-faq/take",
+		"/manage/export/aa-faq/take",
 		editor,
 		form,
 		"same-origin",
@@ -1532,7 +1532,7 @@ func TestExportImportNew(t *testing.T) {
 	form := url.Values{"index": {"1"}}
 	if rec := postAs(
 		h,
-		"/export/aa-faq/take",
+		"/manage/export/aa-faq/take",
 		editor,
 		form,
 		"same-origin",
@@ -1592,14 +1592,14 @@ func TestRulingMerge(t *testing.T) {
 	}}
 	h, priv := reviewHandler(t, store)
 	judge := token(t, priv, client.RoleCodexJudge)
-	page := "/review/" + rulingID
+	page := "/manage/review/" + rulingID
 
 	body := getAs(h, page, judge).Body.String()
 	for _, want := range []string{
 		"Another ruling has nearly the same words", `id="related"`, "% the same words",
 		"Change this proposal into an edit of this ruling", "it closes at once",
 		"Mark as a duplicate and close", "Merge as an edit of the original",
-		`data-find="/review/find"`,
+		`data-find="/manage/review/find"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the page has no %q", want)
@@ -1640,7 +1640,7 @@ func TestRulingMerge(t *testing.T) {
 		t.Errorf("a missing key: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 
-	rec := getAs(h, "/review/find?q=drecker+armor&not="+rulingID, judge)
+	rec := getAs(h, "/manage/review/find?q=drecker+armor&not="+rulingID, judge)
 
 	var found []web.Found
 	if err := json.Unmarshal(rec.Body.Bytes(), &found); err != nil {
@@ -1686,7 +1686,7 @@ func TestExportImportAndClose(t *testing.T) {
 	}).Handler()
 	editor := token(t, priv, client.RoleCodexEditor)
 
-	body := getAs(h, "/export/aa-faq", editor).Body.String()
+	body := getAs(h, "/manage/export/aa-faq", editor).Body.String()
 	for _, want := range []string{"Proposals like this ruling", "Import and close this proposal", `name="close" value="` + rulingID + `"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the export has no %q", want)
@@ -1695,9 +1695,9 @@ func TestExportImportAndClose(t *testing.T) {
 
 	form := url.Values{"index": {"1"}, "close": {rulingID}}
 
-	rec := postAs(h, "/export/aa-faq/take", editor, form, "same-origin")
+	rec := postAs(h, "/manage/export/aa-faq/take", editor, form, "same-origin")
 	if rec.Code != http.StatusSeeOther ||
-		rec.Header().Get("Location") != "/export/aa-faq?done=closed" {
+		rec.Header().Get("Location") != "/manage/export/aa-faq?done=closed" {
 		t.Fatalf("import and close: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 
@@ -1715,7 +1715,7 @@ func TestDiscordFollowHidden(t *testing.T) {
 	judge := token(t, priv, client.RoleCodexJudge)
 
 	// The judge has no Discord sign-in in this handler.
-	body := getAs(h, "/settings", judge).Body.String()
+	body := getAs(h, "/manage/settings", judge).Body.String()
 	if strings.Contains(body, "Add me to each post") ||
 		!strings.Contains(body, "Add Discord as a sign-in") {
 		t.Error("a reviewer without Discord sees the Discord switch, or no hint")
@@ -1727,25 +1727,25 @@ func TestDiscordFollowToggle(t *testing.T) {
 	h, priv := reviewHandler(t, fakeRulings{follows: &follows})
 	judge := token(t, priv, client.RoleCodexJudge)
 
-	body := getAs(h, "/settings", judge).Body.String()
+	body := getAs(h, "/manage/settings", judge).Body.String()
 	if !strings.Contains(body, "Add me to each post") {
 		t.Fatalf("the settings have no opt-in:\n%s", body)
 	}
 
-	rec := postAs(h, "/settings/discord", judge, url.Values{"follow": {"on"}}, "same-origin")
+	rec := postAs(h, "/manage/settings/discord", judge, url.Values{"follow": {"on"}}, "same-origin")
 	if rec.Code != http.StatusSeeOther ||
-		rec.Header().Get("Location") != "/settings?done=follow_on" ||
+		rec.Header().Get("Location") != "/manage/settings?done=follow_on" ||
 		len(follows) != 1 {
 		t.Fatalf("turn on: %d %q %v", rec.Code, rec.Header().Get("Location"), follows)
 	}
 
-	body = getAs(h, "/settings?done=follow_on", judge).Body.String()
+	body = getAs(h, "/manage/settings?done=follow_on", judge).Body.String()
 	if !strings.Contains(body, "Stop adding me") ||
 		!strings.Contains(body, "The bot adds you to each new assessments post") {
 		t.Error("the settings have no opt-out")
 	}
 
-	postAs(h, "/settings/discord", judge, url.Values{"follow": {"off"}}, "same-origin")
+	postAs(h, "/manage/settings/discord", judge, url.Values{"follow": {"off"}}, "same-origin")
 
 	if len(follows) != 0 {
 		t.Errorf("turn off: %v", follows)
@@ -1764,14 +1764,14 @@ func TestRulingsRoles(t *testing.T) {
 		name, tok, method, path string
 		want                    int
 	}{
-		{"viewer list", viewer, http.MethodGet, "/review", http.StatusOK},
-		{"viewer new form", viewer, http.MethodGet, "/new", http.StatusForbidden},
-		{"viewer queue", viewer, http.MethodGet, "/queue", http.StatusForbidden},
-		{"viewer flag", viewer, http.MethodPost, "/review/r1/flag", http.StatusForbidden},
-		{"proposer new form", proposer, http.MethodGet, "/new", http.StatusOK},
-		{"proposer queue", proposer, http.MethodGet, "/queue", http.StatusForbidden},
-		{"proposer verdict", proposer, http.MethodPost, "/queue/r1", http.StatusForbidden},
-		{"proposer dismiss", proposer, http.MethodPost, "/review/r1/dismiss", http.StatusForbidden},
+		{"viewer list", viewer, http.MethodGet, "/manage/review", http.StatusOK},
+		{"viewer new form", viewer, http.MethodGet, "/manage/new", http.StatusForbidden},
+		{"viewer queue", viewer, http.MethodGet, "/manage/queue", http.StatusForbidden},
+		{"viewer flag", viewer, http.MethodPost, "/manage/review/r1/flag", http.StatusForbidden},
+		{"proposer new form", proposer, http.MethodGet, "/manage/new", http.StatusOK},
+		{"proposer queue", proposer, http.MethodGet, "/manage/queue", http.StatusForbidden},
+		{"proposer verdict", proposer, http.MethodPost, "/manage/queue/r1", http.StatusForbidden},
+		{"proposer dismiss", proposer, http.MethodPost, "/manage/review/r1/dismiss", http.StatusForbidden},
 	} {
 		var code int
 		if c.method == http.MethodGet {
@@ -1785,12 +1785,12 @@ func TestRulingsRoles(t *testing.T) {
 		}
 	}
 
-	body := getAs(h, "/review", viewer).Body.String()
+	body := getAs(h, "/manage/review", viewer).Body.String()
 	if strings.Contains(body, "New proposal") || strings.Contains(body, "Review draft rulings") {
 		t.Error("a viewer sees the tabs of a proposer or a reviewer")
 	}
 
-	body = getAs(h, "/review", proposer).Body.String()
+	body = getAs(h, "/manage/review", proposer).Body.String()
 	if !strings.Contains(body, "New proposal") || strings.Contains(body, "Review draft rulings") {
 		t.Error("a proposer does not see only the proposal tab")
 	}
@@ -1807,7 +1807,7 @@ func TestGlossaryExport(t *testing.T) {
 
 	h, priv := reviewHandler(t, store)
 
-	rec := getAs(h, "/export/aa-glossary", token(t, priv, client.RoleCodexEditor))
+	rec := getAs(h, "/manage/export/aa-glossary", token(t, priv, client.RoleCodexEditor))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}
@@ -1833,34 +1833,34 @@ func TestSettingsAccess(t *testing.T) {
 	nobody := token(t, priv)
 	admin := adminToken(t, priv)
 
-	if rec := getAs(h, "/settings", viewer); rec.Code != http.StatusOK ||
+	if rec := getAs(h, "/manage/settings", viewer); rec.Code != http.StatusOK ||
 		!bytes.Contains(rec.Body.Bytes(), []byte("You get no posts with your roles")) {
 		t.Errorf("viewer: %d", rec.Code)
 	}
 
-	if rec := getAs(h, "/settings", nobody); rec.Code != http.StatusForbidden {
+	if rec := getAs(h, "/manage/settings", nobody); rec.Code != http.StatusForbidden {
 		t.Errorf("a user without a role: %d", rec.Code)
 	}
 
-	if rec := getAs(h, "/settings", admin); rec.Code != http.StatusOK ||
+	if rec := getAs(h, "/manage/settings", admin); rec.Code != http.StatusOK ||
 		!bytes.Contains(rec.Body.Bytes(), []byte("You have no Codex role")) {
 		t.Errorf("an admin without a role: %d", rec.Code)
 	}
 
-	if rec := getAs(h, "/overview", viewer); rec.Code != http.StatusOK ||
+	if rec := getAs(h, "/manage", viewer); rec.Code != http.StatusOK ||
 		!bytes.Contains(rec.Body.Bytes(), []byte("The workflow of a ruling")) ||
 		!bytes.Contains(rec.Body.Bytes(), []byte("Your roles:")) {
 		t.Errorf("overview: %d", rec.Code)
 	}
 
 	// A reader without a role gets the welcome page with the way to access.
-	if rec := getAs(h, "/overview", nobody); rec.Code != http.StatusOK ||
+	if rec := getAs(h, "/manage", nobody); rec.Code != http.StatusOK ||
 		!bytes.Contains(rec.Body.Bytes(), []byte("Connect Discord on your account page")) ||
 		bytes.Contains(rec.Body.Bytes(), []byte("The workflow of a ruling")) {
 		t.Errorf("overview without a role: %d", rec.Code)
 	}
 
-	if rec := getAs(h, "/overview", ""); rec.Code != http.StatusOK ||
+	if rec := getAs(h, "/manage", ""); rec.Code != http.StatusOK ||
 		!bytes.Contains(rec.Body.Bytes(), []byte(">Sign in<")) {
 		t.Errorf("overview signed out: %d", rec.Code)
 	}
@@ -1889,7 +1889,7 @@ func TestLiveRoles(t *testing.T) {
 	// The token is a judge, but the login service took the role away.
 	if rec := postAs(
 		h,
-		"/settings/discord",
+		"/manage/settings/discord",
 		judge,
 		follow,
 		"same-origin",
@@ -1899,7 +1899,7 @@ func TestLiveRoles(t *testing.T) {
 
 	delete(login, "d-u1")
 
-	rec := postAs(h, "/settings/discord", judge, follow, "same-origin")
+	rec := postAs(h, "/manage/settings/discord", judge, follow, "same-origin")
 	if rec.Code != http.StatusSeeOther ||
 		!strings.Contains(rec.Header().Get("Location"), "error=roles") {
 		t.Errorf("a failed check: %d %q", rec.Code, rec.Header().Get("Location"))

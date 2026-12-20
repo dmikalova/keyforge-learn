@@ -5,7 +5,7 @@ import (
 )
 
 // AgenticPath is the page of the agentic proposals, for the agentic role.
-const AgenticPath = "/agentic"
+const AgenticPath = ManagePath + "/agentic"
 
 // AgenticItem is one agentic proposal as its page shows it.
 type AgenticItem struct {

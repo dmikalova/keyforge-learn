@@ -41,14 +41,19 @@ stub in `accountStubs` for a new live URL of a page.
 - **A ruling keeps its history.** Add a row to `ruling_revisions` for each
   change. Never update or delete a revision. The review pages need the
   `codex-judge` or `codex-editor` role of the login service.
-- **Codex is a second host of this service.** `codex.keyforge.cards` serves
-  the rulings manager; `learn.keyforge.cards` serves the guide, the glossary
-  and the public chart page. `internal/server/codex.go` sends each path to
-  its host. Its home page is the overview (`/overview`, served at `/`), and
-  the list of all rulings is `/all` (`/review` serves it too). `/settings` has the Discord posts,
-  and for an admin the Discord servers and the role members. Old `/rulings/...`
-  addresses redirect to Codex. For local work, open `codex.localhost`.
-- **The review is behind a role.** Codex (`codex.keyforge.cards`, the `/review` pages) uses
+- **Codex is a second host of this service.** The root of
+  `codex.keyforge.cards` is the public glossary. The rulings manager is
+  under `/manage`: the overview is `/manage`, and the list of all rulings
+  is `/manage/all`. `/manage/settings` has the Discord posts, and for an
+  admin the Discord servers and the role members. `learn.keyforge.cards`
+  serves the guide and the public chart page.
+- **Keep each path on its host.** `internal/server/codex.go` sends each path
+  to its host. The old addresses redirect: learn `/glossary` goes to the
+  Codex root, the Codex paths from before `/manage` (`/review/x`) go under
+  `/manage`, and `/rulings/...` goes to Codex. Codex `robots.txt` blocks
+  only `/manage`. The Manage button of the Codex header shows only to a
+  reader with a Codex role. For local work, open `codex.localhost`.
+- **The rulings manager is behind a role.** The `/manage` pages use
   `client.RequireRole` of login. It sends `no-store` and `noindex`, so use
   `renderPrivate`, not `render`. Without a database URL it answers 503.
 - **A post checks the roles again.** `backToForm` asks the login service
