@@ -15,10 +15,6 @@ import (
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
-// KindComprehensive is a glossary entry of the Comprehensive Timing Chart:
-// one major section of it.
-const KindComprehensive = "Comprehensive Timing"
-
 // DocSection is one major section of a document: a ## heading with the
 // text under it, up to the next ## heading.
 type DocSection struct {
@@ -28,6 +24,16 @@ type DocSection struct {
 	HTML  template.HTML
 	// Text is the plain text of the section, for search.
 	Text string
+	// Points are the subsections and the timing points of the section,
+	// such as T5, for the table of contents. Subpoints such as T5b are
+	// not in it.
+	Points []DocTOCEntry
+}
+
+// DocTOCEntry is a link of the table of contents.
+type DocTOCEntry struct {
+	ID    string
+	Title string
 }
 
 // DocAnchor is a place in a document that has its own share link: a
@@ -43,6 +49,9 @@ type DocAnchor struct {
 	// Text is the text under the anchor, a line for each paragraph or list
 	// item, up to the next anchor of the same or a higher level.
 	Text string
+	// Preview is Text for a share preview: each line indented by its level
+	// under the anchor, without the "(see …)" references.
+	Preview string
 }
 
 // RenderedDoc is a document as HTML: the whole page, and each major section
@@ -129,6 +138,7 @@ func renderDocument(md, page string, changed map[int]bool) (RenderedDoc, error) 
 	b.out.HTML = template.HTML(b.full.String())
 	b.out.Intro = template.HTML(b.intro.String())
 	b.out.Anchors = anchors(b.lines)
+	tocPoints(b.out.Sections, b.lines)
 
 	return b.out, nil
 }
@@ -508,7 +518,14 @@ func anchors(lines []docLine) []DocAnchor {
 			continue
 		}
 
-		var b strings.Builder
+		var b, p strings.Builder
+
+		// A point anchor shows its section line first, so its lines go one
+		// step in. A section anchor starts its points at the margin.
+		base := l.rank
+		if l.rank == rankSection {
+			base = rankPoint
+		}
 
 		for _, m := range lines[i+1:] {
 			if m.key != "" && m.rank <= l.rank {
@@ -517,6 +534,7 @@ func anchors(lines []docLine) []DocAnchor {
 
 			if m.text != "" {
 				b.WriteString(m.text + "\n")
+				p.WriteString(previewLine(m.text, m.rank-base) + "\n")
 			}
 		}
 
@@ -526,10 +544,81 @@ func anchors(lines []docLine) []DocAnchor {
 			Title:   l.text,
 			Section: section,
 			Text:    strings.TrimSpace(b.String()),
+			Preview: strings.TrimRight(p.String(), "\n"),
 		})
 	}
 
 	return out
+}
+
+// tocPoints adds the subsections and the timing points of each section to
+// the table of contents, in the order of the page.
+func tocPoints(sections []DocSection, lines []docLine) {
+	i := -1
+
+	for _, l := range lines {
+		switch {
+		case l.rank == rankSection:
+			i++
+		case i >= 0 && i < len(sections) && l.id != "" &&
+			(l.rank == rankSubsection || l.rank == rankPoint):
+			sections[i].Points = append(sections[i].Points, DocTOCEntry{ID: l.id, Title: l.text})
+		}
+	}
+}
+
+// previewIndent is one step of the indent of a share preview. A chat
+// keeps an em space at the start of a line, and drops a plain space.
+const previewIndent = "\u2003\u2003"
+
+// previewLine is a line of a share preview: depth steps in, without the
+// "(see …)" references.
+func previewLine(text string, depth int) string {
+	lines := strings.Split(dropSeeRefs(text), "\n")
+	for i, l := range lines {
+		lines[i] = strings.Repeat(previewIndent, max(depth, 0)) + l
+	}
+
+	return strings.Join(lines, "\n")
+}
+
+// dropSeeRefs removes each "(see …)" reference, with the parentheses
+// inside it, and the space before it.
+func dropSeeRefs(s string) string {
+	var b strings.Builder
+
+	for {
+		i := strings.Index(strings.ToLower(s), "(see ")
+		if i < 0 {
+			b.WriteString(s)
+
+			return b.String()
+		}
+
+		end, depth := -1, 0
+
+		for j, r := range s[i:] {
+			if r == '(' {
+				depth++
+			} else if r == ')' {
+				depth--
+				if depth == 0 {
+					end = i + j + 1
+
+					break
+				}
+			}
+		}
+
+		if end < 0 {
+			b.WriteString(s)
+
+			return b.String()
+		}
+
+		b.WriteString(strings.TrimRight(s[:i], " "))
+		s = s[end:]
+	}
 }
 
 // DocumentEntries makes a glossary entry of each major section of the
@@ -555,7 +644,7 @@ func DocumentEntries(info rulings.DocumentInfo, md, page string) ([]Entry, error
 		out = append(out, Entry{
 			ID:      info.ID + "-" + strings.Trim(s.Slug, "-"),
 			Title:   title,
-			Kind:    KindComprehensive,
+			Kind:    KindTiming,
 			Aliases: info.Title + " timing chart sequence timing point",
 			HTML:    s.HTML + template.HTML(link),
 			Text:    s.Text,

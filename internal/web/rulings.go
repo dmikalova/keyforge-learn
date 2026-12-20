@@ -362,7 +362,28 @@ func rulingKindLabel(k string) string {
 type OriginItem struct {
 	Title, URL string
 	Paragraphs []string
+	// Diff is the word changes from the origin to the text of the ruling,
+	// with the quote marks made the same. The text of an imported rule can
+	// be the Archon Arcana text, so its history shows no change: this
+	// shows what differs from the rulebook.
+	Diff []rulings.DiffPart
 }
+
+// newOriginItem is the origin of a ruling, with the changes to answer.
+func newOriginItem(o rulings.Origin, answer string) OriginItem {
+	return OriginItem{
+		Title:      o.Title,
+		URL:        o.URL,
+		Paragraphs: lines(o.Text),
+		Diff:       rulings.Diff(plainQuotes(o.Text), plainQuotes(rulings.Plain(answer))),
+	}
+}
+
+// quoteMarks turns the typographic quote marks into plain ones, so a diff
+// shows only the changes of the words.
+var quoteMarks = strings.NewReplacer("\u201c", `"`, "\u201d", `"`, "\u2018", "'", "\u2019", "'")
+
+func plainQuotes(s string) string { return quoteMarks.Replace(s) }
 
 // RulingView is the page of one ruling: the step it waits for from the
 // signed-in reviewer, the forms and the history.
@@ -741,13 +762,9 @@ func NewRulingItem(r rulings.Ruling, snap *cards.Snapshot) RulingItem {
 		Revisions: r.Revisions,
 		Editors:   r.Editors,
 		Latest:    termItem(NewRevisionItem(r.Latest, snap), r.Kind),
-		Origin: OriginItem{
-			Title:      r.Origin.Title,
-			URL:        r.Origin.URL,
-			Paragraphs: lines(r.Origin.Text),
-		},
-		Proposal: r.Proposal(),
-		Base:     r.Base,
+		Origin:    newOriginItem(r.Origin, r.Latest.Answer),
+		Proposal:  r.Proposal(),
+		Base:      r.Base,
 		QuestionDiff: rulings.Diff(
 			rulings.Plain(r.BaseQuestion), rulings.Plain(r.Latest.Question),
 		),
@@ -858,11 +875,7 @@ func NewHistory(
 		}
 
 		if v.Number == 1 {
-			e.Origin = OriginItem{
-				Title:      ru.Origin.Title,
-				URL:        ru.Origin.URL,
-				Paragraphs: lines(ru.Origin.Text),
-			}
+			e.Origin = newOriginItem(ru.Origin, v.Answer)
 		}
 
 		for _, rv := range reviews {

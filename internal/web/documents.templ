@@ -17,7 +17,16 @@ templ DocPage(v PageView, d DocPageView) {
 			<nav class="doc-toc" aria-label="Sections">
 				<ul>
 					for _, s := range d.Doc.Sections {
-						<li><a href={ templ.SafeURL("#" + s.Slug) }>{ s.Title }</a></li>
+						<li>
+							<a href={ templ.SafeURL("#" + s.Slug) }>{ s.Title }</a>
+							if len(s.Points) > 0 {
+								<ul>
+									for _, p := range s.Points {
+										<li><a href={ templ.SafeURL("#" + p.ID) }>{ p.Title }</a></li>
+									}
+								</ul>
+							}
+						</li>
 					}
 				</ul>
 			</nav>

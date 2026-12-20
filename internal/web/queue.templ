@@ -435,4 +435,12 @@ templ originBlock(o OriginItem) {
 			<p>{ p }</p>
 		}
 	</blockquote>
+	if rulings.Changed(o.Diff) {
+		<p class="small">The changes from that answer to this text (the quote marks count as the same):</p>
+		<blockquote class="ruling-origin ruling-origin-diff">
+			<p>@diffText(o.Diff)</p>
+		</blockquote>
+	} else if len(o.Diff) > 0 {
+		<p class="small">This text has the same words as that answer.</p>
+	}
 }

@@ -156,9 +156,9 @@ func (s *Server) docPage(w http.ResponseWriter, r *http.Request) {
 
 		view.Target = a.ID
 		v.Title = a.Title + " · " + st.info.Title
-		v.Description = previewText(a.Text)
+		v.Description = previewText(a.Preview)
 		if a.Text == "" || a.Section != a.Title {
-			v.Description = previewText(strings.TrimSpace(a.Section + "\n" + a.Text))
+			v.Description = previewText(strings.TrimSpace(a.Section + "\n" + a.Preview))
 		}
 		v.NoOGImage = true
 	}

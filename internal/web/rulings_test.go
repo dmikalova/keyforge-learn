@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -162,5 +163,27 @@ func TestOverviewPage(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("the overview has no %q", want)
 		}
+	}
+}
+
+func TestOriginDiff(t *testing.T) {
+	o := newOriginItem(
+		rulings.Origin{Title: "MRB", Text: `There is no limit to the number of "counters".`},
+		"There is no limit to the number “counters”.",
+	)
+
+	var del []string
+	for _, p := range o.Diff {
+		if p.Op == rulings.DiffDelete {
+			del = append(del, strings.TrimSpace(p.Text))
+		}
+	}
+
+	if !rulings.Changed(o.Diff) || len(del) != 1 || del[0] != "of" ||
+		slices.ContainsFunc(
+			o.Diff,
+			func(p rulings.DiffPart) bool { return p.Op == rulings.DiffInsert },
+		) {
+		t.Errorf("diff: %+v", o.Diff)
 	}
 }

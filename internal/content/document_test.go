@@ -66,7 +66,7 @@ func TestDocumentEntries(t *testing.T) {
 	}
 
 	if es[4].ID != "comprehensive-timing-chart-4--play-a-card-p" ||
-		es[4].Kind != KindComprehensive {
+		es[4].Kind != KindTiming {
 		t.Fatalf("entry: %q %q", es[4].ID, es[4].Kind)
 	}
 
@@ -99,6 +99,35 @@ func TestDocumentAnchors(t *testing.T) {
 
 	if _, ok := d.Anchor("overview"); !ok {
 		t.Error("no overview anchor")
+	}
+
+	a, _ = d.Anchor("t7")
+	if !strings.HasPrefix(a.Preview, previewIndent+"T7a:") || strings.Contains(a.Preview, "(see") {
+		t.Errorf("T7 preview: %q", a.Preview)
+	}
+}
+
+func TestDocumentTOC(t *testing.T) {
+	d, err := RenderDocument(rulings.TimingChartSeed, "/comprehensive-timing-chart")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var ids []string
+	for _, p := range d.Sections[1].Points {
+		ids = append(ids, p.ID)
+	}
+
+	got := strings.Join(ids, " ")
+	if !strings.Contains(got, "T5") || strings.Contains(got, "T5b") {
+		t.Errorf("the turn sequence points: %s", got)
+	}
+}
+
+func TestDropSeeRefs(t *testing.T) {
+	got := dropSeeRefs("draws cards (see § 6 — Drawing Cards (C)) now (See P1).")
+	if got != "draws cards now." {
+		t.Errorf("got %q", got)
 	}
 }
 
