@@ -1316,7 +1316,7 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	v := s.view(r, "Rulings review", "The review of the KeyForge rulings.", "")
+	v := s.view(r, "Codex", "Codex, the manager of the KeyForge rulings.", "")
 	s.renderPrivate(w, r, web.ReviewPage(v, l))
 }
 

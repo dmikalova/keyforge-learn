@@ -15,7 +15,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 	@page(v) {
 		<div class="review">
 			@reviewTabs(l.Tabs)
-			<h1>All rulings</h1>
+			<h1>Codex</h1>
 			@notices("", l.Done)
 			@overview(l)
 			<form class="review-filters" method="get" action={ templ.SafeURL(ListPath) } data-auto-filter>
