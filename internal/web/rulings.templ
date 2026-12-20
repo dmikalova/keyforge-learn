@@ -360,6 +360,9 @@ templ ExportPage(v PageView, e ExportView) {
 				if e.SaveError != "" {
 					<p class="review-notice" role="alert">{ e.SaveError }</p>
 				}
+				if e.Linked {
+					<p class="review-notice" role="status">The ruling is linked to its Archon Arcana block.</p>
+				}
 				if e.Closed {
 					<p class="review-notice" role="status">The ruling is imported, and the proposal is in its history.</p>
 				}
@@ -452,6 +455,9 @@ templ exportBlocks(e ExportView) {
 				if e.Take && canTake(b.State) {
 					<form class="queue-actions export-take" method="post" action={ templ.SafeURL(ExportPath + "/" + e.Page.Key + "/take") }>
 						<input type="hidden" name="index" value={ itoa(b.Index) }/>
+						if b.State == rulings.BlockAALink {
+							<input type="hidden" name="link" value={ b.RulingID }/>
+						}
 						<button type="submit" class="button">{ takeLabel(b.State) }</button>
 					</form>
 				}

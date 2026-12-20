@@ -5,7 +5,8 @@ package rulings
 // -1 for a block that is new. Equal blocks match first, in order; then each
 // changed block between them matches an old block of the same ruling. So a
 // block that somebody added or removed on Archon Arcana does not move the
-// import keys of the blocks after it.
+// import keys of the blocks after it. Last, a block that moved to another
+// place on the page matches its old block out of order.
 func AlignBlocks(old, cur []RuleData) []int {
 	out := make([]int, len(cur))
 	for i := range out {
@@ -26,7 +27,38 @@ func AlignBlocks(old, cur []RuleData) []int {
 		oi, ni = p[0]+1, p[1]+1
 	}
 
+	matchMoved(old, cur, out)
+
 	return out
+}
+
+// matchMoved matches each new block that is still unmatched with an old
+// block that no new block took: an equal block first, then a block of the
+// same ruling.
+func matchMoved(old, cur []RuleData, out []int) {
+	used := make([]bool, len(old))
+
+	for _, j := range out {
+		if j >= 0 {
+			used[j] = true
+		}
+	}
+
+	for _, same := range []func(a, b RuleData) bool{sameBlock, sameRuling} {
+		for i, b := range cur {
+			if out[i] >= 0 {
+				continue
+			}
+
+			for j := range old {
+				if !used[j] && same(old[j], b) {
+					out[i], used[j] = j, true
+
+					break
+				}
+			}
+		}
+	}
 }
 
 // equalPairs returns the longest run of equal blocks in both, as pairs of

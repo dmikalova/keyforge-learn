@@ -40,6 +40,8 @@ type fakeRulings struct {
 	switched *[]string
 	// edits records each Revise as "id base question|answer|note reviewer".
 	edits *[]string
+	// links records each LinkBlock as "id key".
+	links *[]string
 	// imports records each Import.
 	imports *[]rulings.Imported
 	// ends records each ProposeEnd as "id base change original note".
@@ -443,6 +445,14 @@ func editMark(e rulings.Ending) string {
 	}
 
 	return ""
+}
+
+func (f fakeRulings) LinkBlock(_ context.Context, id, key string) error {
+	if f.links != nil {
+		*f.links = append(*f.links, id+" "+key)
+	}
+
+	return nil
 }
 
 func (f fakeRulings) IDByKey(_ context.Context, key string) (string, error) {
@@ -1547,6 +1557,63 @@ func TestExportImportNew(t *testing.T) {
 	if len(ims) != 1 || ims[0].ImportKey != "aa-faq:1" || ims[0].Revision.Answer != "Yes." ||
 		ims[0].Status != rulings.StatusPublished {
 		t.Errorf("imports = %+v", ims)
+	}
+}
+
+// TestExportLink checks the link of a live block to the published ruling
+// that it holds: the block goes into the saved import, and the ruling gets
+// its key, with no import.
+func TestExportLink(t *testing.T) {
+	c, err := content.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var (
+		ims          []rulings.Imported
+		synced, link []string
+	)
+
+	store := fakeRulings{imports: &ims, synced: &synced, links: &link}
+	src, _, _ := store.Page(context.Background(), rulings.PageFAQ)
+	live := src + "==FAQ==\n{{RuleData\n|RulesText=Later?//Yes.\n|RulesType=FAQ\n}}\n"
+	h := New(Options{
+		Content: c, PreviewImages: blankImage, Rulings: store,
+		Auth: client.New(client.Config{Keys: client.StaticKeys{"k1": pub}}),
+		AASource: func(context.Context, rulings.AAPage) (string, error) {
+			return live, nil
+		},
+	}).Handler()
+	editor := token(t, priv, client.RoleCodexEditor)
+
+	rec := postAs(h, "/manage/export/aa-faq/take", editor,
+		url.Values{"index": {"1"}, "link": {rulingID}}, "same-origin")
+	if rec.Code != http.StatusSeeOther ||
+		rec.Header().Get("Location") != "/manage/export/aa-faq?done=linked" {
+		t.Fatalf("link: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+
+	if len(link) != 1 || link[0] != rulingID+" aa-faq:1" || len(synced) != 1 || len(ims) != 0 {
+		t.Errorf("links = %q, synced = %d, imports = %d", link, len(synced), len(ims))
+	}
+
+	// Block 0 has its ruling already.
+	if rec := postAs(
+		h,
+		"/manage/export/aa-faq/take",
+		editor,
+		url.Values{
+			"index": {"0"},
+			"link":  {rulingID},
+		},
+		"same-origin",
+	); rec.Code != http.StatusConflict {
+		t.Errorf("a linked block: %d", rec.Code)
 	}
 }
 

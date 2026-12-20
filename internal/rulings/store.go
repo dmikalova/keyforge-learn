@@ -615,6 +615,29 @@ func (s *Store) IDByKey(ctx context.Context, key string) (string, error) {
 	return id, nil
 }
 
+// LinkBlock gives a ruling the import key of an Archon Arcana block that
+// holds it, such as a block that an export added. The ruling keeps its
+// revisions. A ruling that has a key of an Archon Arcana page already is
+// not changed: it returns ErrNotFound.
+func (s *Store) LinkBlock(ctx context.Context, id, key string) error {
+	if !IsUUID(id) {
+		return ErrNotFound
+	}
+
+	ruling, err := s.db.Exec(ctx,
+		`UPDATE keyforge_learn.rulings SET import_key = $2, updated_at = now()
+		 WHERE id = $1 AND (import_key IS NULL OR import_key NOT LIKE 'aa-%')`, id, key)
+	if err != nil {
+		return fmt.Errorf("link the ruling to %s: %w", key, err)
+	}
+
+	if ruling.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+
+	return nil
+}
+
 // Get returns a ruling and every revision of it, the newest first.
 func (s *Store) Get(ctx context.Context, id string) (Ruling, []Revision, error) {
 	if !IsUUID(id) {

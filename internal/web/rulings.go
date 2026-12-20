@@ -50,6 +50,8 @@ type ExportView struct {
 	// Closed is true after a reviewer imported a block and closed a
 	// proposal into it.
 	Closed bool
+	// Linked is true after a reviewer linked a block to its ruling.
+	Linked bool
 	Tabs   Tabs
 	// Save is the direct save to Archon Arcana, for an admin.
 	Save AASave
@@ -182,6 +184,10 @@ func blockNote(state string) string {
 	case rulings.BlockAANew:
 		return "Archon Arcana has this ruling, and the import does not. The export keeps it. " +
 			"Import it to add it here as a published ruling, with no review."
+	case rulings.BlockAALink:
+		return "Archon Arcana has this ruling of the review, and the import does not, " +
+			"for example after an export added it. Link them, so that the export compares " +
+			"them and does not add the ruling again. The ruling keeps its text."
 	case rulings.BlockRemoved:
 		return "The review deleted this ruling or merged it into another. " +
 			"The export removes its block from the page."
@@ -203,6 +209,8 @@ func blockStateTag(state string) string {
 		return "Conflict"
 	case rulings.BlockAANew:
 		return "New on Archon Arcana"
+	case rulings.BlockAALink:
+		return "Already a ruling"
 	case rulings.BlockRemoved:
 		return "Removed"
 	case rulings.BlockNew:
@@ -215,14 +223,18 @@ func blockStateTag(state string) string {
 // canTake reports whether a reviewer can take the Archon Arcana text of a
 // block of the state.
 func canTake(state string) bool {
-	return state == rulings.BlockAA || state == rulings.BlockBoth || state == rulings.BlockAANew
+	return state == rulings.BlockAA || state == rulings.BlockBoth ||
+		state == rulings.BlockAANew || state == rulings.BlockAALink
 }
 
 // takeLabel is the text of the button that takes the Archon Arcana text of
 // a block.
 func takeLabel(state string) string {
-	if state == rulings.BlockAANew {
+	switch state {
+	case rulings.BlockAANew:
 		return "Import this ruling"
+	case rulings.BlockAALink:
+		return "Link to this ruling"
 	}
 
 	return "Take the Archon Arcana text"

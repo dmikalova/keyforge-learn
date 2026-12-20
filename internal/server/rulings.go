@@ -56,6 +56,7 @@ type Rulings interface {
 	Duplicates(ctx context.Context, id string) ([]rulings.Ruling, error)
 	SyncPage(ctx context.Context, page, source string) error
 	IDByKey(ctx context.Context, key string) (string, error)
+	LinkBlock(ctx context.Context, id, key string) error
 	SetReviewDiscord(
 		ctx context.Context, id string, revision int, reviewerID, verdict, discordID string,
 	) error
@@ -1070,6 +1071,7 @@ func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
 		e.Imported = at.UTC().Format(time.DateOnly)
 		e.Taken = r.URL.Query().Get("done") == "taken"
 		e.Closed = r.URL.Query().Get("done") == "closed"
+		e.Linked = r.URL.Query().Get("done") == "linked"
 
 		live, err := s.aa(ctx, p)
 		if err != nil {
@@ -1212,6 +1214,13 @@ func (s *Server) exportTake(w http.ResponseWriter, r *http.Request) {
 
 	align := rulings.AlignBlocks(rulings.ParseRuleData(source), rulings.ParseRuleData(live))
 
+	link := r.PostFormValue("link")
+	if link != "" && align[i] >= 0 {
+		http.Error(w, "the block has a ruling already: reload the export", http.StatusConflict)
+
+		return
+	}
+
 	j := align[i]
 	if j < 0 {
 		// A ruling that is new on Archon Arcana goes into the saved import
@@ -1235,6 +1244,12 @@ func (s *Server) exportTake(w http.ResponseWriter, r *http.Request) {
 		}
 
 		j = n
+	}
+
+	if link != "" {
+		s.linkBlock(w, r, p.Key, link, j)
+
+		return
 	}
 
 	rd.Index = j
@@ -1262,6 +1277,29 @@ func (s *Server) exportTake(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, web.ExportPath+"/"+p.Key+"?done="+done, http.StatusSeeOther)
+}
+
+// linkBlock gives a published ruling of the review the import key of the
+// live block that holds it, so that the export compares them and does not
+// add the ruling again.
+func (s *Server) linkBlock(w http.ResponseWriter, r *http.Request, page, id string, j int) {
+	key := page + ":" + strconv.Itoa(j)
+
+	err := s.rulings.LinkBlock(r.Context(), id, key)
+	if errors.Is(err, rulings.ErrNotFound) {
+		http.Error(w, "the ruling has an Archon Arcana block already", http.StatusConflict)
+
+		return
+	}
+
+	if err != nil {
+		s.log.Error("link the ruling to its block", "key", key, "error", err)
+		http.Error(w, "the link could not be saved", http.StatusInternalServerError)
+
+		return
+	}
+
+	http.Redirect(w, r, web.ExportPath+"/"+page+"?done=linked", http.StatusSeeOther)
 }
 
 // closeInto closes an open proposal as a duplicate of the imported ruling

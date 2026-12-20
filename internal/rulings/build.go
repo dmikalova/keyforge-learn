@@ -2,6 +2,7 @@ package rulings
 
 import (
 	"errors"
+	"slices"
 	"strings"
 )
 
@@ -22,6 +23,11 @@ const (
 	// BlockAANew is a block that Archon Arcana has and the import does not.
 	// The export keeps it.
 	BlockAANew = "aa-new"
+	// BlockAALink is a block that Archon Arcana has and the import does
+	// not, with the text of a published ruling of the review that has no
+	// block yet, such as a ruling that an export added. Link them so that
+	// the export does not add the ruling again.
+	BlockAALink = "aa-link"
 	// BlockRemoved is a block of a ruling that the review deleted or merged
 	// into another. The export removes the block.
 	BlockRemoved = "removed"
@@ -75,10 +81,18 @@ func Build(live, imported string, p AAPage, list []Ruling) Built {
 		}
 
 		if j < 0 {
-			out.Unimported++
-			out.Changes = append(out.Changes, BlockChange{
-				State: BlockAANew, Index: i, Live: live[sp[0]:sp[1]], Export: live[sp[0]:sp[1]],
-			})
+			block := live[sp[0]:sp[1]]
+			change := BlockChange{State: BlockAANew, Index: i, Live: block, Export: block}
+
+			if k := sameAsAdded(blockFields(block), added); k >= 0 {
+				change.State, change.RulingID = BlockAALink, added[k].ID
+				change.Ours = added[k].Latest.Wikitext()
+				added = slices.Delete(added, k, k+1)
+			} else {
+				out.Unimported++
+			}
+
+			out.Changes = append(out.Changes, change)
 
 			continue
 		}
@@ -131,6 +145,27 @@ func Build(live, imported string, p AAPage, list []Ruling) Built {
 	out.Spacing = LineDiff(text, out.Text, 1)
 
 	return out
+}
+
+// sameAsAdded is the index of the added ruling that a block holds, or -1.
+func sameAsAdded(block RuleData, added []Ruling) int {
+	for k := range added {
+		ours, ok := LiveBlock(added[k].Latest.Wikitext(), 0)
+		if !ok {
+			continue
+		}
+
+		// The pages do not count: one page of the rulebook has many rulings.
+		bq, ba := block.QuestionAnswer()
+		oq, oa := ours.QuestionAnswer()
+
+		if (bq != "" && bq == oq) || (ba != "" && ba == oa) ||
+			prefix(block.Text, 40) == prefix(ours.Text, 40) {
+			return k
+		}
+	}
+
+	return -1
 }
 
 // blockChange compares a live block with the imported block and the newest

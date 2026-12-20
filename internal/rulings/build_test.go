@@ -106,6 +106,28 @@ func TestBuildNewAndUnimported(t *testing.T) {
 	}
 }
 
+// TestBuildLinksAnExportedRuling checks a ruling that an export added to
+// Archon Arcana: the live block is the ruling, not a new one, and the
+// export does not add the ruling again.
+func TestBuildLinksAnExportedRuling(t *testing.T) {
+	p, _ := PageByKey(PageFAQ)
+	list := append(buildRulings(t), Ruling{
+		ID: "ours", Kind: KindFAQ, Status: StatusPublished,
+		Latest: Revision{Content: Content{Question: "Shoulder?", Answer: "Yes.", AAType: "FAQ"}},
+	})
+	live := page + "\n==FAQ==\n{{RuleData\n|RulesText=Shoulder?//Yes, it does.\n}}"
+
+	b := Build(live, page, p, list)
+	if len(b.Changes) != 1 || b.Changes[0].State != BlockAALink ||
+		b.Changes[0].RulingID != "ours" || b.Changes[0].Index != 2 {
+		t.Fatalf("changes = %+v", b.Changes)
+	}
+
+	if b.Unimported != 0 || strings.Count(b.Text, "Shoulder?") != 1 {
+		t.Errorf("unimported = %d, text:\n%s", b.Unimported, b.Text)
+	}
+}
+
 func TestLiveBlock(t *testing.T) {
 	if rd, ok := LiveBlock(page, 1); !ok || rd.Text != "A comment with no question." {
 		t.Errorf("block 1 = %+v %v", rd, ok)
