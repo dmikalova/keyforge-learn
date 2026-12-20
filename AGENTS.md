@@ -45,7 +45,7 @@ stub in `accountStubs` for a new live URL of a page.
   the rulings manager; `learn.keyforge.cards` serves the guide, the glossary
   and the public chart page. `internal/server/codex.go` sends each path to
   its host. Its home page is the overview (`/overview`, served at `/`), and
-  the list of all rulings is `/review`. `/settings` has the Discord posts,
+  the list of all rulings is `/all` (`/review` serves it too). `/settings` has the Discord posts,
   and for an admin the Discord servers and the role members. Old `/rulings/...`
   addresses redirect to Codex. For local work, open `codex.localhost`.
 - **The review is behind a role.** Codex (`codex.keyforge.cards`, the `/review` pages) uses
@@ -91,7 +91,8 @@ stub in `accountStubs` for a new live URL of a page.
   writes the seed (`internal/rulings/seed/`) into an empty document at start.
 - **Keep agentic ruling proposals in `agentic_proposals`.** No other
   ruling query reads that table, so the list, the queue, Discord and the bot
-  never see them. A promotion on `/agentic` writes a normal proposal as the
+  never see them. They show in the proposal queue for the `codex-agentic`
+  role. A promotion writes a normal proposal as the
   promoter. See [docs/agentic-reviews.md](docs/agentic-reviews.md).
 - **Read Archon Arcana as raw wikitext.** A normal page sends a script to a
   bot challenge. The API is at `/w143/api.php`; the save finds a newer

@@ -34,16 +34,12 @@ func codexSideNav(t Tabs, under string, sub []layout.NavLink) layout.SideNav {
 		},
 	}
 
-	if t.Review {
-		n.Links = append(n.Links, link(QueuePath, "Review drafts", TabQueue))
+	if t.Review || t.Agentic {
+		n.Links = append(n.Links, link(QueuePath, "Proposal queue", TabQueue))
 	}
 
 	if t.Propose {
 		n.Links = append(n.Links, link(NewRulingPath, "New proposal", TabNew))
-	}
-
-	if t.Agentic {
-		n.Links = append(n.Links, link(AgenticPath, "Agentic proposals", TabAgentic))
 	}
 
 	n.Links = append(n.Links,

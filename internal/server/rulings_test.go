@@ -1852,7 +1852,15 @@ func TestSettingsAccess(t *testing.T) {
 		t.Errorf("overview: %d", rec.Code)
 	}
 
-	if rec := getAs(h, "/overview", nobody); rec.Code != http.StatusForbidden {
+	// A reader without a role gets the welcome page with the way to access.
+	if rec := getAs(h, "/overview", nobody); rec.Code != http.StatusOK ||
+		!bytes.Contains(rec.Body.Bytes(), []byte("Connect Discord on your account page")) ||
+		bytes.Contains(rec.Body.Bytes(), []byte("The workflow of a ruling")) {
 		t.Errorf("overview without a role: %d", rec.Code)
+	}
+
+	if rec := getAs(h, "/overview", ""); rec.Code != http.StatusOK ||
+		!bytes.Contains(rec.Body.Bytes(), []byte(">Sign in<")) {
+		t.Errorf("overview signed out: %d", rec.Code)
 	}
 }

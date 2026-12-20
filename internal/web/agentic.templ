@@ -4,34 +4,31 @@ import (
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
-// AgenticPage lists the open agentic proposals by review. Only the agentic
-// role sees them, until a promotion sends one to the reviewers.
-templ AgenticPage(v PageView, a AgenticView) {
-	@page(v) {
-		@codexNav(a.Tabs, "", nil) {
-			<div class="review">
-			<h1>Agentic proposals</h1>
-			<p>
-				An agent wrote these proposals. Nobody else sees them. Promote a proposal to send it to the reviewers as your proposal, or discard it.
-			</p>
-			@notices(a.Error, a.Done)
-			if !a.Promoter {
-				<p class="review-notice" role="status">You can discard proposals. A promotion needs the judge or the editor role.</p>
-			}
-			if len(a.Batches) == 0 {
-				<p>No open proposals. Import a review with <code>cmd/agentic-import</code>.</p>
-			}
-			for _, b := range a.Batches {
-				<section class="agentic-batch">
-					<h2>{ b.Name } <span class="small muted">{ itoa(len(b.Items)) } open</span></h2>
-					for _, it := range b.Items {
-						@agenticItem(it, a.Promoter)
-					}
-				</section>
-			}
-			</div>
+// agenticSection lists the open agentic proposals by review, in the
+// proposal queue. Only the agentic role sees them, until a promotion sends
+// one to the reviewers.
+templ agenticSection(a AgenticView) {
+	<section id="agentic" class="agentic">
+		<h2>Agentic proposals</h2>
+		<p class="small">
+			An agent wrote these proposals. Only the agentic reviewers see them. Promote a proposal to send it to the reviewers as your proposal, or discard it.
+		</p>
+		@notices(a.Error, a.Done)
+		if !a.Promoter {
+			<p class="review-notice" role="status">You can discard proposals. A promotion needs the judge or the editor role.</p>
 		}
-	}
+		if len(a.Batches) == 0 {
+			<p class="small">No open agentic proposals. Import a review with <code>cmd/agentic-import</code>.</p>
+		}
+		for _, b := range a.Batches {
+			<section class="agentic-batch">
+				<h3>{ b.Name } <span class="small muted">{ itoa(len(b.Items)) } open</span></h3>
+				for _, it := range b.Items {
+					@agenticItem(it, a.Promoter)
+				}
+			</section>
+		}
+	</section>
 }
 
 templ agenticItem(it AgenticItem, promoter bool) {

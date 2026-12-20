@@ -20,7 +20,8 @@ func TestCodexHosts(t *testing.T) {
 		code        int
 		to, path    string
 	}{
-		{"GET", "https://learn.keyforge.cards/rulings/review?x=1", 301, "https://codex.keyforge.cards/review?x=1", ""},
+		{"GET", "https://learn.keyforge.cards/rulings/review?x=1", 301, "https://codex.keyforge.cards/all?x=1", ""},
+		{"GET", "https://codex.keyforge.cards/all?kind=faq", http.StatusTeapot, "", "/all"},
 		{"GET", "https://learn.keyforge.cards/rulings/review/abc", 301, "https://codex.keyforge.cards/review/abc", ""},
 		{"POST", "https://learn.keyforge.cards/rulings/new", 308, "https://codex.keyforge.cards/new", ""},
 		{"GET", "https://learn.keyforge.cards/rulings/comprehensive-timing-chart/3", 301,

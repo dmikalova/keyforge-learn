@@ -56,51 +56,42 @@ func TestAgenticPage(t *testing.T) {
 	h, priv := reviewHandlerWith(t, fakeRulings{}, fakeAgentic{decided: &decided})
 	agentic := token(t, priv, client.RoleCodexAgentic)
 	both := token(t, priv, client.RoleCodexAgentic, client.RoleCodexJudge)
+	judge := token(t, priv, client.RoleCodexJudge)
 
-	if rec := getAs(
-		h,
-		"/agentic",
-		token(t, priv, client.RoleCodexJudge),
-	); rec.Code != http.StatusForbidden {
-		t.Errorf("a judge without the agentic role: %d", rec.Code)
+	if rec := getAs(h, "/agentic", both); rec.Code != http.StatusMovedPermanently ||
+		rec.Header().Get("Location") != "/queue#agentic" {
+		t.Errorf("the old agentic page: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 
-	rec := getAs(h, "/agentic", both)
+	if b := getAs(h, "/queue", judge).Body.String(); strings.Contains(b, `id="agentic"`) {
+		t.Error("a judge without the agentic role sees the agentic proposals")
+	}
+
+	rec := getAs(h, "/queue", both)
 	body := rec.Body.String()
 
-	for _, want := range []string{"rulebook v18.5", "ARCHON POWER", "Definition", "<ins>New", "Promote"} {
+	for _, want := range []string{
+		`id="agentic"`, "rulebook v18.5", "ARCHON POWER", "Definition", "<ins>New", "Promote",
+		">Proposal queue<",
+	} {
 		if !strings.Contains(body, want) {
-			t.Errorf("page %d lacks %q", rec.Code, want)
+			t.Errorf("queue %d lacks %q", rec.Code, want)
 		}
 	}
 
-	// The tab shows only to the agentic role.
-	if !strings.Contains(body, `href="/agentic"`) {
-		t.Error("no agentic tab")
-	}
-
-	if b := getAs(
-		h,
-		"/review",
-		token(t, priv, client.RoleCodexJudge),
-	).Body.String(); strings.Contains(
-		b,
-		`href="/agentic"`,
-	) {
-		t.Error("a judge sees the agentic tab")
-	}
-
-	if b := getAs(h, "/agentic", agentic).Body.String(); strings.Contains(b, ">Promote<") {
-		t.Error("the agentic role alone sees Promote")
+	rec = getAs(h, "/queue", agentic)
+	if b := rec.Body.String(); rec.Code != http.StatusOK || strings.Contains(b, ">Promote<") ||
+		!strings.Contains(b, `id="agentic"`) || strings.Contains(b, "No ruling waits for you") {
+		t.Errorf("the agentic role alone: %d", rec.Code)
 	}
 
 	rec = postAs(h, "/agentic/"+agenticID+"/promote", agentic, url.Values{}, "same-origin")
-	if loc := rec.Header().Get("Location"); loc != "/agentic?error=role" {
+	if loc := rec.Header().Get("Location"); loc != "/queue?agentic_error=role#agentic" {
 		t.Errorf("promote without the judge role: %d %q", rec.Code, loc)
 	}
 
 	rec = postAs(h, "/agentic/"+agenticID+"/promote", both, url.Values{}, "same-origin")
-	if loc := rec.Header().Get("Location"); loc != "/agentic?done=promoted" {
+	if loc := rec.Header().Get("Location"); loc != "/queue?agentic_done=promoted#agentic" {
 		t.Errorf("promote: %d %q", rec.Code, loc)
 	}
 

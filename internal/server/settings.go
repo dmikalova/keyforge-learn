@@ -8,6 +8,26 @@ import (
 	"github.com/dmikalova/keyforge-learn/internal/web"
 )
 
+// codexHome is the Codex home page: the overview for a reader with a Codex role
+// or an admin, and a short welcome with the way to get access for the
+// others.
+func (s *Server) codexHome(w http.ResponseWriter, r *http.Request) {
+	u := client.UserFrom(r.Context())
+
+	switch {
+	case u == nil:
+		v := s.view(r, "Codex", "Codex, the rulings manager of the KeyForge judges.", "")
+		s.renderPrivate(w, r, web.WelcomePage(v, s.auth.SignInURL(web.CodexOrigin+web.HomePath)))
+	case !u.Admin && !u.HasRole(viewRoles...):
+		v := s.view(r, "Codex", "Codex, the rulings manager of the KeyForge judges.", "")
+		s.renderPrivate(w, r, web.WelcomePage(v, ""))
+	case s.rulings == nil:
+		http.Error(w, "the rulings are off", http.StatusServiceUnavailable)
+	default:
+		s.overview(w, r)
+	}
+}
+
 // overview is the Codex home page: the counts, the roles and the workflow.
 func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 	counts, err := s.rulings.Counts(r.Context())

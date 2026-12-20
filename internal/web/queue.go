@@ -55,6 +55,10 @@ type QueueView struct {
 	// Last is the ID of the ruling of the last verdict, or "".
 	Last string
 	Tabs Tabs
+	// Reviewer is true for a judge or an editor, who gets the next ruling.
+	Reviewer bool
+	// Agentic holds the agentic proposals for the agentic role, or nil.
+	Agentic *AgenticView
 }
 
 // QueueErrors are the messages of the error codes of a failed verdict.

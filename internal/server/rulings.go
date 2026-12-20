@@ -77,6 +77,9 @@ var (
 	reviewRoles  = []string{client.RoleCodexJudge, client.RoleCodexEditor}
 	proposeRoles = append(slices.Clone(reviewRoles), client.RoleCodexProposer)
 	viewRoles    = append(slices.Clone(proposeRoles), client.RoleCodexViewer)
+	// queueRoles open the proposal queue: the reviewers get the next ruling,
+	// and the agentic role the agentic proposals.
+	queueRoles = append(slices.Clone(reviewRoles), client.RoleCodexAgentic)
 )
 
 // canReview reports whether the user gives verdicts, and canPropose
@@ -106,11 +109,12 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	review := func(h http.HandlerFunc) http.Handler { return sameSite(guard(h, reviewRoles)) }
 
 	mux.Handle("GET "+web.ReviewPath, view(s.reviewList))
+	mux.Handle("GET "+web.ListPath, view(s.reviewList))
 	mux.Handle("GET "+web.ReviewPath+"/{id}", view(s.reviewRuling))
 	mux.Handle("GET "+web.FindPath, view(s.findRulings))
 	mux.Handle("GET "+web.ExportPath+"/"+rulings.PageGlossary, view(s.reviewGlossaryExport))
 	mux.Handle("GET "+web.ExportPath+"/{page}", view(s.reviewExport))
-	mux.Handle("GET "+web.QueuePath, guard(s.reviewQueue, reviewRoles))
+	mux.Handle("GET "+web.QueuePath, guard(s.reviewQueue, queueRoles))
 	mux.Handle("GET "+web.NewRulingPath, guard(s.newRuling, proposeRoles))
 	mux.Handle("POST "+web.NewRulingPath, propose(s.createRuling))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/edit", propose(s.reviewEdit))
@@ -121,7 +125,7 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("POST "+web.ExportPath+"/{page}/take", review(s.exportTake))
 	mux.Handle("POST "+web.ExportPath+"/{page}/save", sameSite(view(s.exportSave)))
 	mux.Handle("POST "+web.SettingsPath+"/discord", review(s.discordFollow))
-	mux.Handle("GET "+web.OverviewPath, view(s.overview))
+	mux.Handle("GET "+web.OverviewPath, s.auth.Middleware(http.HandlerFunc(s.codexHome)))
 	mux.Handle("POST "+web.QueuePath+"/{id}", review(s.reviewVerdict))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/dismiss", review(s.reviewDismiss))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/retract", review(s.reviewRetract))
@@ -232,15 +236,30 @@ func reviewer(r *http.Request) rulings.Reviewer {
 func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := web.QueueView{
-		Error: web.QueueErrors[r.URL.Query().Get("error")],
-		Done:  web.DoneText(r.URL.Query().Get("done"), r.URL.Query().Get("name")),
-		Last:  r.URL.Query().Get("last"),
-		Tabs:  tabs(r, web.TabQueue),
+		Error:    web.QueueErrors[r.URL.Query().Get("error")],
+		Done:     web.DoneText(r.URL.Query().Get("done"), r.URL.Query().Get("name")),
+		Last:     r.URL.Query().Get("last"),
+		Tabs:     tabs(r, web.TabQueue),
+		Reviewer: canReview(r),
 	}
 
-	next, err := s.rulings.Next(ctx, reviewer(r))
+	var (
+		next rulings.Queued
+		err  error
+	)
+
+	if q.Reviewer {
+		next, err = s.rulings.Next(ctx, reviewer(r))
+	} else {
+		err = rulings.ErrNotFound
+	}
+
 	if errors.Is(err, rulings.ErrNotFound) {
 		q.Empty, err = true, nil
+	}
+
+	if err == nil {
+		q.Agentic, err = s.agenticView(r)
 	}
 
 	if err == nil && !q.Empty {
@@ -261,7 +280,7 @@ func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	v := s.view(r, "Review draft rulings", "The next KeyForge ruling to review.", "")
+	v := s.view(r, "Proposal queue", "The next KeyForge ruling to review.", "")
 	s.renderPrivate(w, r, web.QueuePage(v, q))
 }
 

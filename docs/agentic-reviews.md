@@ -1,7 +1,8 @@
 # Agentic reviews
 
 An agentic review is a set of ruling proposals that an agent writes. Only
-the `codex-agentic` role sees them, on `https://codex.keyforge.cards/agentic`.
+the `codex-agentic` role sees them, in the proposal queue of Codex
+(`https://codex.keyforge.cards/queue#agentic`).
 That role promotes each proposal to the reviewers or discards it.
 
 ## Steps
@@ -21,7 +22,7 @@ That role promotes each proposal to the reviewers or discards it.
    cd ~/Code/github.com/dmikalova/keyforge-learn && LEARN_DATABASE_URL=postgres://... go run ./cmd/agentic-import -file review.json -write
    ```
 
-5. Open `/agentic` on Codex. Promote or discard each proposal.
+5. Open the proposal queue on Codex. Promote or discard each proposal.
 
 A promotion needs the judge or the editor role too. The promotion writes the
 proposal as a normal proposal of the promoter. The note starts with

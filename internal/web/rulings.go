@@ -15,9 +15,9 @@ import (
 // role of the login service sees it.
 const ReviewPath = "/review"
 
-// ListPath is the address of the list of all rulings. Each ruling page is
-// under it.
-const ListPath = ReviewPath
+// ListPath is the address of the list of all rulings. ReviewPath serves the
+// list too, but browsers cached an old permanent redirect of it to "/".
+const ListPath = "/all"
 
 // ExportPath is the path of the Archon Arcana export of a page.
 const ExportPath = "/export"

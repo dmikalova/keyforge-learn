@@ -46,5 +46,4 @@ const (
 	TabExport   = "export"
 	TabNew      = "new"
 	TabSettings = "settings"
-	TabAgentic  = "agentic"
 )

@@ -31,30 +31,30 @@ type RoleInfo struct {
 	Meaning string
 }
 
-// CodexRoles are the roles of Codex, from the most rights to the least.
+// CodexRoles are the roles of Codex, from the fewest rights to the most.
 var CodexRoles = []RoleInfo{
+	{client.RoleCodexViewer, "Viewer", "Reads all of Codex and changes nothing."},
 	{
-		client.RoleCodexEditor, "Editor",
-		"Does all that a judge does, and publishes a ruling after its judge approvals.",
+		client.RoleCodexProposer,
+		"Proposer",
+		"Proposes new rulings, brings up published rulings, and writes wording. Gives no approvals.",
+	},
+	{
+		client.RoleCodexAgentic,
+		"Agentic reviewer",
+		"Sees the proposals that an agent wrote, and sends each one to the reviewers or discards it.",
 	},
 	{
 		client.RoleCodexJudge, "Judge",
 		"Writes the wording of proposals and approves or asks for changes on drafts.",
 	},
 	{
-		client.RoleCodexProposer,
-		"Proposer",
-		"Proposes new rulings, brings up published rulings, and writes wording. Gives no approvals.",
-	},
-	{client.RoleCodexViewer, "Viewer", "Reads all of Codex and changes nothing."},
-	{
 		client.RoleCodexEditorTimingChart, "Timing chart editor",
 		"Publishes or rejects the suggested edits of the Comprehensive Timing Chart.",
 	},
 	{
-		client.RoleCodexAgentic,
-		"Agentic reviewer",
-		"Sees the proposals that an agent wrote, and sends each one to the reviewers or discards it.",
+		client.RoleCodexEditor, "Editor",
+		"Does all that a judge does, and publishes a ruling after its judge approvals.",
 	},
 }
 

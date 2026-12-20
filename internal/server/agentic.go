@@ -18,8 +18,8 @@ type Agentics interface {
 	DiscardAgentic(ctx context.Context, id string, rv rulings.Reviewer) error
 }
 
-// agenticRoutes adds the page of the agentic proposals for the agentic
-// role.
+// agenticRoutes adds the forms of the agentic proposals for the agentic
+// role. The proposals show in the proposal queue.
 func (s *Server) agenticRoutes(mux *http.ServeMux) {
 	store := s.agentics
 	if store == nil {
@@ -32,27 +32,30 @@ func (s *Server) agenticRoutes(mux *http.ServeMux) {
 			client.RoleCodexAgentic)))
 	}
 
-	mux.Handle("GET "+web.AgenticPath, guard(s.agenticList))
+	mux.Handle("GET "+web.AgenticPath, http.RedirectHandler(
+		web.QueuePath+"#agentic", http.StatusMovedPermanently))
 	mux.Handle("POST "+web.AgenticPath+"/{id}/promote", sameSite(guard(s.agenticPromote)))
 	mux.Handle("POST "+web.AgenticPath+"/{id}/discard", sameSite(guard(s.agenticDiscard)))
 }
 
-func (s *Server) agenticList(w http.ResponseWriter, r *http.Request, store Agentics) {
-	list, err := store.OpenAgentic(r.Context())
-	if err != nil {
-		s.log.Error("read the agentic proposals", "error", err)
-		http.Error(w, "the proposals could not be read", http.StatusInternalServerError)
-
-		return
+// agenticView is the agentic part of the proposal queue for the agentic
+// role, or nil for another reader.
+func (s *Server) agenticView(r *http.Request) (*web.AgenticView, error) {
+	if s.agentics == nil || !client.UserFrom(r.Context()).HasRole(client.RoleCodexAgentic) {
+		return nil, nil
 	}
 
-	a := web.NewAgenticView(tabs(r, web.TabAgentic), list)
-	a.Error = web.AgenticErrors[r.URL.Query().Get("error")]
-	a.Done = web.AgenticDone[r.URL.Query().Get("done")]
+	list, err := s.agentics.OpenAgentic(r.Context())
+	if err != nil {
+		return nil, err
+	}
+
+	a := web.NewAgenticView(tabs(r, web.TabQueue), list)
+	a.Error = web.AgenticErrors[r.URL.Query().Get("agentic_error")]
+	a.Done = web.AgenticDone[r.URL.Query().Get("agentic_done")]
 	a.Promoter = canReview(r)
 
-	v := s.view(r, "Agentic proposals", "The proposals that an agent wrote.", "")
-	s.renderPrivate(w, r, web.AgenticPage(v, a))
+	return &a, nil
 }
 
 func (s *Server) agenticPromote(w http.ResponseWriter, r *http.Request, store Agentics) {
@@ -65,9 +68,9 @@ func (s *Server) agenticDiscard(w http.ResponseWriter, r *http.Request, store Ag
 	s.agenticBack(w, r, "discarded", err)
 }
 
-// agenticBack sends the reader back to the list with the result.
+// agenticBack sends the reader back to the proposal queue with the result.
 func (s *Server) agenticBack(w http.ResponseWriter, r *http.Request, done string, err error) {
-	q := "?done=" + done
+	q := "?agentic_done=" + done
 
 	switch {
 	case err == nil:
@@ -76,23 +79,23 @@ func (s *Server) agenticBack(w http.ResponseWriter, r *http.Request, done string
 
 		return
 	case errors.Is(err, rulings.ErrAgenticDecided):
-		q = "?error=decided"
+		q = "?agentic_error=decided"
 	case errors.Is(err, rulings.ErrStale):
-		q = "?error=stale"
+		q = "?agentic_error=stale"
 	case errors.Is(err, rulings.ErrNoChange):
-		q = "?error=same"
+		q = "?agentic_error=same"
 	case errors.Is(err, rulings.ErrNotValid) && !canReview(r):
-		q = "?error=role"
+		q = "?agentic_error=role"
 	case errors.Is(err, rulings.ErrNotYourStep):
-		q = "?error=step"
+		q = "?agentic_error=step"
 		if !canReview(r) {
-			q = "?error=role"
+			q = "?agentic_error=role"
 		}
 	default:
 		s.log.Error("decide an agentic proposal", "error", err)
 
-		q = "?error=failed"
+		q = "?agentic_error=failed"
 	}
 
-	http.Redirect(w, r, web.AgenticPath+q, http.StatusSeeOther)
+	http.Redirect(w, r, web.QueuePath+q+"#agentic", http.StatusSeeOther)
 }

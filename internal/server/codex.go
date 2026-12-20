@@ -24,7 +24,7 @@ const legacyPrefix = "/rulings"
 var codexPrefixes = []string{
 	web.ReviewPath, web.ExportPath, web.QueuePath, web.NewRulingPath,
 	web.ServersPath, web.DocumentsPath, web.AgenticPath, web.OverviewPath,
-	web.SettingsPath,
+	web.SettingsPath, web.ListPath,
 }
 
 // codexPath reports whether a path belongs to Codex, the rulings manager.

@@ -151,10 +151,10 @@ func TestOverviewPage(t *testing.T) {
 	out := renderToString(t, OverviewPage(PageView{Codex: true}, o))
 
 	for _, want := range []string{
-		`href="/review">All <span>9</span>`,
-		`href="/review?kind=faq">FAQ <span>3</span>`,
+		`href="/all">All <span>9</span>`,
+		`href="/all?kind=faq">FAQ <span>3</span>`,
 		`>Commentary <span>6</span>`,
-		`href="/review?status=published">Published <span>7</span>`,
+		`href="/all?status=published">Published <span>7</span>`,
 		`>Draft <span>2</span>`, `>Proposal <span>0</span>`,
 		"The workflow of a ruling", "<dt>Ready to publish</dt>", "<dt>Judge</dt>",
 		`aria-current="page"><span class="mk-sidenav-label">Overview`,
