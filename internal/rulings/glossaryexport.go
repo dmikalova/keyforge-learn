@@ -41,7 +41,8 @@ func GlossaryChanges(list []Ruling, pages map[string]string) []GlossaryChange {
 
 	for i := range list {
 		r := &list[i]
-		if r.Status != StatusPublished || (r.Kind != KindRule && r.Kind != KindTiming) {
+		// The timing chart page is built from the rulebook (TimingChartWikitext).
+		if r.Status != StatusPublished || r.Kind != KindRule {
 			continue
 		}
 

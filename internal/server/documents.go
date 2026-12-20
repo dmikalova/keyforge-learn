@@ -200,6 +200,8 @@ func previewText(text string) string {
 // documentRoutes adds the review of the documents. Without a store the
 // review routes answer 503.
 func (s *Server) documentRoutes(mux *http.ServeMux) {
+	s.timingChartRoutes(mux)
+
 	for _, info := range rulings.Documents {
 		mux.HandleFunc("GET "+web.DocPagePath(info.ID), s.docPage)
 		mux.HandleFunc("GET "+web.DocPagePath(info.ID)+"/{key}", s.docPage)
@@ -693,4 +695,103 @@ func (s *Server) aaSaveResult(err error, title string) string {
 
 		return "error=aafailed"
 	}
+}
+
+// timingChartRoutes serve the export of the abridged timing chart, which
+// learn builds from the rulebook.
+func (s *Server) timingChartRoutes(mux *http.ServeMux) {
+	if s.docs == nil {
+		return
+	}
+
+	path := web.ExportPath + "/" + rulings.TimingChartPage.Key
+	guard := func(h http.HandlerFunc) http.Handler {
+		return s.auth.Middleware(s.backToForm(s.auth.RequireRole(h, docViewRoles...)))
+	}
+
+	mux.Handle("GET "+path, guard(s.timingChartExport))
+	mux.Handle("POST "+path+"/save", sameSite(guard(s.timingChartSave)))
+}
+
+// timingChartText is the Archon Arcana page of the abridged timing chart.
+func timingChartText() (string, error) {
+	rb, err := content.RulebookText()
+	if err != nil {
+		return "", err
+	}
+
+	return rulings.TimingChartWikitext(rb)
+}
+
+func (s *Server) timingChartExport(w http.ResponseWriter, r *http.Request) {
+	text, err := timingChartText()
+	if err != nil {
+		s.log.Error("build the timing chart", "error", err)
+		http.Error(
+			w,
+			"the timing chart could not be built: "+err.Error(),
+			http.StatusInternalServerError,
+		)
+
+		return
+	}
+
+	page := rulings.TimingChartPage
+	view := web.DocExportView{
+		Tabs: tabs(r, web.TabExport), Text: text, EditURL: page.EditURL(), PageURL: page.URL(),
+		Info:  rulings.DocumentInfo{ID: page.Key, Title: page.Name, AATitle: page.Title},
+		Error: web.DocErrors[r.URL.Query().Get("error")],
+		Done:  web.DocDone[r.URL.Query().Get("done")],
+	}
+
+	live, err := s.aa(r.Context(), page)
+
+	switch {
+	case errors.Is(err, errAAMissing):
+		view.Live, view.Missing = true, true
+	case err != nil:
+		s.log.Warn("read the live Archon Arcana page", "page", page.Title, "error", err)
+	default:
+		view.Live = true
+		view.Drift = rulings.LineDiff(strings.TrimSpace(live), strings.TrimSpace(text), diffContext)
+	}
+
+	if view.Live && s.canSaveDoc(r) {
+		lost, adds := web.DriftCounts(view.Drift)
+		view.Save = web.AASave{
+			Allowed: true, Action: web.ExportPath + "/" + page.Key + "/save",
+			LiveSum: LiveSum(live), Title: page.Title, Lost: lost, Changes: adds, LostWhat: "line",
+		}
+	}
+
+	v := s.view(r, "Export the Timing Chart", "", "")
+	s.renderPrivate(w, r, web.TimingChartExportPage(v, view))
+}
+
+func (s *Server) timingChartSave(w http.ResponseWriter, r *http.Request) {
+	if !s.canSaveDoc(r) {
+		http.Error(w, "you may not save to Archon Arcana", http.StatusForbidden)
+
+		return
+	}
+
+	text, err := timingChartText()
+	if err != nil {
+		http.Error(w, "the timing chart could not be built", http.StatusInternalServerError)
+
+		return
+	}
+
+	page := rulings.TimingChartPage
+	err = s.aaWiki.Save(r.Context(), page.Title, r.PostFormValue("live"),
+		"Export of the rulebook timing chart from learn.keyforge.cards",
+		func(string) (string, error) { return text, nil })
+
+	s.aaForget(page.Key)
+	http.Redirect(
+		w,
+		r,
+		web.ExportPath+"/"+page.Key+"?"+s.aaSaveResult(err, page.Title),
+		http.StatusSeeOther,
+	)
 }

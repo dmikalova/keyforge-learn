@@ -298,6 +298,13 @@ func renderSafe(src string) (template.HTML, error) {
 	return template.HTML(buf.String()), nil
 }
 
+// RulebookText is the embedded rulebook Markdown.
+func RulebookText() (string, error) {
+	rb, err := files.ReadFile("rulebook.md")
+
+	return string(rb), err
+}
+
 // RulebookEntries returns the embedded rulebook glossary, FAQ headings and
 // timing chart, and the quick answers, for the glossary import.
 func RulebookEntries() (mbr, quick []rulings.MBREntry, err error) {

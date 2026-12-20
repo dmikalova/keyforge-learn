@@ -170,3 +170,32 @@ func TestMediaWikiSave(t *testing.T) {
 		t.Errorf("edit: %v", edit)
 	}
 }
+
+func TestTimingChartExport(t *testing.T) {
+	var (
+		added   []rulings.DocChange
+		decided []string
+	)
+
+	_, h, priv := docHandler(t, fakeDocs{doc: testDoc(), added: &added, decided: &decided})
+
+	rec := getAs(h, "/rulings/export/timing-chart", token(t, priv, client.RoleRulingsJudge))
+	if rec.Code != http.StatusOK || !bytes.Contains(rec.Body.Bytes(), []byte("box-number")) ||
+		!bytes.Contains(rec.Body.Bytes(), []byte("does not exist on Archon Arcana")) {
+		t.Fatalf("timing chart export: %d", rec.Code)
+	}
+}
+
+func TestWithRulebookTiming(t *testing.T) {
+	c, err := content.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	in := []content.Entry{{ID: "a"}, {ID: "aa", Kind: content.KindTiming}, {ID: "b"}}
+
+	got := withRulebookTiming(in, c)
+	if len(got) != 3 || got[1].ID != "timing-chart" {
+		t.Errorf("got %+v", got)
+	}
+}

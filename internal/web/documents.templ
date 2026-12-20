@@ -260,22 +260,7 @@ templ DocExportPage(v PageView, d DocExportView) {
 			<p>
 				The wikitext of revision { itoa(d.Published) }, for the <a href={ templ.SafeURL(d.PageURL) } rel="noopener" target="_blank">{ d.Info.AATitle }<span class="mk-sr"> (opens in a new tab)</span></a> page of Archon Arcana.
 			</p>
-			switch {
-				case !d.Live:
-					<p class="review-notice" role="status">Archon Arcana could not be read now, so the drift check is off. Try again later.</p>
-				case d.Missing:
-					<p class="review-notice" role="status">The page does not exist on Archon Arcana yet. Create it with the wikitext below.</p>
-				case len(d.Drift) == 0:
-					<p class="review-done" role="status">The live page is the same as the export.</p>
-				default:
-					<div class="review-notice" role="status">
-						<p>
-							The live page differs from the export. A "+" line is in the export only, and a "-" line is on Archon Arcana only.
-							If a "-" line is an edit that someone made on Archon Arcana, suggest it here first: the export overwrites it.
-						</p>
-						@hunks(d.Drift)
-					</div>
-			}
+			@exportDrift(d)
 			<ol class="small">
 				<li>Press "Copy the wikitext".</li>
 				<li>Open the <a href={ templ.SafeURL(d.EditURL) } rel="noopener" target="_blank">editor of { d.Info.AATitle }<span class="mk-sr"> (opens in a new tab)</span></a>, select all of its text, then paste.</li>
@@ -331,5 +316,53 @@ templ aaSaveDialog(a AASave) {
 				</form>
 			</div>
 		</dialog>
+	}
+}
+
+// TimingChartExportPage shows the Archon Arcana page of the abridged timing
+// chart, which learn builds from the rulebook appendix.
+templ TimingChartExportPage(v PageView, d DocExportView) {
+	@page(v) {
+		<div class="review">
+			@reviewTabs(d.Tabs)
+			<h1>Export the Timing Chart</h1>
+			@exportLinks(d.Info.ID)
+			@notices(d.Error, d.Done)
+			<p>
+				The rulebook is the source of the <a href={ templ.SafeURL(d.PageURL) } rel="noopener" target="_blank">{ d.Info.AATitle }<span class="mk-sr"> (opens in a new tab)</span></a> page of Archon Arcana and of its glossary entry.
+				learn builds the page from the timing chart appendix of the rulebook, in the box layout of the page. Nobody edits it here: it changes with a new rulebook.
+			</p>
+			@exportDrift(d)
+			<div class="queue-actions export-copy">
+				<button type="button" class="button primary" data-copy="export-text">Copy the wikitext</button>
+				@aaSaveButton(d.Save)
+				<span class="small muted" data-copy-status role="status"></span>
+			</div>
+			@aaSaveDialog(d.Save)
+			<label class="export-label">
+				Wikitext
+				<textarea id="export-text" class="export-text" readonly rows="30" spellcheck="false">{ d.Text }</textarea>
+			</label>
+		</div>
+	}
+}
+
+// exportDrift says how the live Archon Arcana page differs from the export.
+templ exportDrift(d DocExportView) {
+	switch {
+		case !d.Live:
+			<p class="review-notice" role="status">Archon Arcana could not be read now, so the drift check is off. Try again later.</p>
+		case d.Missing:
+			<p class="review-notice" role="status">The page does not exist on Archon Arcana yet. Create it with the wikitext below.</p>
+		case len(d.Drift) == 0:
+			<p class="review-done" role="status">The live page is the same as the export.</p>
+		default:
+			<div class="review-notice" role="status">
+				<p>
+					The live page differs from the export. A "+" line is in the export only, and a "-" line is on Archon Arcana only.
+					If a "-" line is an edit that someone made on Archon Arcana, bring it into the source first: the export overwrites it.
+				</p>
+				@hunks(d.Drift)
+			</div>
 	}
 }

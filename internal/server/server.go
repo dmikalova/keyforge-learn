@@ -380,7 +380,7 @@ func (s *Server) current() *pages {
 
 	entries := s.content.Entries
 	if g != nil {
-		entries = g.entries
+		entries = withRulebookTiming(g.entries, s.content)
 	}
 
 	entries = withDocEntries(entries, t)
@@ -456,4 +456,31 @@ func (s *Server) SetRulings(list []rulings.Ruling) {
 
 	s.built.Store(&builtGlossary{entries: entries, sum: sum})
 	s.log.Info("built the glossary from the rulings", "entries", len(entries))
+}
+
+// withRulebookTiming puts the timing chart of the rulebook in the place of
+// the one from Archon Arcana: the rulebook is its source.
+func withRulebookTiming(entries []content.Entry, c *content.Content) []content.Entry {
+	rb, ok := c.Entry("timing-chart")
+	if !ok {
+		return entries
+	}
+
+	out := make([]content.Entry, 0, len(entries))
+	placed := false
+
+	for _, e := range entries {
+		if e.Kind != content.KindTiming {
+			out = append(out, e)
+		} else if !placed {
+			out = append(out, rb)
+			placed = true
+		}
+	}
+
+	if !placed {
+		out = append(out, rb)
+	}
+
+	return out
 }
