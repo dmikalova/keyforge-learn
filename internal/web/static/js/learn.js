@@ -1098,3 +1098,51 @@
 
   document.querySelectorAll("input[data-card-chips]").forEach(enhance);
 })();
+
+// The document page scrolls to the part of a share path and marks it. A link
+// button copies the share link of its heading or timing point, and puts the
+// share path in the address bar without a reload.
+(() => {
+  "use strict";
+
+  const doc = document.querySelector("[data-doc-target]");
+  if (!doc) return;
+
+  const status = doc.querySelector("[data-doc-status]");
+
+  const mark = (id) => {
+    for (const el of doc.querySelectorAll(".is-target")) el.classList.remove("is-target");
+    const el = id && document.getElementById(id);
+    if (!el) return null;
+    el.classList.add("is-target");
+    return el;
+  };
+
+  const target = doc.dataset.docTarget;
+  const el = target && !location.hash ? mark(target) : null;
+  if (el) {
+    // Fonts and images move the text as they load, so scroll again after.
+    el.scrollIntoView({ block: "start" });
+    if (document.readyState !== "complete") {
+      addEventListener("load", () => el.scrollIntoView({ block: "start" }), { once: true });
+    }
+  }
+
+  doc.addEventListener("click", async (e) => {
+    const a = e.target.closest("[data-doc-link]");
+    if (!a) return;
+    e.preventDefault();
+    const url = new URL(a.getAttribute("href"), location.href);
+    history.replaceState(null, "", url.pathname);
+    mark(a.parentElement.id);
+    let text = "Link copied";
+    try {
+      await navigator.clipboard.writeText(url.href);
+    } catch {
+      text = "The link is in the address bar";
+    }
+    if (status) status.textContent = text;
+    a.dataset.copied = text;
+    setTimeout(() => delete a.dataset.copied, 1500);
+  });
+})();

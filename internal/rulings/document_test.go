@@ -36,24 +36,29 @@ func TestDocumentReview(t *testing.T) {
 		t.Fatalf("seed: %v %v", seeded, err)
 	}
 
-	if again, err := s.SeedDocument(ctx, id, "other"); err != nil || again {
-		t.Fatalf("second seed: %v %v", again, err)
+	if again, err := s.SeedDocument(ctx, id, "# Chart\n\n## One\n\nText.\n"); err != nil || again {
+		t.Fatalf("same seed: %v %v", again, err)
+	}
+
+	// Before any edit, a changed seed is a new published seed revision.
+	if again, err := s.SeedDocument(ctx, id, "# Chart\n\n## One\n\nText!\n"); err != nil || !again {
+		t.Fatalf("changed seed: %v %v", again, err)
 	}
 
 	n2, err := s.AddDocRevision(
 		ctx,
 		id,
-		DocChange{Body: "# Chart\n\n## One\n\nNew text.\n", Base: 1},
+		DocChange{Body: "# Chart\n\n## One\n\nNew text.\n", Base: 2},
 		judge,
 	)
-	if err != nil || n2 != 2 {
+	if err != nil || n2 != 3 {
 		t.Fatalf("suggest: %d %v", n2, err)
 	}
 
 	n3, err := s.AddDocRevision(
 		ctx,
 		id,
-		DocChange{Body: "# Chart\n\n## Two\n", Base: 1, Agentic: true},
+		DocChange{Body: "# Chart\n\n## Two\n", Base: 2, Agentic: true},
 		editor,
 	)
 	if err != nil {
@@ -65,7 +70,7 @@ func TestDocumentReview(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if d.Published != 1 || len(d.Waiting(false)) != 1 || len(d.Waiting(true)) != 2 {
+	if d.Published != 2 || len(d.Waiting(false)) != 1 || len(d.Waiting(true)) != 2 {
 		t.Fatalf(
 			"published %d, waiting %d/%d",
 			d.Published,
@@ -90,7 +95,7 @@ func TestDocumentReview(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Revision 3 started from revision 1, which is no longer published.
+	// Revision 4 started from revision 2, which is no longer published.
 	if err := s.DecideDoc(ctx, id, n3, DocPublish, "", editor); !errors.Is(err, ErrDocStale) {
 		t.Fatalf("publish of a stale revision: %v", err)
 	}
@@ -100,7 +105,7 @@ func TestDocumentReview(t *testing.T) {
 		id,
 		DocChange{
 			Body:     "# Chart\n\n## One\n\nNew text.\n\n## Two\n",
-			Base:     2,
+			Base:     n2,
 			Replaces: n3,
 		},
 		editor,
@@ -133,6 +138,10 @@ func TestDocumentReview(t *testing.T) {
 
 	if cur, _ := d.Current(); cur.Number != n4 || !strings.Contains(cur.Body, "## Two") {
 		t.Fatalf("current: %+v", cur)
+	}
+
+	if again, err := s.SeedDocument(ctx, id, "# Other seed\n"); err != nil || again {
+		t.Fatalf("seed after an edit: %v %v", again, err)
 	}
 
 	data, err := s.ExportUser(ctx, editor.ID)

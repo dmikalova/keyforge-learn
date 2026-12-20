@@ -328,8 +328,10 @@ func lockDocument(ctx context.Context, tx pgx.Tx, id string) error {
 	return nil
 }
 
-// SeedDocument writes the first text of a document and publishes it, if the
-// document has no revision yet. It reports whether it wrote the seed.
+// SeedDocument writes the seed text of a document and publishes it, while
+// nobody has edited the document: into an empty document, or as a new seed
+// revision when the seed text changed and every revision is a seed. It
+// reports whether it wrote a revision.
 func (s *Store) SeedDocument(ctx context.Context, id, body string) (bool, error) {
 	if _, ok := DocumentByID(id); !ok {
 		return false, ErrNotFound
@@ -342,26 +344,38 @@ func (s *Store) SeedDocument(ctx context.Context, id, body string) (bool, error)
 			return err
 		}
 
-		var n int
-		if err := tx.QueryRow(ctx,
-			`SELECT count(*) FROM keyforge_learn.document_revisions WHERE document = $1`, id,
-		).Scan(&n); err != nil {
-			return fmt.Errorf("count the document revisions: %w", err)
+		d, err := loadDocument(ctx, tx, id)
+		if err != nil {
+			return err
 		}
 
-		if n > 0 {
+		for _, r := range d.Revisions {
+			if r.Kind != DocSeed {
+				return nil
+			}
+		}
+
+		if cur, ok := d.Current(); ok && cur.Body == body {
 			return nil
 		}
 
+		n := len(d.Revisions) + 1
+
+		var base *int
+		if d.Published > 0 {
+			base = &d.Published
+		}
+
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO keyforge_learn.document_revisions (document, number, body, kind, note)
-			VALUES ($1, 1, $2, $3, 'The first text, from keyforge-data.')`, id, body, DocSeed); err != nil {
+			INSERT INTO keyforge_learn.document_revisions (document, number, body, base, kind, note)
+			VALUES ($1, $2, $3, $4, $5, 'The seed text, from keyforge-data.')`,
+			id, n, body, base, DocSeed); err != nil {
 			return fmt.Errorf("write the seed: %w", err)
 		}
 
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO keyforge_learn.document_decisions (document, revision, verdict, reviewer_name)
-			VALUES ($1, 1, $2, 'import')`, id, DocPublish); err != nil {
+			VALUES ($1, $2, $3, 'import')`, id, n, DocPublish); err != nil {
 			return fmt.Errorf("publish the seed: %w", err)
 		}
 

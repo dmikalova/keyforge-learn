@@ -75,7 +75,7 @@ All eligible “start of turn” abilities resolve in the order of the active pl
 All eligible “end of turn” abilities resolve in the order of the active player’s choosing.
 
 **T9: Announcing Check**\
-If the active player has enough Æmber in their pool to forge a key, they announce “Check!”\
+If the active player has enough Æmber in their pool to forge a key, they announce “Check!”
 
 ---
 
@@ -102,7 +102,7 @@ If a key was forged, all eligible “after a key is forged” abilities are reso
 The active player selects one of the unforging player’s eligible forged keys to unforge. If a key cannot be unforged, this sequence is ended.
 
 **KU2: Unforge Key**\
-That key is unforged by turning it to the unforged side.\
+That key is unforged by turning it to the unforged side.
 
 ---
 
@@ -117,7 +117,7 @@ The active player chooses an eligible house to be their active house for the tur
 The chosen house now becomes the active player’s active house for the remainder of the turn.
 
 **H3: “After Choose Active House” Abilities**\
-Any eligible “after you choose an active house” abilities are resolved in the order of the active player’s choosing.\
+Any eligible “after you choose an active house” abilities are resolved in the order of the active player’s choosing.
 
 ---
 
@@ -178,7 +178,7 @@ The active player reveals the card to be put into play. Determine if that card c
 The card is considered to have entered play. Constant abilities established by the card become active, and constant abilities from other cards can affect the card that entered play. *(The card is not considered to have been “played”)*
 
 **PU4: “After Enters Play” Abilities**\
-All abilities that are eligible to resolve after a card enters play are resolved in the order of the active player’s choosing.\
+All abilities that are eligible to resolve after a card enters play are resolved in the order of the active player’s choosing.
 
 ---
 
@@ -268,7 +268,7 @@ After completing C3 above, determine how many cards that player has drawn. If th
 If drawing was from the “draw cards” step or abilities which treat drawing “as if it were the draw cards step”, if chains prevented the player from drawing one or more cards, that player sheds a chain.
 
 **C6: Repeat With Other Players** *(if applicable)*\
-If other players instructed to draw cards have not done so yet, the active player selects and declares which player will draw next. Repeat this sequence (C1-C5) until all required players have drawn their cards.\
+If other players instructed to draw cards have not done so yet, the active player selects and declares which player will draw next. Repeat this sequence (C1-C5) until all required players have drawn their cards.
 
 ---
 
@@ -295,7 +295,7 @@ After completing X2 above, determine how many cards that player has discarded fr
 * If an effect is instructing a player to “discard their hand”, cards are discarded until that player’s hand is empty at this timing point (X3).
 
 **X4: Repeat With Other Players** *(if applicable)*\
-If other players instructed to discard cards have not done so yet, the active player selects and declares which player will discard next. Repeat this sequence (X1-X4) until all required players have discarded their cards.\
+If other players instructed to discard cards have not done so yet, the active player selects and declares which player will discard next. Repeat this sequence (X1-X4) until all required players have discarded their cards.
 
 ---
 
@@ -333,7 +333,7 @@ The card is set to the exhausted orientation. This card is considered to have be
 All abilities that are eligible to resolve after a card is exhausted are resolved in the order of the active player’s choosing.
 
 **EX3: Repeat With Additional Cards** *(if applicable)*\
-After completing EX2 above, If additional cards still need to be exhausted, the active player repeats EX2 with another card to be exhausted.\
+After completing EX2 above, If additional cards still need to be exhausted, the active player repeats EX2 with another card to be exhausted.
 
 ---
 
@@ -359,7 +359,7 @@ All pending damage not prevented becomes damage dealt to the creature (ie. damag
 * If the creature now has damage equal to or greater than its power, or has been dealt damage via the power of a creature with the poison keyword, it is destroyed. Continue with the destruction sequence ([see § 10](#-10--destruction-r)) before proceeding.
 
 **D6: “After Dealt Damage” Abilities**\
-If damage was dealt, all abilities that are eligible to resolve after a creature is dealt damage are resolved in the order of the active player’s choosing.\
+If damage was dealt, all abilities that are eligible to resolve after a creature is dealt damage are resolved in the order of the active player’s choosing.
 
 ---
 
@@ -403,7 +403,7 @@ The owner of the zone being shuffled sufficiently randomizes the order of the ca
 * The player who shuffles the zone should offer to their opponent to have them perform additional shuffling or a “cut”.
 
 **S2: “After Shuffle” Abilities**\
-All abilities that are eligible to resolve after the specified zone is shuffled are resolved in the order of the active player’s choosing.\
+All abilities that are eligible to resolve after the specified zone is shuffled are resolved in the order of the active player’s choosing.
 
 ---
 
@@ -420,7 +420,7 @@ Those cards are added into the player’s hand.
 * Any restrictions or replacement effects which prohibit or change how cards leave archives are also applied now (ex. Memrox the Red, Scoop Up)
 
 **A3: “After Adding Archives” Abilities**\
-If cards are added to the player’s hand, all eligible “after adding archives to hand” abilities resolve in the order of the active player’s choosing.\
+If cards are added to the player’s hand, all eligible “after adding archives to hand” abilities resolve in the order of the active player’s choosing.
 
 ---
 
@@ -433,7 +433,7 @@ Reveal each card under the prophecy being fulfilled.
 All **Fate:** abilities on the revealed cards that are eligible to resolve are resolved in the order of the active player’s choosing.
 
 **L3: Deactivate Prophecy**\
-The prophecy that was fulfilled is no longer active, and each revealed card under the prophecy is put into its owner's discard pile in the order of the active player’s choosing.\
+The prophecy that was fulfilled is no longer active, and each revealed card under the prophecy is put into its owner's discard pile in the order of the active player’s choosing.
 
 ---
 
@@ -492,7 +492,7 @@ The second player chooses if they will mulligan their opening hand *(see above)*
 If either player drew their opening hand (regardless of mulligan choice) with chains preventing one or more cards from being drawn, that player sheds a chain.
 
 **GS10: Ready to Begin**\
-The game is ready to begin.\
+The game is ready to begin.
 
 ---
 

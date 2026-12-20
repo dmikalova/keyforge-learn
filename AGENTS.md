@@ -125,7 +125,8 @@ stub in `accountStubs` for a new live URL of a page.
   content. The `og:url` has the same value. An error page has no canonical
   URL.
 - **`/sitemap.xml` lists the indexed pages.** These are `/`, each guide
-  chapter, `/glossary`, `/local` and `/reference`. A glossary entry is an
+  chapter, `/glossary`, `/local`, `/reference`, and each document page when
+  the database is on. A glossary entry is an
   anchor, not a page. The content has no dates, so the sitemap has no `lastmod`. Add a new page
   route to `sitemapURLs` in `internal/server`.
 - **A chapter has BreadcrumbList JSON-LD.** `web.Breadcrumbs` writes it in

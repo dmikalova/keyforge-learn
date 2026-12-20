@@ -6,13 +6,14 @@ import "github.com/dmikalova/keyforge-learn/internal/rulings"
 // heading and each timing point, such as #P1a.
 templ DocPage(v PageView, d DocPageView) {
 	@page(v) {
-		<article class="doc-page prose">
+		<article class="doc-page prose" data-doc-target={ d.Target }>
 			<h1>{ d.Info.Title }</h1>
 			@templ.Raw(string(d.Doc.Intro))
 			<p class="small muted">
 				Revision { itoa(d.Revision) }, published { d.PublishedAt }.
-				Link to a timing point with its code, such as <a href="#P1">#P1</a>.
+				Press the link button after a heading or a timing point to copy its link. A shared link shows that part in the chat preview.
 			</p>
+			<p class="mk-sr" role="status" aria-live="polite" data-doc-status></p>
 			<nav class="doc-toc" aria-label="Sections">
 				<ul>
 					for _, s := range d.Doc.Sections {

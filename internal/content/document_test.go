@@ -20,9 +20,12 @@ func TestRenderDocument(t *testing.T) {
 
 	page := string(d.HTML)
 	for _, want := range []string{
-		`<h2 id="-4--play-a-card-p">§ 4 — Play a Card (P)</h2>`,
-		`<strong id="P1a">P1a: Repeat Eligibility Check`,
-		`<strong id="T3b">T3b:</strong>`,
+		`<h2 id="-4--play-a-card-p">§ 4 — Play a Card (P)<a class="doc-link" href="/comprehensive-timing-chart/4"`,
+		`<p class="tp tp-1" id="P1"><strong>P1: Reveal &amp; Eligibility Check</strong><a class="doc-link"`,
+		`<p class="tp tp-2" id="P1a"><strong>P1a: Repeat Eligibility Check`,
+		`<p class="tp-text tp-3">If a card is being played as a copy`,
+		`<p class="tp tp-2" id="T3b"><strong>T3b:</strong>`,
+		`<h3 id="-41-enter-play--put-into-play-pu">`,
 		`href="#-2--forge-a-key-k"`,
 	} {
 		if !strings.Contains(page, want) {
@@ -40,7 +43,7 @@ func TestRenderDocument(t *testing.T) {
 	}
 
 	sec := string(d.Sections[1].HTML)
-	if strings.Contains(sec, ` id="`) {
+	if strings.Contains(sec, ` id="`) || strings.Contains(sec, "doc-link") {
 		t.Error("a glossary section keeps the ids of the page")
 	}
 
@@ -69,5 +72,32 @@ func TestDocumentEntries(t *testing.T) {
 
 	if !strings.Contains(es[4].Text, "Mimicry") {
 		t.Error("the entry text has no Mimicry")
+	}
+}
+
+func TestDocumentAnchors(t *testing.T) {
+	d, err := RenderDocument(rulings.TimingChartSeed, "/comprehensive-timing-chart")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	a, ok := d.Anchor("t4")
+	if !ok || a.ID != "T4" || a.Section != "§ 1 — Turn Sequence (T)" ||
+		!strings.HasPrefix(a.Text, "T4a: Start of") || strings.Contains(a.Text, "T5") {
+		t.Fatalf("T4: %+v", a)
+	}
+
+	a, ok = d.Anchor("4.1")
+	if !ok || a.ID != "-41-enter-play--put-into-play-pu" || !strings.Contains(a.Text, "PU1") {
+		t.Fatalf("4.1: %+v", a)
+	}
+
+	a, ok = d.Anchor("4")
+	if !ok || !strings.Contains(a.Text, "PU1") || strings.Contains(a.Text, "\nU1:") {
+		t.Fatalf("4: %+v", a)
+	}
+
+	if _, ok := d.Anchor("overview"); !ok {
+		t.Error("no overview anchor")
 	}
 }

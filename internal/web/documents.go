@@ -38,6 +38,9 @@ type DocPageView struct {
 	Doc         content.RenderedDoc
 	Revision    int
 	PublishedAt string
+	// Target is the id of the element of a share link, which the page
+	// scrolls to and marks.
+	Target string
 }
 
 // DocReviewView is the review page of a document.

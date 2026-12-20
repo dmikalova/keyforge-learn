@@ -263,12 +263,22 @@ func (s *Server) sitemapURLs() []sitemap.URL {
 		urls = append(urls, sitemap.URL{Loc: web.Canonical("/learn/" + ch.Slug)})
 	}
 
-	return append(
+	urls = append(
 		urls,
 		sitemap.URL{Loc: web.Canonical("/glossary")},
 		sitemap.URL{Loc: web.Canonical("/local")},
 		sitemap.URL{Loc: web.Canonical("/reference")},
 	)
+
+	// The document pages need the database. A share path is the same page,
+	// so only the document page is listed.
+	if s.docs != nil {
+		for _, d := range rulings.Documents {
+			urls = append(urls, sitemap.URL{Loc: web.Canonical(web.DocPagePath(d.ID))})
+		}
+	}
+
+	return urls
 }
 
 func (s *Server) home(w http.ResponseWriter, r *http.Request) {

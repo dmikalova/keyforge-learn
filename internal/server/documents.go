@@ -123,7 +123,9 @@ func withDocEntries(entries []content.Entry, st *docState) []content.Entry {
 	return slices.Concat(entries[:at], st.entries, entries[at:])
 }
 
-// docPage is the public page of the timing chart.
+// docPage is the public page of the timing chart. With a share key in the
+// path, such as /comprehensive-timing-chart/P1a, the page is the same, but
+// it scrolls to that part, and its link preview has the text of that part.
 func (s *Server) docPage(w http.ResponseWriter, r *http.Request) {
 	st := s.timing.Load()
 	if st == nil {
@@ -132,9 +134,13 @@ func (s *Server) docPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	snap := s.snapshot()
 	d := st.rendered
-	d.HTML = web.Expand(d.HTML, snap)
+	d.HTML = web.Expand(d.HTML, s.snapshot())
+
+	view := web.DocPageView{
+		Info: st.info, Doc: d, Revision: st.revision,
+		PublishedAt: st.publishedAt.UTC().Format(time.DateOnly),
+	}
 
 	v := s.view(
 		r,
@@ -142,10 +148,56 @@ func (s *Server) docPage(w http.ResponseWriter, r *http.Request) {
 		"The "+st.info.Title+" of the KeyForge Event Organizers Association: each game event as a sequence of timing points.",
 		"glossary",
 	)
-	s.render(w, r, web.DocPage(v, web.DocPageView{
-		Info: st.info, Doc: d, Revision: st.revision,
-		PublishedAt: st.publishedAt.UTC().Format(time.DateOnly),
-	}))
+
+	if key := r.PathValue("key"); key != "" {
+		a, ok := d.Anchor(key)
+		if !ok {
+			s.notFound().ServeHTTP(w, r)
+
+			return
+		}
+
+		view.Target = a.ID
+		v.Title = a.Title + " · " + st.info.Title
+		v.Description = previewText(a.Text)
+		if a.Text == "" || a.Section != a.Title {
+			v.Description = previewText(strings.TrimSpace(a.Section + "\n" + a.Text))
+		}
+		v.NoOGImage = true
+	}
+
+	s.render(w, r, web.DocPage(v, view))
+}
+
+// previewMax is the most runes of a share preview. A chat cuts a longer
+// description.
+const previewMax = 1000
+
+// previewText is the text of a share preview: whole lines, up to
+// previewMax runes, with an ellipsis if lines were left out.
+func previewText(text string) string {
+	var b strings.Builder
+
+	for line := range strings.SplitSeq(text, "\n") {
+		if b.Len() > 0 && len([]rune(b.String()))+len([]rune(line))+1 > previewMax {
+			b.WriteString("\n…")
+
+			break
+		}
+
+		if b.Len() > 0 {
+			b.WriteByte('\n')
+		}
+
+		b.WriteString(line)
+	}
+
+	out := []rune(b.String())
+	if len(out) > previewMax {
+		out = append(out[:previewMax-1], '…')
+	}
+
+	return string(out)
 }
 
 // documentRoutes adds the review of the documents. Without a store the
@@ -153,6 +205,7 @@ func (s *Server) docPage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) documentRoutes(mux *http.ServeMux) {
 	for _, info := range rulings.Documents {
 		mux.HandleFunc("GET "+web.DocPagePath(info.ID), s.docPage)
+		mux.HandleFunc("GET "+web.DocPagePath(info.ID)+"/{key}", s.docPage)
 
 		base := web.DocReviewPath(info.ID)
 		guard := func(h http.HandlerFunc, roles []string) http.Handler {

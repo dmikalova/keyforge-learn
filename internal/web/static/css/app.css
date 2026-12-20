@@ -2445,19 +2445,102 @@ ol.steps li::before {
 }
 
 .doc-toc ul {
-  columns: 2 16rem;
   padding-left: 1.25rem;
 }
 
-.doc-body h2,
-.doc-body h3,
 .doc-body [id] {
   scroll-margin-top: calc(var(--mk-top, 4rem) + 0.5rem);
 }
 
-.doc-body strong[id]:target {
+.doc-body :target,
+.doc-body .is-target {
+  border-radius: var(--radius);
   background: var(--primary-container);
   color: var(--on-primary-container);
+}
+
+/* The indent of a timing point, its subpoints and its text. */
+.doc-body .tp-1 {
+  margin-left: 1.25rem;
+}
+
+.doc-body .tp-2 {
+  margin-left: 2.5rem;
+}
+
+.doc-body .tp-3 {
+  margin-left: 3.75rem;
+}
+
+.doc-body p.tp {
+  margin-top: 0.75rem;
+  margin-bottom: 0.15rem;
+}
+
+.doc-body p.tp.tp-2,
+.doc-body p.tp-text {
+  margin-top: 0.15rem;
+  margin-bottom: 0.15rem;
+}
+
+.doc-body div.tp-2,
+.doc-body div.tp-3 {
+  margin-top: 0.25rem;
+}
+
+@media (width < 600px) {
+  .doc-body .tp-1 {
+    margin-left: 0.75rem;
+  }
+
+  .doc-body .tp-2 {
+    margin-left: 1.5rem;
+  }
+
+  .doc-body .tp-3 {
+    margin-left: 2.25rem;
+  }
+}
+
+/* The link button after a heading or a timing point. */
+.doc-link {
+  position: relative;
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  margin-left: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  vertical-align: middle;
+}
+
+.doc-link::before {
+  position: absolute;
+  inset: 3px;
+  background: var(--muted);
+  content: "";
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.doc-link:hover::before,
+.doc-link:focus-visible::before {
+  background: var(--primary);
+}
+
+.doc-link[data-copied]::after {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: var(--inverse-surface, var(--on-surface));
+  color: var(--inverse-on-surface, var(--surface));
+  font-size: 0.75rem;
+  white-space: nowrap;
+  content: attr(data-copied);
+  transform: translateX(-50%);
 }
 
 .doc-list {

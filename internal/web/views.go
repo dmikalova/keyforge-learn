@@ -33,6 +33,9 @@ type PageView struct {
 	// OGPath is the path of the link preview of the page, such as the preview
 	// of a chapter. Empty is the Learn preview of keyforge-ui.
 	OGPath string
+	// NoOGImage leaves the image out of the link preview, so that a chat
+	// shows the text of the page as a compact card.
+	NoOGImage bool
 }
 
 // Origin is the scheme and host of the production site. A canonical URL
@@ -214,6 +217,10 @@ func pageOG(v PageView) layout.OG {
 	o := ogImage
 	if v.OGPath != "" {
 		o.Image = Origin + v.OGPath
+	}
+
+	if v.NoOGImage {
+		o.Image = ""
 	}
 
 	return o

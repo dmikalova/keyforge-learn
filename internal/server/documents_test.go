@@ -127,6 +127,24 @@ func TestDocumentPages(t *testing.T) {
 		t.Fatalf("public page: %d", rec.Code)
 	}
 
+	rec = getAs(h, "/comprehensive-timing-chart/t4a", "")
+	share := rec.Body.String()
+
+	for _, want := range []string{
+		`data-doc-target="T4a"`,
+		`<meta property="og:description" content="§ 1 — Turn Sequence (T)`,
+		`T4a: Start of “choose a house” step · Comprehensive Timing Chart`,
+		`<meta name="twitter:card" content="summary">`,
+	} {
+		if rec.Code != http.StatusOK || !strings.Contains(share, want) {
+			t.Errorf("share page %d has no %q", rec.Code, want)
+		}
+	}
+
+	if rec := getAs(h, "/comprehensive-timing-chart/Z99", ""); rec.Code != http.StatusNotFound {
+		t.Errorf("unknown share key: %d", rec.Code)
+	}
+
 	rec = getAs(h, "/glossary", "")
 	if !bytes.Contains(
 		rec.Body.Bytes(),
@@ -303,5 +321,18 @@ func TestDocumentPages(t *testing.T) {
 	); code != http.StatusSeeOther ||
 		!added[1].Agentic {
 		t.Fatalf("agentic suggest: %d", code)
+	}
+}
+
+func TestPreviewText(t *testing.T) {
+	long := strings.Repeat("word ", 150)
+
+	got := previewText(long + "\n" + long + "\n" + long)
+	if !strings.HasSuffix(got, "\n…") || len([]rune(got)) > previewMax {
+		t.Errorf("got %d runes, ending %q", len([]rune(got)), got[len(got)-10:])
+	}
+
+	if got := previewText("a\nb"); got != "a\nb" {
+		t.Errorf("short text: %q", got)
 	}
 }
