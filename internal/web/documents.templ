@@ -1,6 +1,10 @@
 package web
 
-import "github.com/dmikalova/keyforge-learn/internal/rulings"
+import (
+	"github.com/dmikalova/mklv-ui/icons"
+
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
+)
 
 // DocPage is the public page of a document, with a link target on each
 // heading and each timing point, such as #P1a.
@@ -252,6 +256,7 @@ templ DocExportPage(v PageView, d DocExportView) {
 			@reviewTabs(d.Tabs)
 			<h1>Export the { d.Info.Title }</h1>
 			@docTabs(d.Info, DocRights{}, "export")
+			@notices(d.Error, d.Done)
 			<p>
 				The wikitext of revision { itoa(d.Published) }, for the <a href={ templ.SafeURL(d.PageURL) } rel="noopener" target="_blank">{ d.Info.AATitle }<span class="mk-sr"> (opens in a new tab)</span></a> page of Archon Arcana.
 			</p>
@@ -278,12 +283,53 @@ templ DocExportPage(v PageView, d DocExportView) {
 			</ol>
 			<div class="queue-actions export-copy">
 				<button type="button" class="button primary" data-copy="export-text">Copy the wikitext</button>
+				@aaSaveButton(d.Save)
 				<span class="small muted" data-copy-status role="status"></span>
 			</div>
+			@aaSaveDialog(d.Save)
 			<label class="export-label">
 				Wikitext
 				<textarea id="export-text" class="export-text" readonly rows="30" spellcheck="false">{ d.Text }</textarea>
 			</label>
 		</div>
+	}
+}
+
+// aaSaveButton opens the confirmation of a direct save to Archon Arcana.
+templ aaSaveButton(a AASave) {
+	if a.Allowed {
+		<button type="button" class="button" data-mk-open="aa-save">Save to Archon Arcana</button>
+	}
+}
+
+// aaSaveDialog asks before a direct save to Archon Arcana, with what the
+// save changes and what it overwrites.
+templ aaSaveDialog(a AASave) {
+	if a.Allowed {
+		<dialog id="aa-save" class="mk-dialog" aria-labelledby="aa-save-title">
+			<div class="mk-dialog-head">
+				<h2 id="aa-save-title">Save to Archon Arcana?</h2>
+				<button type="button" class="mk-icon-btn mk-close" data-mk-close aria-label="Close" title="Close (Esc)">
+					@icons.Close(icons.Size(16))
+				</button>
+			</div>
+			<div class="mk-dialog-body">
+				<p>This saves the export as a new revision of <strong>{ a.Title }</strong> on Archon Arcana, with your bot account.</p>
+				<ul>
+					<li>{ countText(a.Changes, a.LostWhat) } of the export change the page.</li>
+					if a.Lost > 0 {
+						<li><strong>{ countText(a.Lost, a.LostWhat) } on Archon Arcana { verbAre(a.Lost) } not imported. The save overwrites them.</strong></li>
+					}
+					if a.Kept > 0 {
+						<li>{ countText(a.Kept, a.LostWhat) } on Archon Arcana { verbAre(a.Kept) } not imported. The save keeps them.</li>
+					}
+				</ul>
+				<form method="post" action={ templ.SafeURL(a.Action) } class="queue-actions">
+					<input type="hidden" name="live" value={ a.LiveSum }/>
+					<button type="submit" class="button primary">Save</button>
+					<button type="button" class="button" data-mk-close>Cancel</button>
+				</form>
+			</div>
+		</dialog>
 	}
 }

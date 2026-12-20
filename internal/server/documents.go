@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -220,6 +221,7 @@ func (s *Server) documentRoutes(mux *http.ServeMux) {
 		mux.Handle("GET "+base+"/edit", guard(s.docEdit, docSuggestRoles))
 		mux.Handle("POST "+base+"/edit", post(s.docSuggest, docSuggestRoles))
 		mux.Handle("GET "+base+"/export", view(s.docExport))
+		mux.Handle("POST "+base+"/export/save", post(s.docExportSave, docViewRoles))
 		mux.Handle("GET "+base+"/{n}", view(s.docRevision))
 		mux.Handle("POST "+base+"/{n}/decide", post(s.docDecide, docViewRoles))
 	}
@@ -612,6 +614,83 @@ func (s *Server) docExport(w http.ResponseWriter, r *http.Request) {
 		)
 	}
 
+	view.Error = web.DocErrors[r.URL.Query().Get("error")]
+	view.Done = web.DocDone[r.URL.Query().Get("done")]
+
+	if view.Live && s.canSaveDoc(r) {
+		lost, adds := web.DriftCounts(view.Drift)
+		view.Save = web.AASave{
+			Allowed: true, Action: web.DocReviewPath(d.Info.ID) + "/export/save",
+			LiveSum: LiveSum(live), Title: page.Title,
+			Lost: lost, Changes: adds, LostWhat: "line",
+		}
+	}
+
 	v := s.view(r, "Export the "+d.Info.Title, "", "")
 	s.renderPrivate(w, r, web.DocExportPage(v, view))
+}
+
+// canSaveDoc reports whether the reader may save a document export to
+// Archon Arcana: an admin or a timing chart editor, with the bot password
+// set.
+func (s *Server) canSaveDoc(r *http.Request) bool {
+	u := client.UserFrom(r.Context())
+
+	return s.aaWiki != nil && u != nil &&
+		(u.Admin || u.HasRole(client.RoleRulingsEditorTimingChart))
+}
+
+// docExportSave saves the export of the published text to Archon Arcana,
+// if the live page is still the one that the reader saw.
+func (s *Server) docExportSave(w http.ResponseWriter, r *http.Request) {
+	info := docInfo(r)
+	back := web.DocReviewPath(info.ID) + "/export"
+
+	if !s.canSaveDoc(r) {
+		http.Error(w, "you may not save to Archon Arcana", http.StatusForbidden)
+
+		return
+	}
+
+	d, ok := s.loadDoc(w, r)
+	if !ok {
+		return
+	}
+
+	cur, ok := d.Current()
+	if !ok {
+		http.Error(w, "the document has no published text", http.StatusNotFound)
+
+		return
+	}
+
+	page := d.Info.AAPage()
+	summary := fmt.Sprintf("Export of revision %d from learn.keyforge.cards", cur.Number)
+	text := rulings.DocWikitext(d.Info, cur.Body)
+
+	err := s.aaWiki.Save(r.Context(), page.Title, r.PostFormValue("live"), summary,
+		func(string) (string, error) { return text, nil })
+
+	s.aaForget(page.Key)
+	http.Redirect(w, r, back+"?"+s.aaSaveResult(err, page.Title), http.StatusSeeOther)
+}
+
+// aaSaveResult is the query of the export page after a save.
+func (s *Server) aaSaveResult(err error, title string) string {
+	switch {
+	case err == nil:
+		s.log.Info("saved to Archon Arcana", "page", title)
+
+		return "done=aasaved"
+	case errors.Is(err, errAAChanged):
+		return "error=aachanged"
+	case errors.Is(err, errAANoEdit):
+		s.log.Warn("Archon Arcana refused the save", "page", title, "error", err)
+
+		return "error=aarefused"
+	default:
+		s.log.Error("save to Archon Arcana", "page", title, "error", err)
+
+		return "error=aafailed"
+	}
 }

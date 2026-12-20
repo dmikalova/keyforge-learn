@@ -32,13 +32,20 @@ type aaEntry struct {
 
 // liveAA reads the raw page source from Archon Arcana and keeps it for
 // aaCacheLife. The raw action is outside the bot challenge of the wiki host.
-func liveAA() AASource {
+// forget drops the kept source of a page, after a save to it.
+func liveAA() (source AASource, forget func(key string)) {
 	c := &http.Client{Timeout: 15 * time.Second}
 
 	var (
 		mu    sync.Mutex
 		cache = map[string]aaEntry{}
 	)
+
+	forget = func(key string) {
+		mu.Lock()
+		delete(cache, key)
+		mu.Unlock()
+	}
 
 	return func(ctx context.Context, p rulings.AAPage) (string, error) {
 		mu.Lock()
@@ -83,5 +90,5 @@ func liveAA() AASource {
 		mu.Unlock()
 
 		return string(b), nil
-	}
+	}, forget
 }

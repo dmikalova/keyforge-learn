@@ -178,6 +178,56 @@ type DocExportView struct {
 	Missing bool
 	// Drift has the changes from the live page to the export.
 	Drift []rulings.Hunk
+	// Save is the direct save to Archon Arcana, for an admin or a timing
+	// chart editor.
+	Save        AASave
+	Error, Done string
+}
+
+// AASave is the save button of an export and the numbers that its
+// confirmation shows.
+type AASave struct {
+	// Allowed is true when the reader may save and the server has the bot
+	// password.
+	Allowed bool
+	// Action is the address that the form posts to.
+	Action string
+	// LiveSum is the check sum of the live text that the reader sees.
+	LiveSum string
+	// Title is the title of the Archon Arcana page.
+	Title string
+	// Lost are the lines or rulings on Archon Arcana that are not in the
+	// export, which the save overwrites. Kept are the ones that the save
+	// keeps. Changes are the lines or blocks that the save changes.
+	Lost, Kept, Changes int
+	// LostWhat names what Lost and Kept count, such as "line".
+	LostWhat string
+}
+
+// verbAre is "is" for one and "are" for more.
+func verbAre(n int) string {
+	if n == 1 {
+		return "is"
+	}
+
+	return "are"
+}
+
+// DriftCounts are the lines that only the live page has and the lines
+// that only the export has.
+func DriftCounts(hunks []rulings.Hunk) (live, export int) {
+	for _, h := range hunks {
+		for _, l := range h {
+			switch l.Op {
+			case rulings.DiffDelete:
+				live++
+			case rulings.DiffInsert:
+				export++
+			}
+		}
+	}
+
+	return live, export
 }
 
 // DocStateLabel is the label of a revision state.
@@ -222,6 +272,17 @@ var DocErrors = map[string]string{
 	"state":     "This suggestion is no longer open for that.",
 	"forbidden": "You do not have the role for that.",
 	"save":      "The change could not be saved. Try again.",
+	"aachanged": AAErrors["changed"],
+	"aarefused": AAErrors["refused"],
+	"aafailed":  AAErrors["failed"],
+}
+
+// AAErrors are the messages of a failed save to Archon Arcana, by code.
+var AAErrors = map[string]string{
+	"changed": "The page changed on Archon Arcana after you loaded this export. " +
+		"Look at the new changes below, then save again. The page keeps a read for 2 minutes.",
+	"refused": "Archon Arcana refused the save. Check that the bot password has the edit grants.",
+	"failed":  "Archon Arcana could not be reached. Try again later.",
 }
 
 // DocDone are the messages after a form, by code.
@@ -231,6 +292,7 @@ var DocDone = map[string]string{
 	"reject":    "The suggestion is rejected.",
 	"withdraw":  "The suggestion is withdrawn.",
 	"promote":   "The suggestion is now open for the timing chart editors.",
+	"aasaved":   "The export is saved to Archon Arcana.",
 }
 
 func decisionLabel(d rulings.DocDecision) string {

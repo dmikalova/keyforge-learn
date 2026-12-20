@@ -47,6 +47,12 @@ type ExportView struct {
 	// proposal into it.
 	Closed bool
 	Tabs   Tabs
+	// Save is the direct save to Archon Arcana, for an admin.
+	Save AASave
+	// Saved is true after a save to Archon Arcana. SaveError is the message
+	// of a failed one.
+	Saved     bool
+	SaveError string
 }
 
 // ExportBlock is one ruling block that differs between Archon Arcana and

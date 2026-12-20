@@ -412,6 +412,12 @@ templ ExportPage(v PageView, e ExportView) {
 				if e.Taken {
 					<p class="review-notice" role="status">The Archon Arcana text is now the newest revision of the ruling.</p>
 				}
+				if e.Saved {
+					<p class="review-done" role="status">The export is saved to Archon Arcana.</p>
+				}
+				if e.SaveError != "" {
+					<p class="review-notice" role="alert">{ e.SaveError }</p>
+				}
 				if e.Closed {
 					<p class="review-notice" role="status">The ruling is imported, and the proposal is in its history.</p>
 				}
@@ -450,8 +456,10 @@ templ ExportPage(v PageView, e ExportView) {
 				}
 				<div class="queue-actions export-copy">
 					<button type="button" class="button primary" data-copy="export-text">Copy the wikitext</button>
+					@aaSaveButton(e.Save)
 					<span class="small muted" data-copy-status role="status"></span>
 				</div>
+				@aaSaveDialog(e.Save)
 				<details class="ruling-fold">
 					<summary><h2>Full wikitext</h2></summary>
 					<textarea id="export-text" class="export-text" readonly rows="30" spellcheck="false" aria-label="Wikitext">{ e.Text }</textarea>

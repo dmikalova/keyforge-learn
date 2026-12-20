@@ -1,7 +1,7 @@
 # Archon Arcana access
 
 Archon Arcana (AA) is a MediaWiki site that MyWikis hosts. The rulings
-export reads the AA pages. A later change can also write them.
+export reads the AA pages, and it can save them with the bot account.
 
 ## Addresses
 
@@ -33,6 +33,23 @@ The export page (`/rulings/export/<page>`) reads the raw wikitext of the
 live page for its diff (`internal/server/aa.go`). It needs no sign-in. The
 server keeps each page for 2 minutes.
 
+## Save
+
+Each export page has a "Save to Archon Arcana" button next to "Copy the
+wikitext". It asks first, in a dialog that counts the changes and the
+text on AA that is not imported.
+
+- An admin saves the rulings pages (FAQ, FFG rulings, commentary).
+- An admin or a `rulings-editor-timing-chart` user saves the
+  Comprehensive Timing Chart.
+- The server signs in with the bot password, reads the page again through
+  the API, and saves only if the page is still the one that the reader
+  saw. Else it shows the new changes. The edit also sends the time of the
+  revision it read, so an edit in between is a conflict.
+- The button shows only when the service has `AA_BOT_USERNAME` and
+  `AA_BOT_PASSWORD` (from `infrastructure/secrets/archon-arcana.sops.json`).
+- The glossary export (one page per rule) has no save button yet.
+
 ## Bot account
 
 - The login name has the form `User@BotName`: `Dmikalova@KF_Cards`.
@@ -40,8 +57,10 @@ server keeps each page for 2 minutes.
   (`BOT_USERNAME`, `BOT_PASSWORD`).
 - The login works (2026-12-14). The groups of the account are `user` and
   `autoconfirmed`.
-- The account cannot edit the rulings pages (`canEdit: false`). An AA admin
-  must give the edit right before the export can save to AA.
+- On 2026-12-14 the bot password had no edit right (`canEdit: false`).
+  The rights of a bot password are the grants that
+  `Special:BotPasswords` gives it. Give it "Edit existing pages" and
+  "Create, edit, and move pages" before a save.
 
 ## Test the bot login
 

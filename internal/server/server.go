@@ -67,6 +67,8 @@ type Options struct {
 	// AASource reads the live Archon Arcana pages for the export diff. Nil
 	// reads them from Archon Arcana.
 	AASource AASource
+	// AAWiki saves the exports to Archon Arcana. Nil turns the save off.
+	AAWiki AAWiki
 	// PreviewImages loads the images of the chapter previews. Nil gets them
 	// from the public bucket; tests set it.
 	PreviewImages kfpreview.Images
@@ -91,8 +93,11 @@ type Server struct {
 	loginKey  string
 	discord   DiscordUsers
 	aa        AASource
-	accounts  discordAccounts
-	docs      Documents
+	aaWiki    AAWiki
+	// aaForget drops the kept live source of a page after a save.
+	aaForget func(key string)
+	accounts discordAccounts
+	docs     Documents
 	// timing is the published Comprehensive Timing Chart, or nil.
 	timing atomic.Pointer[docState]
 	// accountData checks the calls of the login service to the account
@@ -124,11 +129,13 @@ func New(o Options) *Server {
 		accountData: o.AccountData,
 		discord:     o.DiscordUsers,
 		aa:          o.AASource,
+		aaWiki:      o.AAWiki,
+		aaForget:    func(string) {},
 		docs:        o.Documents,
 	}
 
 	if s.aa == nil {
-		s.aa = liveAA()
+		s.aa, s.aaForget = liveAA()
 	}
 
 	if s.auth == nil {

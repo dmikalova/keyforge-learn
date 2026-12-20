@@ -119,6 +119,7 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("POST "+web.ReviewPath+"/{id}/delete", propose(s.reviewDeleteOwn))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/end", propose(s.reviewEnd))
 	mux.Handle("POST "+web.ExportPath+"/{page}/take", review(s.exportTake))
+	mux.Handle("POST "+web.ExportPath+"/{page}/save", sameSite(view(s.exportSave)))
 	mux.Handle("POST "+web.ReviewPath+"/discord", review(s.discordFollow))
 	mux.Handle("POST "+web.QueuePath+"/{id}", review(s.reviewVerdict))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/dismiss", review(s.reviewDismiss))
@@ -1028,6 +1029,27 @@ func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
 		e.Text, e.Spacing, e.Unimported = built.Text, built.Spacing, built.Unimported
 		e.Blocks = web.NewExportBlocks(built.Changes)
 
+		e.Saved = r.URL.Query().Get("done") == "aasaved"
+		e.SaveError = web.DocErrors[r.URL.Query().Get("error")]
+
+		if !e.LiveError && s.canSaveRulings(r) {
+			e.Save = web.AASave{
+				Allowed:  true,
+				Action:   web.ExportPath + "/" + p.Key + "/save",
+				LiveSum:  LiveSum(live),
+				Title:    p.Title,
+				LostWhat: "ruling",
+				Kept:     built.Unimported,
+				Changes: e.Count(
+					rulings.BlockOurs,
+				) + e.Count(
+					rulings.BlockNew,
+				) + e.Count(
+					rulings.BlockBoth,
+				),
+			}
+		}
+
 		if err := s.addSimilar(ctx, e.Blocks); err != nil {
 			s.log.Error("find the proposals like the new blocks", "page", p.Key, "error", err)
 		}
@@ -1327,4 +1349,58 @@ func (s *Server) reviewRuling(w http.ResponseWriter, r *http.Request) {
 
 	v := s.view(r, page.Item.Heading(), "A KeyForge ruling in the review.", "")
 	s.renderPrivate(w, r, web.RulingPage(v, page))
+}
+
+// canSaveRulings reports whether the reader may save a rulings export to
+// Archon Arcana: an admin, with the bot password set.
+func (s *Server) canSaveRulings(r *http.Request) bool {
+	u := client.UserFrom(r.Context())
+
+	return s.aaWiki != nil && u != nil && u.Admin
+}
+
+// exportSave saves the export of a rulings page to Archon Arcana. It builds
+// the text again from the live page, which must still be the one that the
+// reader saw.
+func (s *Server) exportSave(w http.ResponseWriter, r *http.Request) {
+	if !s.canSaveRulings(r) {
+		http.Error(w, "you may not save to Archon Arcana", http.StatusForbidden)
+
+		return
+	}
+
+	p, ok := rulings.PageByKey(r.PathValue("page"))
+	if !ok {
+		http.Error(w, "no Archon Arcana page has this name", http.StatusNotFound)
+
+		return
+	}
+
+	ctx := r.Context()
+
+	source, _, err := s.rulings.Page(ctx, p.Key)
+
+	var list []rulings.Ruling
+	if err == nil {
+		list, err = s.rulings.List(ctx, rulings.Filter{Kind: p.Kind, Removed: true})
+	}
+
+	if err != nil {
+		s.log.Error("read the export", "page", p.Key, "error", err)
+		http.Error(w, "the export could not be read", http.StatusInternalServerError)
+
+		return
+	}
+
+	err = s.aaWiki.Save(ctx, p.Title, r.PostFormValue("live"),
+		"Export of the published rulings from learn.keyforge.cards",
+		func(live string) (string, error) { return rulings.Build(live, source, p, list).Text, nil })
+
+	s.aaForget(p.Key)
+	http.Redirect(
+		w,
+		r,
+		web.ExportPath+"/"+p.Key+"?"+s.aaSaveResult(err, p.Title),
+		http.StatusSeeOther,
+	)
 }
