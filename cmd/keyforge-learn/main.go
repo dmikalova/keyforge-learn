@@ -157,7 +157,7 @@ func run() error {
 		Groups:      groupList,
 		Rulings:     store,
 		Documents:   docs,
-		AAWiki:      server.NewAAWiki(os.Getenv("AA_BOT_USERNAME"), os.Getenv("AA_BOT_PASSWORD")),
+		AAWiki:      server.NewAAWiki(sec.AAUser, sec.AAPassword),
 		BotSecret:   sec.BotSecret,
 		LoginSecret: sec.LoginSecret,
 		AccountData: server.AccountDataVerifier(accountDataCallers()),

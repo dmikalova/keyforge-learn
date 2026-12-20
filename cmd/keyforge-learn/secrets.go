@@ -21,10 +21,15 @@ type secrets struct {
 	// LoginSecret is the bearer secret of the login service API. Empty
 	// turns the verdicts from Discord reactions off.
 	LoginSecret string `json:"LOGIN_SERVICE_SECRET"`
+	// AAUser and AAPassword are the bot password of Archon Arcana. Empty
+	// turns the save of an export off.
+	AAUser     string `json:"AA_BOT_USERNAME"`
+	AAPassword string `json:"AA_BOT_PASSWORD"`
 }
 
 // readSecrets reads the mounted secrets file. LEARN_DATABASE_URL,
-// LEARN_BOT_SECRET and LOGIN_SERVICE_SECRET win, for local work. No file means no secrets.
+// LEARN_BOT_SECRET, LOGIN_SERVICE_SECRET and AA_BOT_USERNAME with
+// AA_BOT_PASSWORD win, for local work. No file means no secrets.
 func readSecrets(path string) (secrets, error) {
 	var s secrets
 
@@ -53,6 +58,12 @@ func readSecrets(path string) (secrets, error) {
 		s.LoginSecret = l
 	}
 
+	if u := os.Getenv("AA_BOT_USERNAME"); u != "" {
+		s.AAUser, s.AAPassword = u, os.Getenv("AA_BOT_PASSWORD")
+	}
+
+	s.AAUser = strings.TrimSpace(s.AAUser)
+	s.AAPassword = strings.TrimSpace(s.AAPassword)
 	s.BotSecret = strings.TrimSpace(s.BotSecret)
 	s.LoginSecret = strings.TrimSpace(s.LoginSecret)
 
