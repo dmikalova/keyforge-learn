@@ -68,3 +68,39 @@ func TestGlossaryChanges(t *testing.T) {
 		t.Errorf("new page = %+v", n)
 	}
 }
+
+// TestGlossaryChangesSection checks a rule that is a labeled section of
+// another page: the change is the section text, and the editor is the
+// editor of that page.
+func TestGlossaryChangesSection(t *testing.T) {
+	page := GlossaryPage{
+		Title:   "Forge",
+		Text:    "{{#lst:Rules|forge}}\n\n[[Category:Glossary]]",
+		Section: &PageSection{Page: "Rules", Name: "forge", Text: "\nForge a key.\n"},
+	}
+	if b := page.Body(); b != "Forge a key." {
+		t.Fatalf("body = %q", b)
+	}
+
+	pages := map[string]string{
+		PageGlossary + ":Forge":      page.Text,
+		SectionKey("Rules", "forge"): page.Section.Text,
+	}
+	rule := func(answer string) Ruling {
+		return Ruling{
+			ID: "1", Kind: KindRule, Status: StatusPublished, ImportKey: PageGlossary + ":Forge",
+			Latest: Revision{Content: Content{Question: "Forge", Answer: answer}},
+		}
+	}
+
+	if got := GlossaryChanges([]Ruling{rule("Forge a key.")}, pages); len(got) != 0 {
+		t.Errorf("an unchanged section = %+v", got)
+	}
+
+	got := GlossaryChanges([]Ruling{rule("Forge one key.")}, pages)
+	if len(got) != 1 || got[0].Text != "Forge one key." || got[0].Live != "Forge a key." ||
+		got[0].SectionName != "forge" ||
+		got[0].EditURL() != (AAPage{Title: "Rules"}).EditURL() {
+		t.Errorf("a changed section = %+v", got)
+	}
+}

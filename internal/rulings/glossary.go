@@ -37,6 +37,46 @@ const drafted = 0.9
 type GlossaryPage struct {
 	Title string `json:"title"`
 	Text  string `json:"text"`
+	// Section is the labeled section of another page that the page shows
+	// with {{#lst}}, such as the forge section of the Rules page.
+	Section *PageSection `json:"section,omitempty"`
+}
+
+// PageSection is a labeled section of a page: <section begin=x />.
+type PageSection struct {
+	Page string `json:"page"`
+	Name string `json:"name"`
+	Text string `json:"text"`
+}
+
+// Body is the text of the rule of a page: the section that it shows, or
+// its own body.
+func (p GlossaryPage) Body() string {
+	if p.Section != nil {
+		return strings.TrimSpace(p.Section.Text)
+	}
+
+	return PageBody(p.Text)
+}
+
+// SectionPrefix starts the key of a saved section source.
+const SectionPrefix = "aa-section:"
+
+// SectionKey is the key of the saved source of a labeled section.
+func SectionKey(page, name string) string { return SectionPrefix + page + "#" + name }
+
+// lstCall is a labeled section transclusion: {{#lst:Page|section}}.
+var lstCall = regexp.MustCompile(`\{\{#lst:([^|}]+)\|([^}]+)\}\}`)
+
+// ShownSection is the page and the section that a page source shows with
+// {{#lst}}, or false.
+func ShownSection(source string) (page, name string, ok bool) {
+	m := lstCall.FindStringSubmatch(source)
+	if m == nil {
+		return "", "", false
+	}
+
+	return strings.TrimSpace(m[1]), strings.TrimSpace(m[2]), true
 }
 
 // MBREntry is one entry of the master rulebook or a quick answer, with its
@@ -180,7 +220,7 @@ func GlossaryImports(pages []GlossaryPage, mbr, quick []MBREntry) []Imported {
 			Kind:      KindRule,
 			Authority: AuthorityMBR,
 			Status:    StatusPublished,
-			Revision:  Content{Question: p.Title, Answer: PageBody(p.Text)},
+			Revision:  Content{Question: p.Title, Answer: p.Body()},
 		}
 		if p.Title == TimingChart {
 			im.Kind = KindTiming

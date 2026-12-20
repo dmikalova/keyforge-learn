@@ -65,7 +65,8 @@ func TestCodexHosts(t *testing.T) {
 }
 
 // TestCodexGlossary checks the root of Codex: the public glossary, with the
-// live search and the Manage button for the readers with a Codex role.
+// live search in the page and the Manage button at the top right for the
+// readers with a Codex role.
 func TestCodexGlossary(t *testing.T) {
 	h := newHandler(t, nil)
 
@@ -74,8 +75,8 @@ func TestCodexGlossary(t *testing.T) {
 			`<link rel="canonical" href="https://codex.keyforge.cards/"`,
 			`id="q"`,
 			`action="/"`,
-			`href="https://learn.keyforge.cards/learn/the-goal"`,
-			`class="mk-button manage" href="/manage" hidden data-mk-role=`,
+			`<label for="q">KeyForge rules search</label>`,
+			`<a id="mk-manage" class="mk-icon-btn" title="Manage the rulings" aria-label="Manage" href="/manage" data-mk-role=`,
 		},
 		"https://codex.keyforge.cards/robots.txt": {"Disallow: /manage\n"},
 		"https://learn.keyforge.cards/learn/setup": {

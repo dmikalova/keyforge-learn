@@ -22,15 +22,28 @@ type GlossaryChange struct {
 	Live string
 	// Ours is the published text of the rule.
 	Ours string
-	// Text is the page source to paste into the wiki editor.
+	// Text is the page source to paste into the wiki editor. For a rule
+	// that is a section of another page, it is the section text.
 	Text string
+	// SectionPage and SectionName are the page and the labeled section
+	// that hold the text of a rule, such as the forge section of Rules.
+	SectionPage, SectionName string
 }
 
 // URL is the address of the page on Archon Arcana.
-func (c GlossaryChange) URL() string { return WikiURL(c.Title) }
+func (c GlossaryChange) URL() string { return WikiURL(c.page()) }
 
 // EditURL is the address of the source editor of the page.
-func (c GlossaryChange) EditURL() string { return AAPage{Title: c.Title}.EditURL() }
+func (c GlossaryChange) EditURL() string { return AAPage{Title: c.page()}.EditURL() }
+
+// page is the page to edit: the page of the section, or the rule page.
+func (c GlossaryChange) page() string {
+	if c.SectionPage != "" {
+		return c.SectionPage
+	}
+
+	return c.Title
+}
 
 // GlossaryChanges lists the published glossary rules that differ from the
 // saved source of their page, and the rulebook rules without a page. pages
@@ -66,6 +79,22 @@ func GlossaryChanges(list []Ruling, pages map[string]string) []GlossaryChange {
 
 		source, ok := pages[r.ImportKey]
 		if !ok || !strings.HasPrefix(r.ImportKey, PageGlossary+":") {
+			continue
+		}
+
+		if page, name, ok := ShownSection(source); ok {
+			if live := strings.TrimSpace(pages[SectionKey(page, name)]); live != ours {
+				out = append(out, GlossaryChange{
+					RulingID:    r.ID,
+					Title:       strings.TrimPrefix(r.ImportKey, PageGlossary+":"),
+					Live:        live,
+					Ours:        ours,
+					Text:        ours,
+					SectionPage: page,
+					SectionName: name,
+				})
+			}
+
 			continue
 		}
 

@@ -134,6 +134,18 @@ func run(args []string, out io.Writer) error {
 		return nil
 	}
 
+	return writeAll(ctx, pages, glPages, all, out)
+}
+
+// writeAll moves the import keys, saves the pages that the exports compare
+// with, and writes the rulings to LEARN_DATABASE_URL.
+func writeAll(
+	ctx context.Context,
+	pages map[string]string,
+	glPages []rulings.GlossaryPage,
+	all []rulings.Imported,
+	out io.Writer,
+) error {
 	url := os.Getenv("LEARN_DATABASE_URL")
 	if url == "" {
 		return errors.New("LEARN_DATABASE_URL is empty")
@@ -158,6 +170,16 @@ func run(args []string, out io.Writer) error {
 	for _, p := range glPages {
 		if err := s.SavePage(ctx, rulings.PageGlossary+":"+p.Title, p.Text); err != nil {
 			return err
+		}
+
+		if sec := p.Section; sec != nil {
+			if err := s.SavePage(
+				ctx,
+				rulings.SectionKey(sec.Page, sec.Name),
+				sec.Text,
+			); err != nil {
+				return err
+			}
 		}
 	}
 

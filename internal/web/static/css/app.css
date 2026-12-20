@@ -133,14 +133,15 @@ button.link {
   background: var(--surface-container-high);
 }
 
-/* The Manage button of the Codex glossary. mklv-ui shows it to a reader
-   with a Codex role. */
-.hnav .manage {
-  flex: none;
+/* The search of the Codex glossary, in the page under its heading. */
+.page-search {
+  max-width: 40rem;
+  margin: 0.75rem 0;
 }
 
-.hnav .manage[hidden] {
-  display: none;
+.page-search input {
+  min-height: 2.75rem;
+  font-size: 1.05rem;
 }
 
 .sections a.on {

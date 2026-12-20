@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -1120,6 +1121,13 @@ func (s *Server) reviewGlossaryExport(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	pages, err := s.rulings.Pages(ctx, rulings.PageGlossary+":")
+
+	if err == nil {
+		var sections map[string]string
+
+		sections, err = s.rulings.Pages(ctx, rulings.SectionPrefix)
+		maps.Copy(pages, sections)
+	}
 
 	var list []rulings.Ruling
 	if err == nil {

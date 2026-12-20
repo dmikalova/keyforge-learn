@@ -261,6 +261,12 @@ templ editForm(r RulingItem, from string, open, merges bool) {
 				{ questionLabel(r.Kind) }
 				<textarea name="question" rows="3" required>{ r.Latest.RawQuestion }</textarea>
 			</label>
+		} else if r.Kind == rulings.KindCommentary {
+			<label>
+				Question
+				<textarea name="question" rows="2"></textarea>
+				<span class="small muted">Optional. Give a commentary that answers a question its question, so that the glossary shows it as a question and an answer.</span>
+			</label>
 		}
 		<label>
 			if hasQuestion(r) {

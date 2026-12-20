@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dmikalova/mklv-ui/icons"
+
 	"github.com/dmikalova/keyforge-learn/internal/content"
 )
 
@@ -102,7 +104,25 @@ templ GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) {
 	@page(v) {
 		<div class="glossary">
 			<div class="search-bar">
-				<h1>Glossary</h1>
+				<h1><label for="q">KeyForge rules search</label></h1>
+				<p class="lede">
+					Search every rule of the KeyForge Master Rulebook, the FAQ, the card FAQ, the timing chart and the community commentary, as Archon Arcana and the judges of Codex keep them. Type a keyword, a card name or a question.
+				</p>
+				<form class="rules-search page-search" action="/" method="get" role="search">
+					@icons.Search(icons.Size(18))
+					<input
+						id="q"
+						name="q"
+						type="search"
+						value={ v.Query }
+						placeholder="Elusive, Ward, Little Rapscal…"
+						autocomplete="off"
+						autofocus
+						enterkeyhint="search"
+						aria-controls="entries"
+						data-mk-search
+					/>
+				</form>
 				<div class="kinds" role="group" aria-label="Show">
 					<button type="button" data-kind="" class="chip on" aria-pressed="true">All <span>{ strconv.Itoa(BrowseCount(kinds)) }</span></button>
 					for _, k := range kinds {

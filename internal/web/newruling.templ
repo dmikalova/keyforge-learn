@@ -24,7 +24,8 @@ templ NewRulingPage(v PageView, n NewRulingView) {
 				</label>
 				<label>
 					Question
-					<textarea name="question" rows="2" placeholder="Only for an FAQ or an FFG ruling.">{ n.Question }</textarea>
+					<textarea name="question" rows="2">{ n.Question }</textarea>
+					<span class="small muted">Optional. Write the question of an FAQ, an FFG ruling or a commentary that answers a question. The glossary shows it above the ruling. Archon Arcana shows a commentary question only as text before //.</span>
 				</label>
 				<label>
 					Ruling

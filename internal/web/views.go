@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -81,7 +82,7 @@ func frame(v PageView) layout.Page {
 			Title: v.Title, Description: v.Description, Path: v.Path, Wide: true,
 		}
 		if v.Section == "glossary" {
-			p.Middle = headerNav(v)
+			p.Actions = []layout.Action{manageAction}
 		}
 
 		return p
@@ -98,6 +99,9 @@ func frame(v PageView) layout.Page {
 		Actions:     []layout.Action{rulingsAction},
 	}
 }
+
+// RulesSearch is the title of the glossary, the public page of Codex.
+const RulesSearch = "KeyForge rules search"
 
 // RulingsManager is the name of the rulings manager in the menu of learn.
 const RulingsManager = "Codex"
@@ -120,23 +124,14 @@ var rulingsAction = layout.Action{
 	Attrs:    templ.Attributes{"hidden": true, "data-mk-role": managerRoles},
 }
 
-// learnURL is the address of a learn page from a page: the path on learn,
-// or the whole URL on Codex.
-func learnURL(v PageView, path string) string {
-	if v.Codex {
-		return Origin + path
-	}
-
-	return path
-}
-
-// glossaryURL is the address of the glossary from a page.
-func glossaryURL(v PageView) string {
-	if v.Codex {
-		return "/"
-	}
-
-	return "/glossary"
+// manageAction is the Manage button of the Codex glossary, at the top right.
+var manageAction = layout.Action{
+	ID:    "mk-manage",
+	Label: "Manage",
+	Title: "Manage the rulings",
+	Icon:  icons.Gear(icons.Size(18)),
+	Href:  OverviewPath,
+	Attrs: templ.Attributes{"hidden": true, "data-mk-role": managerRoles},
 }
 
 // Breadcrumbs returns the BreadcrumbList JSON-LD of a chapter: the home
@@ -253,3 +248,8 @@ func pageOG(v PageView) layout.OG {
 
 // ChapterOGPath is the path of the link preview of a chapter.
 func ChapterOGPath(slug string) string { return "/og/c/" + slug + ".jpg" }
+
+// sectionTag returns the labeled section tag of a MediaWiki page.
+func sectionTag(side, name string) string {
+	return fmt.Sprintf("<section %s=%q />", side, name)
+}

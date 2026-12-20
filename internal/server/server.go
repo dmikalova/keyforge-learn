@@ -320,7 +320,7 @@ func (s *Server) chapter(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) glossary(w http.ResponseWriter, r *http.Request) {
-	v := s.view(r, "Glossary", web.GlossaryDescription, "glossary")
+	v := s.view(r, web.RulesSearch, web.GlossaryDescription, "glossary")
 	v.Query = strings.TrimSpace(r.URL.Query().Get("q"))
 
 	// The glossary is the root of Codex, with the Codex header.
