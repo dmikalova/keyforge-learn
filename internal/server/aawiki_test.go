@@ -70,8 +70,8 @@ func TestDocExportSave(t *testing.T) {
 	})
 	h := s.Handler()
 
-	judge := token(t, priv, client.RoleRulingsJudge)
-	timing := token(t, priv, client.RoleRulingsEditorTimingChart)
+	judge := token(t, priv, client.RoleCodexJudge)
+	timing := token(t, priv, client.RoleCodexEditorTimingChart)
 	path := "/documents/comprehensive-timing-chart/export"
 
 	if rec := getAs(h, path, judge); bytes.Contains(rec.Body.Bytes(), []byte("aa-save")) {
@@ -258,7 +258,7 @@ func TestTimingChartExport(t *testing.T) {
 
 	_, h, priv := docHandler(t, fakeDocs{doc: testDoc(), added: &added, decided: &decided})
 
-	rec := getAs(h, "/export/timing-chart", token(t, priv, client.RoleRulingsJudge))
+	rec := getAs(h, "/export/timing-chart", token(t, priv, client.RoleCodexJudge))
 	if rec.Code != http.StatusOK || !bytes.Contains(rec.Body.Bytes(), []byte("box-number")) ||
 		!bytes.Contains(rec.Body.Bytes(), []byte("does not exist on Archon Arcana")) {
 		t.Fatalf("timing chart export: %d", rec.Code)

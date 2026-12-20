@@ -26,7 +26,7 @@ func TestSignedOutPostGoesBackToTheForm(t *testing.T) {
 		IssuedAt: past.Add(-time.Hour).Unix(),
 		Expires:  past.Unix(),
 		AuthTime: past.Unix(),
-		Roles:    []string{client.RoleRulingsJudge},
+		Roles:    []string{client.RoleCodexJudge},
 	})
 	if err != nil {
 		t.Fatal(err)

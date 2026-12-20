@@ -6,7 +6,8 @@ import (
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
-// ServersPath is the admin page of the Discord servers of the bot.
+// ServersPath is the form path of the Discord servers of the bot. Their
+// list is on the settings page.
 const ServersPath = "/servers"
 
 // ServerItem is one Discord server as the servers page shows it.
@@ -25,8 +26,8 @@ func NewServerItem(s rulings.Server) ServerItem {
 	}
 }
 
-// Tabs say which tab of the rulings pages is open, and whether the reader
-// is an admin, who also sees the servers tab.
+// Tabs say which link of the Codex navigation is open, and which links the
+// reader sees. An admin also sees the admin parts of the settings.
 type Tabs struct {
 	Current string
 	Admin   bool
@@ -39,10 +40,11 @@ type Tabs struct {
 
 // The tabs of the rulings pages.
 const (
-	TabRulings = "rulings"
-	TabQueue   = "queue"
-	TabExport  = "export"
-	TabNew     = "new"
-	TabServers = "servers"
-	TabAgentic = "agentic"
+	TabOverview = "overview"
+	TabRulings  = "rulings"
+	TabQueue    = "queue"
+	TabExport   = "export"
+	TabNew      = "new"
+	TabSettings = "settings"
+	TabAgentic  = "agentic"
 )

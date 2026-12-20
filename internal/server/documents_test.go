@@ -153,9 +153,9 @@ func TestDocumentPages(t *testing.T) {
 		t.Error("the glossary has no timing chart section")
 	}
 
-	judge := token(t, priv, client.RoleRulingsJudge)
-	timing := token(t, priv, client.RoleRulingsEditorTimingChart)
-	agentic := token(t, priv, client.RoleRulingsAgentic)
+	judge := token(t, priv, client.RoleCodexJudge)
+	timing := token(t, priv, client.RoleCodexEditorTimingChart)
+	agentic := token(t, priv, client.RoleCodexAgentic)
 
 	cases := []struct {
 		name, path, tok string
@@ -237,7 +237,7 @@ func TestDocumentPages(t *testing.T) {
 		{
 			"viewer edit",
 			"/documents/comprehensive-timing-chart/edit",
-			token(t, priv, client.RoleRulingsViewer),
+			token(t, priv, client.RoleCodexViewer),
 			http.StatusForbidden,
 			"",
 			"",

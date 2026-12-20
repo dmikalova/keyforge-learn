@@ -25,7 +25,7 @@ func TestRulingDiscard(t *testing.T) {
 		},
 	}
 	h, priv := reviewHandler(t, fakeRulings{edits: &edits, list: []rulings.Ruling{edit}})
-	judge := token(t, priv, client.RoleRulingsJudge)
+	judge := token(t, priv, client.RoleCodexJudge)
 	page := "/review/" + rulingID
 
 	if body := getAs(
@@ -56,7 +56,7 @@ func TestRulingDiscard(t *testing.T) {
 	if body := getAs(
 		h2,
 		page,
-		token(t, priv2, client.RoleRulingsJudge),
+		token(t, priv2, client.RoleCodexJudge),
 	).Body.String(); strings.Contains(
 		body,
 		"Discard this change",

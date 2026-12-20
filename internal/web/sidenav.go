@@ -8,8 +8,7 @@ import (
 
 // codexSideNav is the side navigation of Codex. sub are the pages under the
 // link of the tab under. A parent link is current only when none of its
-// pages is. Only an admin sees the servers link. A ruling page has no
-// current link.
+// pages is. A ruling page has no current link.
 func codexSideNav(t Tabs, under string, sub []layout.NavLink) layout.SideNav {
 	subCurrent := false
 
@@ -29,7 +28,10 @@ func codexSideNav(t Tabs, under string, sub []layout.NavLink) layout.SideNav {
 
 	n := layout.SideNav{
 		Label: "Codex pages",
-		Links: []layout.NavLink{link(ListPath, "All rulings", TabRulings)},
+		Links: []layout.NavLink{
+			link(HomePath, "Overview", TabOverview),
+			link(ListPath, "All rulings", TabRulings),
+		},
 	}
 
 	if t.Review {
@@ -49,13 +51,15 @@ func codexSideNav(t Tabs, under string, sub []layout.NavLink) layout.SideNav {
 		link(ExportPath+"/"+ExportPages[0].Key, "Archon Arcana export", TabExport),
 	)
 
-	if t.Admin {
-		n.Links = append(n.Links, link(ServersPath, "Discord servers", TabServers))
-	}
-
-	n.Links = append(n.Links, layout.NavLink{
-		Href: "https://keyforging.com/mrb", Label: "Master Rulebook", External: true,
-	})
+	n.Links = append(
+		n.Links,
+		link(SettingsPath, "Settings", TabSettings),
+		layout.NavLink{
+			Href:     "https://keyforging.com/mrb",
+			Label:    "Master Rulebook",
+			External: true,
+		},
+	)
 
 	return n
 }

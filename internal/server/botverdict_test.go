@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,6 +30,29 @@ func (f fakeDiscordUsers) DiscordUser(
 	}
 
 	return u, nil
+}
+
+func (f fakeDiscordUsers) RoleUsers(
+	_ context.Context, secret, role string,
+) ([]client.ServiceUser, error) {
+	if secret != "login-key" {
+		return nil, http.ErrNoCookie
+	}
+
+	var users []client.ServiceUser
+
+	for _, u := range f {
+		if u.HasRole(role) {
+			users = append(users, client.ServiceUser{ID: u.ID, Name: u.Name})
+		}
+	}
+
+	slices.SortFunc(
+		users,
+		func(a, b client.ServiceUser) int { return strings.Compare(a.Name, b.Name) },
+	)
+
+	return users, nil
 }
 
 func (f fakeDiscordUsers) DiscordAccounts(
@@ -59,9 +83,9 @@ func TestBotVerdict(t *testing.T) {
 
 	store := fakeRulings{verdicts: &verdicts, edits: &edits, discord: &marks}
 	users := fakeDiscordUsers{
-		"d-judge": {ID: "u-j", Username: "judge", Roles: []string{client.RoleRulingsJudge}},
+		"d-judge": {ID: "u-j", Username: "judge", Roles: []string{client.RoleCodexJudge}},
 		"d-both": {ID: "u-b", Name: "Both", Roles: []string{
-			client.RoleRulingsJudge, client.RoleRulingsEditor,
+			client.RoleCodexJudge, client.RoleCodexEditor,
 		}},
 		"d-none": {ID: "u-n", Name: "Player"},
 	}

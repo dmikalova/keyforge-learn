@@ -65,7 +65,7 @@ func TestEditCards(t *testing.T) {
 		}},
 	}}}
 	h, priv := cardsHandler(t, store)
-	judge := token(t, priv, client.RoleRulingsJudge)
+	judge := token(t, priv, client.RoleCodexJudge)
 	page := "/review/" + rulingID
 
 	if body := getAs(
@@ -135,7 +135,7 @@ func TestMergeKeepsCards(t *testing.T) {
 		},
 	}}
 	h, priv := cardsHandler(t, store)
-	judge := token(t, priv, client.RoleRulingsJudge)
+	judge := token(t, priv, client.RoleCodexJudge)
 
 	for _, edit := range []string{"1", ""} {
 		form := url.Values{

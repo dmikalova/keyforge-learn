@@ -47,7 +47,7 @@ wikitext". It asks first, in a dialog that counts the changes and the
 text on AA that is not imported.
 
 - An admin saves the rulings pages (FAQ, FFG rulings, commentary).
-- An admin or a `rulings-editor-timing-chart` user saves the
+- An admin or a `codex-editor-timing-chart` user saves the
   Comprehensive Timing Chart.
 - The server signs in with the bot password, reads the page again through
   the API, and saves only if the page is still the one that the reader

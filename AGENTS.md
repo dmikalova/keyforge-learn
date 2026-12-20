@@ -40,11 +40,13 @@ stub in `accountStubs` for a new live URL of a page.
 
 - **A ruling keeps its history.** Add a row to `ruling_revisions` for each
   change. Never update or delete a revision. The review pages need the
-  `rulings-judge` or `rulings-editor` role of the login service.
+  `codex-judge` or `codex-editor` role of the login service.
 - **Codex is a second host of this service.** `codex.keyforge.cards` serves
   the rulings manager; `learn.keyforge.cards` serves the guide, the glossary
   and the public chart page. `internal/server/codex.go` sends each path to
-  its host, and its home page is the list of all rulings. Old `/rulings/...`
+  its host. Its home page is the overview (`/overview`, served at `/`), and
+  the list of all rulings is `/review`. `/settings` has the Discord posts,
+  and for an admin the Discord servers and the role members. Old `/rulings/...`
   addresses redirect to Codex. For local work, open `codex.localhost`.
 - **The review is behind a role.** Codex (`codex.keyforge.cards`, the `/review` pages) uses
   `client.RequireRole` of login. It sends `no-store` and `noindex`, so use
@@ -83,9 +85,9 @@ stub in `accountStubs` for a new live URL of a page.
   Chart (`rulings.DocTimingChart`) is Markdown in `document_revisions`, with
   the decisions in `document_decisions`. Learn is its source of truth:
   Archon Arcana gets the export of `/documents/comprehensive-timing-chart/export` on Codex.
-  A judge or an editor suggests an edit. Only `rulings-editor-timing-chart`
+  A judge or an editor suggests an edit. Only `codex-editor-timing-chart`
   publishes or rejects one. An agentic revision is only for
-  `rulings-agentic` until that role sends it to the reviewers. The server
+  `codex-agentic` until that role sends it to the reviewers. The server
   writes the seed (`internal/rulings/seed/`) into an empty document at start.
 - **Keep agentic ruling proposals in `agentic_proposals`.** No other
   ruling query reads that table, so the list, the queue, Discord and the bot

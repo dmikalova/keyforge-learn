@@ -23,7 +23,8 @@ const legacyPrefix = "/rulings"
 // codexPrefixes start the paths of Codex.
 var codexPrefixes = []string{
 	web.ReviewPath, web.ExportPath, web.QueuePath, web.NewRulingPath,
-	web.ServersPath, web.DocumentsPath, web.AgenticPath,
+	web.ServersPath, web.DocumentsPath, web.AgenticPath, web.OverviewPath,
+	web.SettingsPath,
 }
 
 // codexPath reports whether a path belongs to Codex, the rulings manager.
@@ -77,8 +78,8 @@ func isCodexHost(host string) bool {
 }
 
 // codexHosts sends each page to its host: the rulings manager to Codex, and
-// the guide and the glossary to learn. The home page of Codex is the list
-// of all rulings. A form post keeps its method (308).
+// the guide and the glossary to learn. The home page of Codex is the
+// overview. A form post keeps its method (308).
 func codexHosts(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
@@ -90,10 +91,10 @@ func codexHosts(next http.Handler) http.Handler {
 			moveTo(w, r, codexOrigin(r), fromLegacy(p))
 
 			return
-		case codex && p == web.ListPath:
-			r.URL.Path = web.ReviewPath
-		case codex && p == web.ReviewPath:
-			moveTo(w, r, "", web.ListPath)
+		case codex && p == web.HomePath:
+			r.URL.Path = web.OverviewPath
+		case codex && p == web.OverviewPath:
+			moveTo(w, r, "", web.HomePath)
 
 			return
 		case codex && p == "/robots.txt":

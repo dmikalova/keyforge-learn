@@ -142,17 +142,22 @@ func TestRulingDetailEditorStep(t *testing.T) {
 	}
 }
 
-func TestReviewOverview(t *testing.T) {
-	l := ReviewList{Counts: map[string]map[string]int{
+func TestOverviewPage(t *testing.T) {
+	o := OverviewView{Counts: RulingCounts{
 		rulings.KindFAQ:        {rulings.StatusPublished: 3},
 		rulings.KindCommentary: {rulings.StatusPublished: 4, rulings.StatusDraft: 2},
 	}}
-	out := renderToString(t, overview(l))
+	o.Tabs.Current = TabOverview
+	out := renderToString(t, OverviewPage(PageView{Codex: true}, o))
 
 	for _, want := range []string{
-		"<li>All rulings: 9</li>", "<li>FAQ: 3</li>", "<li>Commentary: 6</li>",
-		"<li>Published: 7</li>", "<li>Draft: 2</li>", "<li>Proposal: 0</li>",
-		"How the review works", "<dt>Ready to publish</dt>",
+		`href="/review">All <span>9</span>`,
+		`href="/review?kind=faq">FAQ <span>3</span>`,
+		`>Commentary <span>6</span>`,
+		`href="/review?status=published">Published <span>7</span>`,
+		`>Draft <span>2</span>`, `>Proposal <span>0</span>`,
+		"The workflow of a ruling", "<dt>Ready to publish</dt>", "<dt>Judge</dt>",
+		`aria-current="page"><span class="mk-sidenav-label">Overview`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the overview has no %q", want)

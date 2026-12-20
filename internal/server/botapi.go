@@ -146,8 +146,8 @@ func (s *Server) botVerdict(w http.ResponseWriter, r *http.Request) {
 	rv := rulings.Reviewer{
 		ID:     u.ID,
 		Name:   cmp.Or(u.Username, u.Name),
-		Judge:  in.Role == rulings.RoleJudge && u.HasRole(client.RoleRulingsJudge),
-		Editor: in.Role == rulings.RoleEditor && u.HasRole(client.RoleRulingsEditor),
+		Judge:  in.Role == rulings.RoleJudge && u.HasRole(client.RoleCodexJudge),
+		Editor: in.Role == rulings.RoleEditor && u.HasRole(client.RoleCodexEditor),
 	}
 	if !rv.Judge && !rv.Editor {
 		refuse(VerdictNoRole)

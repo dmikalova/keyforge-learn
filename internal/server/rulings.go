@@ -74,9 +74,9 @@ type Rulings interface {
 // proposer also proposes new rulings and changes, and a judge or an editor
 // also gives verdicts.
 var (
-	reviewRoles  = []string{client.RoleRulingsJudge, client.RoleRulingsEditor}
-	proposeRoles = append(slices.Clone(reviewRoles), client.RoleRulingsProposer)
-	viewRoles    = append(slices.Clone(proposeRoles), client.RoleRulingsViewer)
+	reviewRoles  = []string{client.RoleCodexJudge, client.RoleCodexEditor}
+	proposeRoles = append(slices.Clone(reviewRoles), client.RoleCodexProposer)
+	viewRoles    = append(slices.Clone(proposeRoles), client.RoleCodexViewer)
 )
 
 // canReview reports whether the user gives verdicts, and canPropose
@@ -120,7 +120,8 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("POST "+web.ReviewPath+"/{id}/end", propose(s.reviewEnd))
 	mux.Handle("POST "+web.ExportPath+"/{page}/take", review(s.exportTake))
 	mux.Handle("POST "+web.ExportPath+"/{page}/save", sameSite(view(s.exportSave)))
-	mux.Handle("POST "+web.ReviewPath+"/discord", review(s.discordFollow))
+	mux.Handle("POST "+web.SettingsPath+"/discord", review(s.discordFollow))
+	mux.Handle("GET "+web.OverviewPath, view(s.overview))
 	mux.Handle("POST "+web.QueuePath+"/{id}", review(s.reviewVerdict))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/dismiss", review(s.reviewDismiss))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/retract", review(s.reviewRetract))
@@ -133,8 +134,10 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 		return s.auth.Middleware(s.auth.RequireAdmin(h))
 	}
 
-	mux.Handle("GET "+web.ServersPath, admin(s.reviewServers))
+	mux.Handle("GET "+web.ServersPath, http.RedirectHandler(
+		web.SettingsPath+"#servers", http.StatusMovedPermanently))
 	mux.Handle("POST "+web.ServersPath+"/{id}", sameSite(admin(s.switchServer)))
+	mux.Handle("GET "+web.SettingsPath, s.settingsGuard(s.settings))
 }
 
 // tabs are the tabs of a rulings page for the signed-in user.
@@ -146,27 +149,8 @@ func tabs(r *http.Request, current string) web.Tabs {
 		Admin:   u != nil && u.Admin,
 		Review:  canReview(r),
 		Propose: canPropose(r),
-		Agentic: u.HasRole(client.RoleRulingsAgentic),
+		Agentic: u.HasRole(client.RoleCodexAgentic),
 	}
-}
-
-// reviewServers lists the Discord servers of the bot for an admin.
-func (s *Server) reviewServers(w http.ResponseWriter, r *http.Request) {
-	list, err := s.rulings.Servers(r.Context())
-	if err != nil {
-		s.log.Error("read the servers", "error", err)
-		http.Error(w, "the servers could not be read", http.StatusInternalServerError)
-
-		return
-	}
-
-	items := make([]web.ServerItem, 0, len(list))
-	for _, sv := range list {
-		items = append(items, web.NewServerItem(sv))
-	}
-
-	v := s.view(r, "Discord servers", "The Discord servers of the rulings bot.", "")
-	s.renderPrivate(w, r, web.ServersPage(v, tabs(r, web.TabServers), items))
 }
 
 // switchServer turns the assessments posts of a server on or off.
@@ -186,7 +170,7 @@ func (s *Server) switchServer(w http.ResponseWriter, r *http.Request) {
 		s.log.Error("switch the assessments", "error", err)
 		http.Error(w, "the change could not be saved", http.StatusInternalServerError)
 	default:
-		http.Redirect(w, r, web.ServersPath, http.StatusSeeOther)
+		http.Redirect(w, r, web.SettingsPath+"#servers", http.StatusSeeOther)
 	}
 }
 
@@ -239,8 +223,8 @@ func reviewer(r *http.Request) rulings.Reviewer {
 	return rulings.Reviewer{
 		ID:     u.ID,
 		Name:   cmp.Or(u.Username, u.Name),
-		Judge:  u.HasRole(client.RoleRulingsJudge),
-		Editor: u.HasRole(client.RoleRulingsEditor),
+		Judge:  u.HasRole(client.RoleCodexJudge),
+		Editor: u.HasRole(client.RoleCodexEditor),
 	}
 }
 
@@ -302,7 +286,7 @@ func (s *Server) discordFollow(w http.ResponseWriter, r *http.Request) {
 		done = "follow_on"
 	}
 
-	http.Redirect(w, r, web.ReviewPath+"?done="+done, http.StatusSeeOther)
+	http.Redirect(w, r, web.SettingsPath+"?done="+done, http.StatusSeeOther)
 }
 
 // rulingView is the review of one ruling for the signed-in reviewer: its
@@ -1300,15 +1284,6 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err == nil {
-		l.Counts, err = s.rulings.Counts(ctx)
-	}
-
-	if _, ok := s.accounts.get(ctx, s)[reviewer(r).ID]; ok && err == nil && canReview(r) {
-		l.Discord = true
-		l.Follow, err = s.rulings.DiscordFollow(ctx, reviewer(r).ID)
-	}
-
 	if err != nil {
 		s.log.Error("read the rulings", "error", err)
 		http.Error(w, "the rulings could not be read", http.StatusInternalServerError)
@@ -1316,7 +1291,7 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	v := s.view(r, "Codex", "Codex, the manager of the KeyForge rulings.", "")
+	v := s.view(r, "All rulings", "All the KeyForge rulings of Codex.", "")
 	s.renderPrivate(w, r, web.ReviewPage(v, l))
 }
 

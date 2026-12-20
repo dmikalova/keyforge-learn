@@ -15,9 +15,9 @@ import (
 // role of the login service sees it.
 const ReviewPath = "/review"
 
-// ListPath is the address of the list of all rulings: the home page of
-// Codex, which the server serves from ReviewPath.
-const ListPath = "/"
+// ListPath is the address of the list of all rulings. Each ruling page is
+// under it.
+const ListPath = ReviewPath
 
 // ExportPath is the path of the Archon Arcana export of a page.
 const ExportPath = "/export"
@@ -680,11 +680,6 @@ type ReviewList struct {
 	// CardMissing is true when Card names no card of the dataset.
 	CardMissing bool
 	Items       []RulingItem
-	// Total is the number of rulings, by kind and status.
-	Counts map[string]map[string]int
-	// Discord is true when the reviewer signs in with Discord, and Follow
-	// when the bot adds them to each assessments post.
-	Discord, Follow bool
 	// Done tells what the last change did.
 	Done string
 	Tabs Tabs
@@ -702,11 +697,14 @@ var (
 	}
 )
 
+// RulingCounts are the numbers of rulings by kind and status.
+type RulingCounts map[string]map[string]int
+
 // StatusTotal returns the number of rulings with a status, of every kind.
-func (l ReviewList) StatusTotal(status string) int {
+func (c RulingCounts) StatusTotal(status string) int {
 	n := 0
 
-	for _, byStatus := range l.Counts {
+	for _, byStatus := range c {
 		n += byStatus[status]
 	}
 
@@ -714,16 +712,16 @@ func (l ReviewList) StatusTotal(status string) int {
 }
 
 // Total returns the number of rulings of a kind, or of every kind for "".
-func (l ReviewList) Total(kind string) int {
+func (c RulingCounts) Total(kind string) int {
 	n := 0
 
-	for k, byStatus := range l.Counts {
+	for k, byStatus := range c {
 		if kind != "" && k != kind {
 			continue
 		}
 
-		for _, c := range byStatus {
-			n += c
+		for _, n2 := range byStatus {
+			n += n2
 		}
 	}
 
@@ -1053,12 +1051,6 @@ func statusLabel(s string) string {
 
 	return s
 }
-
-// reviewProcessText explains the review to a new reviewer.
-var reviewProcessText = "A draft needs " + itoa(rulings.JudgeApprovals) +
-	" judge approvals of its newest revision. Then any editor publishes it. " +
-	"A request for changes takes the ruling out of the queue until somebody proposes a new revision. " +
-	"Each change is a new revision, and the history keeps all of them."
 
 // kindMeaning says what a kind of ruling is.
 func kindMeaning(k string) string {

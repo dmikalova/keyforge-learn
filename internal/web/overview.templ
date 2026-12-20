@@ -1,0 +1,104 @@
+package web
+
+// OverviewPage is the Codex home page: what Codex holds, the counts as
+// links to the list, the roles and the workflow of a ruling.
+templ OverviewPage(v PageView, o OverviewView) {
+	@page(v) {
+		@codexNav(o.Tabs, "", nil) {
+			<div class="review review-overview">
+				<h1>Codex</h1>
+				<p class="lede">
+					Codex is where the KeyForge rulings are kept, reviewed and published. It holds the FAQ of the master rulebook, the official rulings, the community commentary, the glossary rules, the quick answers for new players and the Comprehensive Timing Chart.
+				</p>
+				<p>
+					A published ruling goes to the glossary of <a href={ templ.SafeURL(Origin + "/glossary") }>learn.keyforge.cards</a>, to the rulings feed of the other keyforge.cards sites, to the Discord bot, and through the export to Archon Arcana.
+				</p>
+				<h2>The rulings</h2>
+				<p class="small muted">Each count opens the list with that filter.</p>
+				<div class="overview-counts" aria-label="Rulings by kind">
+					<a class="chip" href={ templ.SafeURL(ListPath) }>All <span>{ itoa(o.Counts.Total("")) }</span></a>
+					for _, k := range ReviewKinds {
+						<a class="chip" href={ templ.SafeURL(kindListURL(k)) }>{ rulingKindLabel(k) } <span>{ itoa(o.Counts.Total(k)) }</span></a>
+					}
+				</div>
+				<div class="overview-counts" aria-label="Rulings by status">
+					for _, s := range ReviewStatuses {
+						<a class="chip" href={ templ.SafeURL(statusListURL(s)) }>{ statusLabel(s) } <span>{ itoa(o.Counts.StatusTotal(s)) }</span></a>
+					}
+				</div>
+				<h2>The workflow of a ruling</h2>
+				<ol class="overview-steps">
+					<li>
+						<strong>Propose.</strong> A proposer, a judge or an editor starts a <a href={ templ.SafeURL(NewRulingPath) }>new proposal</a>, or brings up a published ruling with a comment. The ruling is then a proposal. A proposal is not in the review queue.
+					</li>
+					<li>
+						<strong>Write the wording.</strong> Anyone who can propose writes the question and the answer. The first wording makes the proposal a draft. Each change of the wording is a new revision, and the history keeps all of them.
+					</li>
+					<li>
+						<strong>Approve.</strong> Judges review the drafts in <a href={ templ.SafeURL(QueuePath) }>Review drafts</a>. A draft needs { judgeApprovals } judge approvals of its newest revision. A new revision needs new approvals. A request for changes takes the draft out of the queue until somebody writes a new revision.
+					</li>
+					<li>
+						<strong>Publish.</strong> With its approvals, the draft is in review. An editor publishes it. The author and a judge who approved it can also be the editor, so 2 people can publish a ruling.
+					</li>
+					<li>
+						<strong>Change it later.</strong> To change a published ruling, write a new revision. The published text stays live until the new revision is published. The review can also withdraw a ruling, delete it, or merge it into another ruling as a duplicate.
+					</li>
+				</ol>
+				<p class="small">
+					Keep the FAQ of the master rulebook word for word: Codex takes no wording change for it. The rulings import reads Archon Arcana, and a ruling that changed there publishes at once.
+				</p>
+				<h2>Discord</h2>
+				<p>
+					The bot posts each draft that waits for review in the <code>assessments</code> forum of each Discord server that an admin turned on. A judge or an editor can give a verdict with a reaction on the post. The reaction counts as the verdict of the keyforge.cards account that signs in with that Discord account. In <a href={ templ.SafeURL(SettingsPath) }>Settings</a>, a reviewer can ask the bot to add them to each post.
+				</p>
+				<h2>The Comprehensive Timing Chart</h2>
+				<p>
+					The <a href={ templ.SafeURL(TimingChartReviewPath) }>timing chart</a> is one document, not a list of rulings. A judge or an editor suggests an edit of the whole text. A timing chart editor publishes or rejects each suggestion. The published text goes to learn.keyforge.cards and, through its export, to Archon Arcana.
+				</p>
+				<h2>Agentic proposals</h2>
+				<p>
+					An agent can write proposals, such as wording fixes after a rulebook update. They wait in their own list, and only an agentic reviewer sees them. A promoted proposal becomes a normal proposal under the name of the person who promoted it, and goes through the same workflow.
+				</p>
+				<h2>Archon Arcana</h2>
+				<p>
+					The <a href={ templ.SafeURL(ExportPath + "/" + ExportPages[0].Key) }>export pages</a> show the wikitext of each Archon Arcana page, and what changed since the last import. Some pages save to Archon Arcana directly, through the KF Cards bot account.
+				</p>
+				<h2>The roles</h2>
+				<p class="small muted">An admin of keyforge.cards gives the roles.</p>
+				<dl class="review-meanings">
+					for _, r := range CodexRoles {
+						<dt>{ r.Label }</dt>
+						<dd>{ r.Meaning }</dd>
+					}
+				</dl>
+				if len(o.Mine) > 0 {
+					<p class="small">
+						Your roles:
+						for i, r := range o.Mine {
+							if i > 0 {
+								{ ", " }
+							}
+							{ r.Label }
+						}
+						.
+					</p>
+				}
+				<h2>The kinds</h2>
+				<dl class="review-meanings">
+					for _, k := range ReviewKinds {
+						<dt>{ rulingKindLabel(k) }</dt>
+						<dd>{ kindMeaning(k) }</dd>
+					}
+				</dl>
+				<h2>The statuses</h2>
+				<dl class="review-meanings">
+					for _, s := range ReviewStatuses {
+						<dt>{ statusLabel(s) }</dt>
+						<dd>{ statusMeaning(s) }</dd>
+					}
+				</dl>
+				<p class="small muted">Only the people with a Codex role see Codex.</p>
+			</div>
+		}
+	}
+}

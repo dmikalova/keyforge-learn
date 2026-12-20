@@ -29,7 +29,7 @@ func (s *Server) agenticRoutes(mux *http.ServeMux) {
 	guard := func(h func(http.ResponseWriter, *http.Request, Agentics)) http.Handler {
 		return s.auth.Middleware(s.backToForm(s.auth.RequireRole(
 			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h(w, r, store) }),
-			client.RoleRulingsAgentic)))
+			client.RoleCodexAgentic)))
 	}
 
 	mux.Handle("GET "+web.AgenticPath, guard(s.agenticList))

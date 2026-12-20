@@ -20,7 +20,7 @@ func TestCodexHosts(t *testing.T) {
 		code        int
 		to, path    string
 	}{
-		{"GET", "https://learn.keyforge.cards/rulings/review?x=1", 301, "https://codex.keyforge.cards/?x=1", ""},
+		{"GET", "https://learn.keyforge.cards/rulings/review?x=1", 301, "https://codex.keyforge.cards/review?x=1", ""},
 		{"GET", "https://learn.keyforge.cards/rulings/review/abc", 301, "https://codex.keyforge.cards/review/abc", ""},
 		{"POST", "https://learn.keyforge.cards/rulings/new", 308, "https://codex.keyforge.cards/new", ""},
 		{"GET", "https://learn.keyforge.cards/rulings/comprehensive-timing-chart/3", 301,
@@ -28,14 +28,16 @@ func TestCodexHosts(t *testing.T) {
 		{"GET", "https://learn.keyforge.cards/export/aa-faq", 301, "https://codex.keyforge.cards/export/aa-faq", ""},
 		{"GET", "https://learn.keyforge.cards/glossary", http.StatusTeapot, "", "/glossary"},
 		{"GET", "https://learn.keyforge.cards/comprehensive-timing-chart/P1", http.StatusTeapot, "", "/comprehensive-timing-chart/P1"},
-		{"GET", "https://codex.keyforge.cards/", http.StatusTeapot, "", "/review"},
-		{"GET", "https://codex.keyforge.cards/review", 301, "/", ""},
+		{"GET", "https://codex.keyforge.cards/", http.StatusTeapot, "", "/overview"},
+		{"GET", "https://codex.keyforge.cards/overview", 301, "/", ""},
+		{"GET", "https://codex.keyforge.cards/review", http.StatusTeapot, "", "/review"},
+		{"GET", "https://codex.keyforge.cards/settings", http.StatusTeapot, "", "/settings"},
 		{"GET", "https://codex.keyforge.cards/glossary", 301, "https://learn.keyforge.cards/glossary", ""},
 		{"GET", "https://codex.keyforge.cards/review/abc", http.StatusTeapot, "", "/review/abc"},
 		{"GET", "https://codex.keyforge.cards/static/css/app.css", http.StatusTeapot, "", "/static/css/app.css"},
 		{"POST", "https://codex.keyforge.cards/api/bot/assessments", http.StatusTeapot, "", "/api/bot/assessments"},
 		{"GET", "https://codex.keyforge.cards/robots.txt", 200, "", ""},
-		{"GET", "http://codex.localhost:8080/", http.StatusTeapot, "", "/review"},
+		{"GET", "http://codex.localhost:8080/", http.StatusTeapot, "", "/overview"},
 		{"GET", "https://example.com/review", http.StatusTeapot, "", "/review"},
 	} {
 		got = ""

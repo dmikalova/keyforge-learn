@@ -41,11 +41,11 @@ type Documents interface {
 // only a timing chart editor publishes one.
 var (
 	docSuggestRoles = []string{
-		client.RoleRulingsJudge, client.RoleRulingsEditor,
-		client.RoleRulingsEditorTimingChart, client.RoleRulingsAgentic,
+		client.RoleCodexJudge, client.RoleCodexEditor,
+		client.RoleCodexEditorTimingChart, client.RoleCodexAgentic,
 	}
 	docViewRoles = append(slices.Clone(viewRoles),
-		client.RoleRulingsEditorTimingChart, client.RoleRulingsAgentic)
+		client.RoleCodexEditorTimingChart, client.RoleCodexAgentic)
 )
 
 // docState is the published text of a document, rendered for its page and
@@ -245,8 +245,8 @@ func docRights(r *http.Request) web.DocRights {
 
 	return web.DocRights{
 		Suggest: u.HasRole(docSuggestRoles...),
-		Publish: u.HasRole(client.RoleRulingsEditorTimingChart),
-		Agentic: u.HasRole(client.RoleRulingsAgentic),
+		Publish: u.HasRole(client.RoleCodexEditorTimingChart),
+		Agentic: u.HasRole(client.RoleCodexAgentic),
 		UserID:  u.ID,
 	}
 }
@@ -639,7 +639,7 @@ func (s *Server) canSaveDoc(r *http.Request) bool {
 	u := client.UserFrom(r.Context())
 
 	return s.aaWiki != nil && u != nil &&
-		(u.Admin || u.HasRole(client.RoleRulingsEditorTimingChart))
+		(u.Admin || u.HasRole(client.RoleCodexEditorTimingChart))
 }
 
 // docExportSave saves the export of the published text to Archon Arcana,

@@ -25,7 +25,7 @@ func TestRulingFlag(t *testing.T) {
 		},
 	}
 	h, priv := reviewHandler(t, fakeRulings{edits: &edits, list: []rulings.Ruling{pub}})
-	judge := token(t, priv, client.RoleRulingsJudge)
+	judge := token(t, priv, client.RoleCodexJudge)
 	page := "/review/" + rulingID
 
 	body := getAs(h, page, judge).Body.String()
@@ -56,7 +56,7 @@ func TestRulingFlag(t *testing.T) {
 	}
 	h2, priv2 := reviewHandler(t, fakeRulings{list: []rulings.Ruling{flagged}})
 
-	body = getAs(h2, page, token(t, priv2, client.RoleRulingsJudge)).Body.String()
+	body = getAs(h2, page, token(t, priv2, client.RoleCodexJudge)).Body.String()
 	if !strings.Contains(body, "Close with no change") ||
 		strings.Contains(body, "Bring up for review") ||
 		!strings.Contains(body, ">Proposal<") {
@@ -81,7 +81,7 @@ func TestRulingDeleteOwn(t *testing.T) {
 		t,
 		fakeRulings{edits: &edits, list: []rulings.Ruling{own}, unreviewed: true},
 	)
-	judge := token(t, priv, client.RoleRulingsJudge)
+	judge := token(t, priv, client.RoleCodexJudge)
 	page := "/review/" + rulingID
 
 	if body := getAs(h, page, judge).Body.String(); !strings.Contains(body, "Delete my proposal") {

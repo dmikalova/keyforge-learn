@@ -109,11 +109,12 @@ type Server struct {
 	accountData *idtoken.Verifier
 }
 
-// DiscordUsers finds the user of a Discord account, and the Discord accounts
-// of a role: client.Client does.
+// DiscordUsers finds the user of a Discord account, the Discord accounts
+// of a role and the users of a role: client.Client does.
 type DiscordUsers interface {
 	DiscordUser(ctx context.Context, secret, discordID string) (client.ServiceUser, error)
 	DiscordAccounts(ctx context.Context, secret, role string) ([]string, error)
+	RoleUsers(ctx context.Context, secret, role string) ([]client.ServiceUser, error)
 }
 
 // New returns a Server.

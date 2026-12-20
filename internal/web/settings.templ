@@ -1,0 +1,121 @@
+package web
+
+import (
+	"strings"
+
+	"github.com/dmikalova/login/client"
+)
+
+// SettingsPage is the Codex settings: the Discord posts, the own roles and
+// data, and for an admin the Discord servers and the role members.
+templ SettingsPage(v PageView, s SettingsView) {
+	@page(v) {
+		@codexNav(s.Tabs, "", nil) {
+			<div class="review">
+				<h1>Settings</h1>
+				@notices("", s.Done)
+				@settingsDiscord(s)
+				<section>
+					<h2>Your roles</h2>
+					if len(s.Mine) == 0 {
+						<p class="small">You have no Codex role. As an admin you see the settings of Codex.</p>
+					} else {
+						<dl class="review-meanings">
+							for _, r := range s.Mine {
+								<dt>{ r.Label }</dt>
+								<dd>{ r.Meaning }</dd>
+							}
+						</dl>
+					}
+				</section>
+				@privacy()
+				if s.Tabs.Admin {
+					@settingsServers(s.Servers)
+					@settingsRoles(s)
+				}
+			</div>
+		}
+	}
+}
+
+// settingsDiscord turns the adds of the reviewer to the Discord assessments
+// posts on or off.
+templ settingsDiscord(s SettingsView) {
+	<section class="queue-discord">
+		<h2>Discord posts</h2>
+		switch {
+			case !s.Reviewer:
+				<p class="small">The bot posts the drafts for the judges and the editors. You get no posts with your roles.</p>
+			case !s.Discord:
+				<p class="small">
+					The bot can add you to each assessments post, so that the posts show in your Discord channel list. Add Discord as a sign-in on your <a href={ templ.SafeURL(client.DefaultLoginURL + "/account") }>account page</a> first.
+				</p>
+			default:
+				@discordFollow(s.Follow)
+		}
+	</section>
+}
+
+// settingsServers are the Discord servers of the bot, with the switch of
+// the assessments posts of each one.
+templ settingsServers(servers []ServerItem) {
+	<section id="servers">
+		<h2>Discord servers</h2>
+		<p class="small">
+			The bot posts the rulings that wait for review in the forum channel named <code>assessments</code> of each server that is on. It posts at most 10 at a time and checks once a minute. A server needs the forum and must let the bot post in it.
+		</p>
+		if len(servers) == 0 {
+			<p class="review-notice" role="status">The bot has reported no server yet. It reports its servers once a minute.</p>
+		}
+		<ul class="server-list">
+			for _, s := range servers {
+				<li>
+					<form method="post" action={ templ.SafeURL(ServersPath + "/" + s.ID) }>
+						<span class="server-name">
+							if s.Name != "" {
+								{ s.Name }
+							} else {
+								{ s.ID }
+							}
+						</span>
+						<span class="small muted">{ s.ID } · seen { s.Seen }</span>
+						if s.Assessments {
+							<span class="tag status-tag status-published">On</span>
+							<button type="submit" class="button" name="assessments" value="off">Turn off</button>
+						} else {
+							<button type="submit" class="button primary" name="assessments" value="on">Turn on</button>
+						}
+					</form>
+				</li>
+			}
+		</ul>
+	</section>
+}
+
+// settingsRoles are the Codex roles and their members. The admin hub of
+// the login service gives and takes them.
+templ settingsRoles(s SettingsView) {
+	<section id="roles">
+		<h2>Roles</h2>
+		<p class="small">
+			<a class="button" href={ templ.SafeURL(adminRolesURL) }>Give or take a role</a>
+		</p>
+		if s.RolesError {
+			<p class="review-notice" role="status">The login service did not give the members now. Try again later.</p>
+		}
+		<dl class="review-meanings">
+			for _, r := range s.Roles {
+				<dt>{ r.Label } <code class="small">{ r.Role }</code></dt>
+				<dd>
+					{ r.Meaning }
+					<br/>
+					if len(r.Names) == 0 {
+						<span class="muted">Nobody.</span>
+					} else {
+						{ strings.Join(r.Names, ", ") }
+					}
+				</dd>
+			}
+		</dl>
+	</section>
+}

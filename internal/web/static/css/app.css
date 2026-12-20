@@ -2610,3 +2610,15 @@ ol.steps li::before {
 .mk-sidenav-layout {
   --mk-sidenav-max: none;
 }
+
+/* The rulings counts of the Codex overview: chips that open the list. */
+.overview-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+
+.overview-steps li + li {
+  margin-top: 0.4rem;
+}

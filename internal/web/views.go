@@ -109,8 +109,8 @@ var rulingsAction = layout.Action{
 	Attrs: templ.Attributes{
 		"hidden": true,
 		"data-mk-role": strings.Join([]string{
-			client.RoleRulingsJudge, client.RoleRulingsEditor,
-			client.RoleRulingsProposer, client.RoleRulingsViewer,
+			client.RoleCodexJudge, client.RoleCodexEditor,
+			client.RoleCodexProposer, client.RoleCodexViewer,
 		}, " "),
 	},
 }

@@ -14,9 +14,8 @@ templ ReviewPage(v PageView, l ReviewList) {
 	@page(v) {
 		@codexNav(l.Tabs, "", nil) {
 			<div class="review">
-			<h1>Codex</h1>
+			<h1>All rulings</h1>
 			@notices("", l.Done)
-			@overview(l)
 			<form class="review-filters" method="get" action={ templ.SafeURL(ListPath) } data-auto-filter>
 				<label>
 					Kind
@@ -84,48 +83,10 @@ templ ReviewPage(v PageView, l ReviewList) {
 	}
 }
 
-// overview counts the rulings and explains the review for a new reviewer.
-templ overview(l ReviewList) {
-	<section class="review-overview" aria-label="Overview">
-		<ul class="review-counts">
-			<li>All rulings: { itoa(l.Total("")) }</li>
-			for _, k := range ReviewKinds {
-				<li>{ rulingKindLabel(k) }: { itoa(l.Total(k)) }</li>
-			}
-			for _, s := range ReviewStatuses {
-				<li>{ statusLabel(s) }: { itoa(l.StatusTotal(s)) }</li>
-			}
-		</ul>
-		<h2>How the review works</h2>
-		<p>{ reviewProcessText }</p>
-		<h2>The kinds</h2>
-		<dl class="review-meanings">
-			for _, k := range ReviewKinds {
-				<dt>{ rulingKindLabel(k) }</dt>
-				<dd>{ kindMeaning(k) }</dd>
-			}
-		</dl>
-		<h2>The statuses</h2>
-		<dl class="review-meanings">
-			for _, s := range ReviewStatuses {
-				<dt>{ statusLabel(s) }</dt>
-				<dd>{ statusMeaning(s) }</dd>
-			}
-		</dl>
-		if l.Discord {
-			@discordFollow(l.Follow)
-		}
-		@privacy()
-		<p class="muted small">Only judges and editors see these pages.</p>
-	</section>
-}
-
 // discordFollow turns the adds of the reviewer to the Discord assessments
 // posts on or off.
 templ discordFollow(on bool) {
-	<section class="queue-discord">
-		<h2>Discord posts</h2>
-		<form class="queue-form" method="post" action={ templ.SafeURL(ReviewPath + "/discord") }>
+		<form class="queue-form" method="post" action={ templ.SafeURL(SettingsPath + "/discord") }>
 			if on {
 				<p class="small">The bot adds you to each assessments post, so that the posts show in your Discord channel list. Discord notifies you of each add.</p>
 				<input type="hidden" name="follow" value="off"/>
@@ -140,7 +101,6 @@ templ discordFollow(on bool) {
 				</div>
 			}
 		</form>
-	</section>
 }
 
 // privacy says what the review keeps about a reviewer, and where to

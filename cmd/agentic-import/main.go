@@ -1,5 +1,5 @@
 // Command agentic-import saves the proposals of an agentic review as open
-// agentic proposals. Only the rulings-agentic role sees them on Codex,
+// agentic proposals. Only the codex-agentic role sees them on Codex,
 // where it promotes each one to the reviewers or discards it.
 //
 //	go run ./cmd/agentic-import -file review.json

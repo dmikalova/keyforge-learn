@@ -1,0 +1,11 @@
+package web
+
+import "github.com/dmikalova/mklv-ui/layout"
+
+// codexNav shows a Codex page right of the side navigation of Codex. sub
+// are the pages under the link under, such as the pages of a document.
+templ codexNav(t Tabs, under string, sub []layout.NavLink) {
+	@layout.WithSideNav(codexSideNav(t, under, sub)) {
+		{ children... }
+	}
+}

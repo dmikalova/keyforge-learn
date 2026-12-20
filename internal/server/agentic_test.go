@@ -54,13 +54,13 @@ func TestAgenticPage(t *testing.T) {
 	var decided []string
 
 	h, priv := reviewHandlerWith(t, fakeRulings{}, fakeAgentic{decided: &decided})
-	agentic := token(t, priv, client.RoleRulingsAgentic)
-	both := token(t, priv, client.RoleRulingsAgentic, client.RoleRulingsJudge)
+	agentic := token(t, priv, client.RoleCodexAgentic)
+	both := token(t, priv, client.RoleCodexAgentic, client.RoleCodexJudge)
 
 	if rec := getAs(
 		h,
 		"/agentic",
-		token(t, priv, client.RoleRulingsJudge),
+		token(t, priv, client.RoleCodexJudge),
 	); rec.Code != http.StatusForbidden {
 		t.Errorf("a judge without the agentic role: %d", rec.Code)
 	}
@@ -82,7 +82,7 @@ func TestAgenticPage(t *testing.T) {
 	if b := getAs(
 		h,
 		"/review",
-		token(t, priv, client.RoleRulingsJudge),
+		token(t, priv, client.RoleCodexJudge),
 	).Body.String(); strings.Contains(
 		b,
 		`href="/agentic"`,
