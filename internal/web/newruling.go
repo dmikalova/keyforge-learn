@@ -3,7 +3,7 @@ package web
 import "github.com/dmikalova/keyforge-learn/internal/rulings"
 
 // NewRulingPath is the form of a new ruling proposal.
-const NewRulingPath = "/rulings/new"
+const NewRulingPath = "/new"
 
 // NewRulingView is the form of a new ruling, with the values of a failed
 // try.

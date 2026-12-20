@@ -17,7 +17,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 			<h1>All rulings</h1>
 			@notices("", l.Done)
 			@overview(l)
-			<form class="review-filters" method="get" action={ templ.SafeURL(ReviewPath) } data-auto-filter>
+			<form class="review-filters" method="get" action={ templ.SafeURL(ListPath) } data-auto-filter>
 				<label>
 					Kind
 					<select name="kind">
@@ -66,7 +66,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 					Rule not on Archon Arcana
 				</label>
 				<button type="submit" class="button primary">Search</button>
-				<a class="button" href={ templ.SafeURL(ReviewPath) }>Clear</a>
+				<a class="button" href={ templ.SafeURL(ListPath) }>Clear</a>
 			</form>
 			if l.CardMissing {
 				<p class="review-notice" role="status">No card has the title “{ l.Card }”.</p>

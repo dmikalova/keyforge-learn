@@ -250,9 +250,10 @@ func (s *Server) view(r *http.Request, title, description, section string) web.P
 		Path:        r.URL.Path,
 		Section:     section,
 		Feedback:    s.feedback.Enabled(),
+		Codex:       codexPath(r.URL.Path),
 	}
 	// Each page under the home page has the breadcrumbs from the home page.
-	if title != "" {
+	if title != "" && !v.Codex {
 		v.Head = web.Breadcrumbs(title, r.URL.Path)
 	}
 

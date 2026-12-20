@@ -8,7 +8,7 @@ import (
 // page is the HTML shell that every page shares: the mklv-ui page shell with
 // the keyforge.cards header and dialogs.
 templ page(v PageView) {
-	@layout.Shell(WithFeedback(v.Feedback), frame(v)) {
+	@layout.Shell(siteFor(v), frame(v)) {
 		<main id="main">
 			{ children... }
 		</main>

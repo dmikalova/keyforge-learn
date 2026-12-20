@@ -7,7 +7,7 @@ import (
 )
 
 // ServersPath is the admin page of the Discord servers of the bot.
-const ServersPath = "/rulings/servers"
+const ServersPath = "/servers"
 
 // ServerItem is one Discord server as the servers page shows it.
 type ServerItem struct {

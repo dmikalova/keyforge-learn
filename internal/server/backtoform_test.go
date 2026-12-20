@@ -32,7 +32,7 @@ func TestSignedOutPostGoesBackToTheForm(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	form := "https://example.com/rulings/review/" + rulingID
+	form := "https://example.com/review/" + rulingID
 
 	for _, tc := range []struct {
 		name, tok, ref, want string
@@ -41,12 +41,12 @@ func TestSignedOutPostGoesBackToTheForm(t *testing.T) {
 		{"signed out", "", form, "/?return=" + url.QueryEscape(form)},
 		{
 			"another site", "", "https://other.example/x",
-			"/?return=" + url.QueryEscape("https://example.com/rulings/review"),
+			"/?return=" + url.QueryEscape("https://example.com/review"),
 		},
 	} {
 		r := httptest.NewRequest(
 			http.MethodPost,
-			"/rulings/review/"+rulingID+"/edit",
+			"/review/"+rulingID+"/edit",
 			strings.NewReader("answer=Yes."),
 		)
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")

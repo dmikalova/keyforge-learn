@@ -6,21 +6,21 @@ import (
 	"github.com/dmikalova/keyforge-learn/internal/content"
 )
 
-func TestFrameCrumb(t *testing.T) {
-	for path, want := range map[string]string{
-		QueuePath:      RulingsManager,
-		ReviewPath:     RulingsManager,
-		"/":            "",
-		"/glossary":    "",
-		"/learn/intro": "",
-	} {
-		if got := frame(PageView{Path: path}).Crumb; got != want {
-			t.Errorf("crumb of %s = %q, want %q", path, got, want)
-		}
+func TestCodexFrame(t *testing.T) {
+	if got := siteFor(PageView{Codex: true}).Name; got != "Codex" {
+		t.Errorf("Codex site name = %q", got)
 	}
 
-	if rulingsAction.Label != RulingsManager {
-		t.Errorf("menu item = %q, want %q", rulingsAction.Label, RulingsManager)
+	if got := siteFor(PageView{}).Name; got != "Learn" {
+		t.Errorf("learn site name = %q", got)
+	}
+
+	if f := frame(PageView{Codex: true}); f.Middle != nil || len(f.Actions) != 0 {
+		t.Error("a Codex page has the learn header")
+	}
+
+	if rulingsAction.Label != RulingsManager || rulingsAction.Href != CodexOrigin+ListPath {
+		t.Errorf("menu item = %q %q", rulingsAction.Label, rulingsAction.Href)
 	}
 }
 

@@ -12,7 +12,10 @@ import (
 func DocPagePath(id string) string { return "/" + id }
 
 // DocReviewPath is the review of a document.
-func DocReviewPath(id string) string { return "/rulings/" + id }
+func DocReviewPath(id string) string { return DocumentsPath + "/" + id }
+
+// DocumentsPath is the start of the review paths of the documents.
+const DocumentsPath = "/documents"
 
 // TimingChartReviewPath is the review of the Comprehensive Timing Chart.
 var TimingChartReviewPath = DocReviewPath(rulings.DocTimingChart)

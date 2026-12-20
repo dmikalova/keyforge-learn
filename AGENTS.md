@@ -41,7 +41,12 @@ stub in `accountStubs` for a new live URL of a page.
 - **A ruling keeps its history.** Add a row to `ruling_revisions` for each
   change. Never update or delete a revision. The review pages need the
   `rulings-judge` or `rulings-editor` role of the login service.
-- **The review is behind a role.** `/rulings/review` uses
+- **Codex is a second host of this service.** `codex.keyforge.cards` serves
+  the rulings manager; `learn.keyforge.cards` serves the guide, the glossary
+  and the public chart page. `internal/server/codex.go` sends each path to
+  its host, and its home page is the list of all rulings. Old `/rulings/...`
+  addresses redirect to Codex. For local work, open `codex.localhost`.
+- **The review is behind a role.** Codex (`codex.keyforge.cards`, the `/review` pages) uses
   `client.RequireRole` of login. It sends `no-store` and `noindex`, so use
   `renderPrivate`, not `render`. Without a database URL it answers 503.
 - **A verdict is on one revision.** `ruling_reviews` keeps each verdict
@@ -58,7 +63,7 @@ stub in `accountStubs` for a new live URL of a page.
 - **Admins turn the Discord servers on.** The bot posts its servers to
   `POST /api/bot/assessments` and gets back the servers with the
   assessments on and the waiting rulings. An admin switches a server on
-  `/rulings/servers`. The bot API needs `LEARN_BOT_SECRET`, which the
+  `/servers` on Codex. The bot API needs `LEARN_BOT_SECRET`, which the
   infrastructure stack makes. The answer has an ETag. The bot sends it back
   in `If-None-Match`, and an unchanged answer is a 304 with no body.
 - **The store tests make their own database.** Each run starts a throwaway
@@ -77,7 +82,7 @@ stub in `accountStubs` for a new live URL of a page.
 - **A document is edited as one text on learn.** The Comprehensive Timing
   Chart (`rulings.DocTimingChart`) is Markdown in `document_revisions`, with
   the decisions in `document_decisions`. Learn is its source of truth:
-  Archon Arcana gets the export of `/rulings/comprehensive-timing-chart/export`.
+  Archon Arcana gets the export of `/documents/comprehensive-timing-chart/export` on Codex.
   A judge or an editor suggests an edit. Only `rulings-editor-timing-chart`
   publishes or rejects one. An agentic revision is only for
   `rulings-agentic` until that role sends it to the reviewers. The server

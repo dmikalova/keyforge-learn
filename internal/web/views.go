@@ -36,6 +36,9 @@ type PageView struct {
 	// NoOGImage leaves the image out of the link preview, so that a chat
 	// shows the text of the page as a compact card.
 	NoOGImage bool
+	// Codex is a page of Codex, the rulings manager: its own header, with
+	// no guide links.
+	Codex bool
 }
 
 // Origin is the scheme and host of the production site. A canonical URL
@@ -70,34 +73,29 @@ const (
 )
 
 // frame returns the part of the page shell that the page gives: the title,
-// the canonical path, the link preview and the header middle.
+// the canonical path, the link preview and the header middle. A Codex page
+// has the Codex header and no guide links.
 func frame(v PageView) layout.Page {
+	if v.Codex {
+		return layout.Page{
+			Title: v.Title, Description: v.Description, Path: v.Path, Wide: true,
+		}
+	}
+
 	return layout.Page{
 		Title:       v.Title,
 		Description: v.Description,
 		Path:        v.Path,
 		OG:          pageOG(v),
 		Head:        v.Head,
-		Crumb:       crumb(v.Path),
 		Middle:      headerNav(v),
 		Wide:        true,
 		Actions:     []layout.Action{rulingsAction},
 	}
 }
 
-// RulingsManager is the name of the rulings pages, in the menu and in the
-// header after the site name.
+// RulingsManager is the name of the rulings manager in the menu of learn.
 const RulingsManager = "Codex"
-
-// crumb returns the part name of the header: Codex on the rulings
-// pages, and none on the other pages.
-func crumb(path string) string {
-	if strings.HasPrefix(path, "/rulings/") {
-		return RulingsManager
-	}
-
-	return ""
-}
 
 // rulingsAction is the Codex item of the menu. The pages are public and
 // cached, so the browser shows it only to a user with a rulings role
@@ -106,7 +104,7 @@ var rulingsAction = layout.Action{
 	ItemID:   "mk-rulings",
 	Label:    RulingsManager,
 	Icon:     icons.Document(icons.Size(18)),
-	Href:     CodexOrigin + ReviewPath,
+	Href:     CodexOrigin + ListPath,
 	MenuOnly: true,
 	Attrs: templ.Attributes{
 		"hidden": true,

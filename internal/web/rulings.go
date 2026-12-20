@@ -13,10 +13,14 @@ import (
 
 // ReviewPath is the path of the rulings review. Only a user with a rulings
 // role of the login service sees it.
-const ReviewPath = "/rulings/review"
+const ReviewPath = "/review"
+
+// ListPath is the address of the list of all rulings: the home page of
+// Codex, which the server serves from ReviewPath.
+const ListPath = "/"
 
 // ExportPath is the path of the Archon Arcana export of a page.
-const ExportPath = "/rulings/export"
+const ExportPath = "/export"
 
 // ExportView is the export of one Archon Arcana page.
 type ExportView struct {

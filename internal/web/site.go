@@ -61,10 +61,41 @@ var Site = func() *layout.Site {
 	return s
 }()
 
+// CodexSite is the frame of the Codex pages: the same files, with the Codex
+// name in the header.
+var CodexSite = func() *layout.Site {
+	s, err := kfui.NewSite(kfui.Site{
+		App:         kfui.Codex,
+		Static:      Static,
+		Title:       "Codex",
+		Description: "The KeyForge rulings, FAQ and commentary, and their review.",
+		Feedback:    true,
+		Styles:      []string{assets.PeekCSS, kfui.CardViewCSS, "css/app.css"},
+		Scripts:     []string{assets.Peek, "js/learn.js"},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	return s
+}()
+
 // WithFeedback returns a copy of Site with the feedback form on or off.
 func WithFeedback(on bool) *layout.Site {
 	s := *Site
 	s.Feedback = on
+
+	return &s
+}
+
+// siteFor is the frame of a page: Codex or learn.
+func siteFor(v PageView) *layout.Site {
+	if !v.Codex {
+		return WithFeedback(v.Feedback)
+	}
+
+	s := *CodexSite
+	s.Feedback = v.Feedback
 
 	return &s
 }

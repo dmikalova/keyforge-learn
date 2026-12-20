@@ -34,7 +34,7 @@ func reviewTabs(t Tabs) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = reviewTab(ReviewPath, "All rulings", t.Current == TabRulings).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = reviewTab(ListPath, "All rulings", t.Current == TabRulings).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

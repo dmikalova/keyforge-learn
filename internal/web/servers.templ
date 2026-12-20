@@ -4,7 +4,7 @@ package web
 // Only an admin sees the servers tab. A ruling page has no current tab.
 templ reviewTabs(t Tabs) {
 	<nav class="review-tabs" aria-label="Rulings pages">
-		@reviewTab(ReviewPath, "All rulings", t.Current == TabRulings)
+		@reviewTab(ListPath, "All rulings", t.Current == TabRulings)
 		if t.Review {
 			@reviewTab(QueuePath, "Review draft rulings", t.Current == TabQueue)
 		}

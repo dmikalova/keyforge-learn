@@ -231,7 +231,7 @@ func (s *Server) documentRoutes(mux *http.ServeMux) {
 
 // docInfo is the document of a review path: the segment after /rulings/.
 func docInfo(r *http.Request) rulings.DocumentInfo {
-	id, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/rulings/"), "/")
+	id, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, web.DocumentsPath+"/"), "/")
 	info, _ := rulings.DocumentByID(id)
 
 	return info

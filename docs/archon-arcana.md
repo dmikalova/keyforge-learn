@@ -29,7 +29,7 @@ MyWikis sends a script that opens a normal page to a browser challenge
 
 ## Read
 
-The export page (`/rulings/export/<page>`) reads the raw wikitext of the
+The export page (`/export/<page>` on Codex) reads the raw wikitext of the
 live page for its diff (`internal/server/aa.go`). It needs no sign-in. The
 server keeps each page for 2 minutes.
 
