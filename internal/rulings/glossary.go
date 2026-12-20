@@ -91,6 +91,52 @@ func AAPageOf(e MBREntry, pages map[string]string) string {
 	return pages[NormTitle(e.Title)]
 }
 
+// mbrSections are the Archon Arcana pages of the rulebook sections outside
+// the glossary that a glossary entry points to, by the normalized title.
+var mbrSections = map[string]string{
+	"turn sequence": "Turn",
+}
+
+// mdSeeOnly is a rulebook entry that only points to another entry.
+var mdSeeOnly = regexp.MustCompile(`^See \[([^\]]+)\]\([^)]*\)\.?$`)
+
+// CrossRefPattern matches the text of a ruling that only points to an
+// Archon Arcana page. Go and Postgres read it the same way.
+const CrossRefPattern = `^\s*See \[\[[^\]|]+(\|[^\]]+)?\]\]\.?\s*$`
+
+var crossRef = regexp.MustCompile(CrossRefPattern)
+
+// IsCrossRef reports whether the text of a ruling only points to an Archon
+// Arcana page. Such a rule needs no page of its own.
+func IsCrossRef(answer string) bool {
+	return crossRef.MatchString(answer)
+}
+
+// crossRefPage returns the Archon Arcana page that a "See X." entry points
+// to and the link text X, or "" if the entry is more or pages has no page.
+func crossRefPage(e MBREntry, pages map[string]string) (page, label string) {
+	m := mdSeeOnly.FindStringSubmatch(strings.TrimSpace(e.Body))
+	if m == nil {
+		return "", ""
+	}
+
+	label = m[1]
+	if p, ok := mbrSections[NormTitle(label)]; ok {
+		return pages[NormTitle(p)], label
+	}
+
+	return AAPageOf(MBREntry{Title: label, Kind: KindRule}, pages), label
+}
+
+// wikiLinkTo is a wiki link to a page with the given text.
+func wikiLinkTo(page, label string) string {
+	if page == label {
+		return "[[" + page + "]]"
+	}
+
+	return "[[" + page + "|" + label + "]]"
+}
+
 // GlossaryImports maps the glossary to rulings: each Archon Arcana page is a
 // rule (the timing chart a timing), each rulebook rule without a page a
 // kfc-rule, and each quick answer a kfc-quick. A page whose text differs from
@@ -113,13 +159,18 @@ func GlossaryImports(pages []GlossaryPage, mbr, quick []MBREntry) []Imported {
 			continue
 		}
 
+		answer := WikiFromMarkdown(e.Body)
+		if p, label := crossRefPage(e, titles); p != "" {
+			answer = "See " + wikiLinkTo(p, label) + "."
+		}
+
 		out = append(out, Imported{
 			ImportKey:  KeyKfcRule + ":" + e.ID,
 			Kind:       KindRule,
 			Authority:  AuthorityMBR,
 			Status:     StatusPublished,
 			MBRHeading: e.Title,
-			Revision:   Content{Question: e.Title, Answer: WikiFromMarkdown(e.Body)},
+			Revision:   Content{Question: e.Title, Answer: answer},
 		})
 	}
 

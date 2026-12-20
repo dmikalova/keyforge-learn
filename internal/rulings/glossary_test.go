@@ -16,6 +16,7 @@ func TestGlossaryImports(t *testing.T) {
 		},
 		{Title: TimingChart, Text: "__NOTOC__\n==Forge a Key==\n# Forge."},
 		{Title: "Accolade", Text: "An accolade."},
+		{Title: "Turn", Text: "A turn has five steps."},
 	}
 	mbr := []MBREntry{
 		{
@@ -31,6 +32,24 @@ func TestGlossaryImports(t *testing.T) {
 			Body:  "When you **fight**, the creatures deal damage to each other.\n",
 		},
 		{ID: "turn-sequence", Title: "Turn Sequence", Kind: KindRule, Body: "- Forge\n- Choose\n"},
+		{
+			ID:    "attack",
+			Title: "Attack, Attacker, Attacking",
+			Kind:  KindRule,
+			Body:  "See [Fight](/glossary#fight).\n",
+		},
+		{
+			ID:    "turn",
+			Title: "Turn Order",
+			Kind:  KindRule,
+			Body:  "See [Turn Sequence](/learn/your-turn).\n",
+		},
+		{
+			ID:    "nowhere",
+			Title: "Nowhere",
+			Kind:  KindRule,
+			Body:  "See [Somewhere](/glossary#somewhere).\n",
+		},
 		{
 			ID:    "timing-chart",
 			Title: "Timing Chart",
@@ -51,7 +70,7 @@ func TestGlossaryImports(t *testing.T) {
 		got[im.ImportKey] = im
 	}
 
-	if len(got) != 6 {
+	if len(got) != 10 {
 		t.Fatalf("imports = %d: %v", len(got), got)
 	}
 
@@ -82,6 +101,16 @@ func TestGlossaryImports(t *testing.T) {
 	if ts := got["kfc-rule:turn-sequence"]; ts.Kind != KindRule ||
 		ts.Revision.Answer != "* Forge\n* Choose" {
 		t.Errorf("turn sequence = %+v", ts)
+	}
+
+	for key, want := range map[string]string{
+		"kfc-rule:attack":  "See [[Fight]].",
+		"kfc-rule:turn":    "See [[Turn|Turn Sequence]].",
+		"kfc-rule:nowhere": "See [[Somewhere]].",
+	} {
+		if a := got[key].Revision.Answer; a != want {
+			t.Errorf("%s = %q, want %q", key, a, want)
+		}
 	}
 
 	if q := got["kfc-quick:1"]; q.Kind != KindQuick || q.Authority != AuthorityCommunity ||
@@ -134,5 +163,20 @@ func TestWikiFromMarkdown(t *testing.T) {
 
 	if got := WikiFromMarkdown(in); got != want {
 		t.Errorf("WikiFromMarkdown =\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestIsCrossRef(t *testing.T) {
+	for answer, want := range map[string]bool{
+		"See [[Fight]].":                      true,
+		"See [[Turn|Turn Sequence]].\n":       true,
+		"See [[Fight]]. It deals damage.":     false,
+		"See [[Fight]] and [[Turn]].":         false,
+		"A creature fights. See [[Fight]].":   false,
+		"See [https://example.com/ Example].": false,
+	} {
+		if got := IsCrossRef(answer); got != want {
+			t.Errorf("IsCrossRef(%q) = %v, want %v", answer, got, want)
+		}
 	}
 }

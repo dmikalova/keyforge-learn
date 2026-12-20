@@ -217,11 +217,15 @@ func TestStoreList(t *testing.T) {
 	ours := imported(KeyKfcRule+":leaves-play", "It leaves play.")
 	ours.Kind, ours.Authority = KindRule, AuthorityMBR
 
+	see := imported(KeyKfcRule+":attack", "See [[Fight|Fight]].")
+	see.Kind, see.Authority = KindRule, AuthorityMBR
+
 	_, err := s.Import(ctx, []Imported{
 		imported(PageFAQ+":0", "Yes.", "anger-brobnar"),
 		imported(PageFAQ+":1", "No."),
 		commentary,
 		ours,
+		see,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -173,6 +173,14 @@ var sectionKinds = map[string]string{
 	"APPENDIX: TIMING CHART": KindTiming,
 }
 
+// lostLines puts back the rulebook lines that the PDF conversion dropped.
+// Without the DRAWING CARDS heading, its text is a part of DRAW BONUS ICON.
+var lostLines = strings.NewReplacer(
+	"\n\ncard of their deck and add it to their hand.",
+	"\n\n## DRAWING CARDS\n\nEach time a player is instructed to draw a card, they take the top "+
+		"card of their deck and add it to their hand.",
+)
+
 // parseRulebook splits the glossary, the FAQs and the timing chart into
 // entries. Each "## " heading is one entry. The timing chart is one entry.
 func parseRulebook(src string) []rawEntry {
@@ -195,7 +203,7 @@ func parseRulebook(src string) []rawEntry {
 		body.Reset()
 	}
 
-	for line := range strings.SplitSeq(src, "\n") {
+	for line := range strings.SplitSeq(lostLines.Replace(src), "\n") {
 		if h, ok := strings.CutPrefix(line, "# "); ok {
 			flush()
 

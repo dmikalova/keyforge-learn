@@ -531,7 +531,8 @@ func (s *Store) List(ctx context.Context, f Filter) ([]Ruling, error) {
 	}
 
 	if f.NotOnAA {
-		where = append(where, "r.import_key LIKE "+arg(KeyKfcRule+":%"))
+		where = append(where, "r.import_key LIKE "+arg(KeyKfcRule+":%"),
+			"v.answer !~ "+arg(CrossRefPattern))
 	}
 
 	switch f.Reviews {

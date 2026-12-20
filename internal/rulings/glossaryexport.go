@@ -49,6 +49,10 @@ func GlossaryChanges(list []Ruling, pages map[string]string) []GlossaryChange {
 		ours := strings.TrimSpace(r.Latest.Answer)
 
 		if strings.HasPrefix(r.ImportKey, KeyKfcRule+":") {
+			if IsCrossRef(ours) {
+				continue
+			}
+
 			out = append(out, GlossaryChange{
 				RulingID: r.ID,
 				Title:    r.Latest.Question,

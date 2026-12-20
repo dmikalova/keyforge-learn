@@ -213,11 +213,15 @@ func glossaryImports(
 	})
 	gl := rulings.GlossaryImports(pages, rules, quick)
 
-	kfc, drafts := 0, 0
+	kfc, refs, drafts := 0, 0, 0
 
 	for _, im := range gl {
 		if strings.HasPrefix(im.ImportKey, rulings.KeyKfcRule+":") {
 			kfc++
+
+			if rulings.IsCrossRef(im.Revision.Answer) {
+				refs++
+			}
 		}
 
 		if im.Status == rulings.StatusDraft {
@@ -226,8 +230,8 @@ func glossaryImports(
 	}
 
 	_, _ = fmt.Fprintf(out, "%s: %d pages, %d drafts with the rulebook text, %d rulebook rules "+
-		"without a page, %d quick answers; %d of %d FAQs have a rulebook heading\n",
-		rulings.PageGlossary, len(pages), drafts, kfc, len(quick), placed, faqs)
+		"without a page (%d only point to one), %d quick answers; %d of %d FAQs have a rulebook heading\n",
+		rulings.PageGlossary, len(pages), drafts, kfc, refs, len(quick), placed, faqs)
 
 	return gl, pages, nil
 }

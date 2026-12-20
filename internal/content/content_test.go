@@ -104,3 +104,20 @@ func TestRulebookImagesBecomeLive(t *testing.T) {
 		t.Errorf("ready-and-exhausted = %s", h)
 	}
 }
+
+func TestRulebookDrawingCards(t *testing.T) {
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	d, ok := c.Entry("drawing-cards")
+	if !ok || !strings.HasPrefix(d.Text, "Each time a player is instructed to draw a card") {
+		t.Errorf("drawing-cards = %+v, %v", d.Text, ok)
+	}
+
+	b, ok := c.Entry("draw-bonus-icon")
+	if !ok || strings.Contains(b.Text, "draw a card") {
+		t.Errorf("draw-bonus-icon = %q, %v", b.Text, ok)
+	}
+}

@@ -39,6 +39,7 @@ func TestGlossaryChanges(t *testing.T) {
 		rule("3", KeyKfcRule+":leaves-play", "Leaves Play", "It leaves play."),
 		draft,
 		rule("5", PageGlossary+":Taunt", "Taunt", "No saved page."),
+		rule("6", KeyKfcRule+":attack", "Attack", "See [[Fight]]."),
 	}
 	pages := map[string]string{
 		PageGlossary + ":Elusive": "{{SEO}}\nThe Archon Arcana text.\n[[Category:Glossary]]",
