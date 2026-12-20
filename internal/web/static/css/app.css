@@ -2053,20 +2053,6 @@ ol.steps li::before {
   margin-top: 0.4rem;
 }
 
-.review-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 1rem 0;
-}
-
-.review-tabs a[aria-current],
-.review-exports a[aria-current] {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  border-color: transparent;
-}
-
 .server-list {
   padding: 0;
   list-style: none;
@@ -2082,15 +2068,6 @@ ol.steps li::before {
 
 .server-name {
   font-weight: 600;
-}
-
-.review-exports {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 1rem 0;
-  font-size: 0.9rem;
 }
 
 .export-label {

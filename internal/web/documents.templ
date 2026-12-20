@@ -1,6 +1,7 @@
 package web
 
 import (
+	"github.com/dmikalova/mklv-ui/layout"
 	"github.com/dmikalova/mklv-ui/icons"
 
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
@@ -30,14 +31,7 @@ templ DocPage(v PageView, d DocPageView) {
 
 // docTabs are the links between the pages of the document review.
 templ docTabs(info rulings.DocumentInfo, rights DocRights, current string) {
-	<nav class="review-tabs" aria-label={ info.Title + " pages" }>
-		@reviewTab(DocReviewPath(info.ID), "Suggestions and history", current == "review")
-		if rights.Suggest {
-			@reviewTab(DocReviewPath(info.ID)+"/edit", "Suggest an edit", current == "edit")
-		}
-		@reviewTab(DocReviewPath(info.ID)+"/export", "Export to Archon Arcana", current == "export")
-		<a class="button" href={ templ.SafeURL(Origin + DocPagePath(info.ID)) }>Published page</a>
-	</nav>
+	@layout.Tabs(docTabBar(info, rights, current))
 }
 
 // DocReviewPage lists the suggestions that wait and the history of a

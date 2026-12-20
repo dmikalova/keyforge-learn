@@ -1,6 +1,7 @@
 package web
 
 import (
+	"github.com/dmikalova/mklv-ui/layout"
 	"strings"
 
 	"github.com/dmikalova/login/client"
@@ -331,31 +332,7 @@ templ revisionBody(rev RevisionItem) {
 
 // exportLinks are the links to the export of each Archon Arcana page.
 templ exportLinks(current string) {
-	<nav class="review-exports" aria-label="Archon Arcana pages">
-		for _, p := range ExportPages {
-			<a
-				class="button"
-				href={ templ.SafeURL(ExportPath + "/" + p.Key) }
-				if p.Key == current {
-					aria-current="page"
-				}
-			>{ p.Name }</a>
-		}
-		<a
-			class="button"
-			href={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary) }
-			if current == rulings.PageGlossary {
-				aria-current="page"
-			}
-		>Glossary</a>
-		<a
-			class="button"
-			href={ templ.SafeURL(ExportPath + "/" + rulings.TimingChartPage.Key) }
-			if current == rulings.TimingChartPage.Key {
-				aria-current="page"
-			}
-		>Timing Chart</a>
-	</nav>
+	@layout.Tabs(exportTabBar(current))
 }
 
 // GlossaryExportPage shows the source of each glossary page that differs

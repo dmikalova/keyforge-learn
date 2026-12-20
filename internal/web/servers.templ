@@ -1,33 +1,11 @@
 package web
 
+import "github.com/dmikalova/mklv-ui/layout"
+
 // reviewTabs are the tabs of the rulings pages, at the top of each one.
 // Only an admin sees the servers tab. A ruling page has no current tab.
 templ reviewTabs(t Tabs) {
-	<nav class="review-tabs" aria-label="Rulings pages">
-		@reviewTab(ListPath, "All rulings", t.Current == TabRulings)
-		if t.Review {
-			@reviewTab(QueuePath, "Review draft rulings", t.Current == TabQueue)
-		}
-		if t.Propose {
-			@reviewTab(NewRulingPath, "New proposal", t.Current == TabNew)
-		}
-		@reviewTab(ExportPath+"/"+ExportPages[0].Key, "Export", t.Current == TabExport)
-		@reviewTab(TimingChartReviewPath, "Comprehensive Timing Chart", t.Current == TabDocument)
-		if t.Admin {
-			@reviewTab(ServersPath, "Discord servers", t.Current == TabServers)
-		}
-		<a class="button" href="https://keyforging.com/mrb" rel="noopener" target="_blank">Master Rulebook<span class="mk-sr"> (opens in a new tab)</span></a>
-	</nav>
-}
-
-templ reviewTab(href, label string, current bool) {
-	<a
-		class="button"
-		href={ templ.SafeURL(href) }
-		if current {
-			aria-current="page"
-		}
-	>{ label }</a>
+	@layout.Tabs(codexTabBar(t))
 }
 
 // ServersPage lists the Discord servers of the bot, with the switch of the
