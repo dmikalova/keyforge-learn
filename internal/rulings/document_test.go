@@ -197,7 +197,7 @@ func TestDocWikitext(t *testing.T) {
 	for _, want := range []string{
 		"== § 4 — Play a Card (P) ==",
 		"=== § 4.1— Enter Play / Put Into Play (PU) ===",
-		`<span id="P1a"></span>'''P1a: Repeat Eligibility Check (“The Mimicry Clause”)'''<br>`,
+		"<span id=\"P1a\"></span>'''P1a: Repeat Eligibility Check (“The Mimicry Clause”)'''\n\n",
 		"[[#§ 2 — Forge a Key (K)|§ 2 — Forge a Key (K)]]",
 		"* '''Sequence:''' The series of timing points for any given game event process.<br>(''ex.",
 		"[https://discord.gg/rpqr5h7QN3 KeyChain Discord server]",
@@ -206,6 +206,10 @@ func TestDocWikitext(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("the wikitext has no %q", want)
 		}
+	}
+
+	if strings.Contains(got, "'''<br>\n") {
+		t.Error("a paragraph line ends in <br>")
 	}
 
 	if strings.Contains(got, "= Comprehensive Timing Chart =") {

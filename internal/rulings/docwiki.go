@@ -177,7 +177,16 @@ func (w wikiWriter) block(n ast.Node, prefix string) string {
 	case *ast.Heading:
 		eq := strings.Repeat("=", t.Level)
 		return eq + " " + w.inlines(t) + " " + eq
-	case *ast.Paragraph, *ast.TextBlock:
+	case *ast.Paragraph:
+		// Each line of a paragraph is its own wiki paragraph, as on the page:
+		// no <br> in the source.
+		lines := strings.Split(w.inlines(t), "<br>\n")
+		for i, l := range lines {
+			lines[i] = lineStart(strings.TrimSpace(l))
+		}
+
+		return strings.Join(lines, "\n\n")
+	case *ast.TextBlock:
 		return lineStart(w.inlines(t))
 	case *ast.ThematicBreak:
 		return "----"
