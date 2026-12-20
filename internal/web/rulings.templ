@@ -269,7 +269,10 @@ templ cardImages(cs []CardRef) {
 }
 
 templ revisionBody(rev RevisionItem) {
-	if rev.Question != "" {
+	if rev.Term {
+		<p class="ruling-q"><strong>{ rev.Question }</strong></p>
+		<p class="ruling-a">{ rev.Answer }</p>
+	} else if rev.Question != "" {
 		<p class="ruling-q"><strong>Q:</strong> { rev.Question }</p>
 		if rev.Answer != "" {
 			<p class="ruling-a"><strong>A:</strong> { rev.Answer }</p>

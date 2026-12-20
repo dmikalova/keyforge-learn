@@ -31,6 +31,10 @@ func codexTabBar(t Tabs) layout.TabBar {
 		tab(TimingChartReviewPath, "Comprehensive Timing Chart", TabDocument),
 	)
 
+	if t.Agentic {
+		b.Tabs = append(b.Tabs, tab(AgenticPath, "Agentic proposals", TabAgentic))
+	}
+
 	if t.Admin {
 		b.Tabs = append(b.Tabs, tab(ServersPath, "Discord servers", TabServers))
 	}

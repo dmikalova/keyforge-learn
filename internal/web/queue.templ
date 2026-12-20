@@ -252,13 +252,13 @@ templ editForm(r RulingItem, from string, open, merges bool) {
 		<input type="hidden" name="from" value={ from }/>
 		if hasQuestion(r) {
 			<label>
-				Question
+				{ questionLabel(r.Kind) }
 				<textarea name="question" rows="3" required>{ r.Latest.RawQuestion }</textarea>
 			</label>
 		}
 		<label>
 			if hasQuestion(r) {
-				Answer
+				{ answerLabel(r.Kind) }
 			} else {
 				Text
 			}
@@ -403,7 +403,10 @@ templ history(h []HistoryEntry) {
 
 // historyDiff shows the word changes of a revision from the one before.
 templ historyDiff(e HistoryEntry) {
-	if rulings.Changed(e.QuestionDiff) || e.Rev.Question != "" {
+	if e.Rev.Term {
+		<p class="ruling-q"><strong>@diffText(e.QuestionDiff)</strong></p>
+		<p class="ruling-a">@diffText(e.AnswerDiff)</p>
+	} else if rulings.Changed(e.QuestionDiff) || e.Rev.Question != "" {
 		<p class="ruling-q"><strong>Q:</strong> @diffText(e.QuestionDiff)</p>
 		<p class="ruling-a"><strong>A:</strong> @diffText(e.AnswerDiff)</p>
 	} else {

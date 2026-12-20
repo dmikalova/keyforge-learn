@@ -1,0 +1,80 @@
+package web
+
+import (
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
+)
+
+// AgenticPage lists the open agentic proposals by review. Only the agentic
+// role sees them, until a promotion sends one to the reviewers.
+templ AgenticPage(v PageView, a AgenticView) {
+	@page(v) {
+		<div class="review">
+			@reviewTabs(a.Tabs)
+			<h1>Agentic proposals</h1>
+			<p>
+				An agent wrote these proposals. Nobody else sees them. Promote a proposal to send it to the reviewers as your proposal, or discard it.
+			</p>
+			@notices(a.Error, a.Done)
+			if !a.Promoter {
+				<p class="review-notice" role="status">You can discard proposals. A promotion needs the judge or the editor role.</p>
+			}
+			if len(a.Batches) == 0 {
+				<p>No open proposals. Import a review with <code>cmd/agentic-import</code>.</p>
+			}
+			for _, b := range a.Batches {
+				<section class="agentic-batch">
+					<h2>{ b.Name } <span class="small muted">{ itoa(len(b.Items)) } open</span></h2>
+					for _, it := range b.Items {
+						@agenticItem(it, a.Promoter)
+					}
+				</section>
+			}
+		</div>
+	}
+}
+
+templ agenticItem(it AgenticItem, promoter bool) {
+	<article class="agentic-item">
+		<header class="agentic-head">
+			<span class="tag">{ agenticChange(it.Change) }</span>
+			if it.Change == rulings.ChangeNew {
+				<span class="tag">{ rulingKindLabel(it.Kind) }</span>
+			} else {
+				<a href={ templ.SafeURL(ReviewPath + "/" + it.RulingID) }>{ it.Title }</a>
+				<span class="tag">{ rulingKindLabel(it.RulingKind) }</span>
+			}
+			if it.Stale() {
+				<span class="tag status-tag status-withdrawn">Stale: the ruling changed</span>
+			}
+		</header>
+		<p class="agentic-note">{ it.Note }</p>
+		switch it.Change {
+			case rulings.ChangeNew:
+				<dl class="agentic-text">
+					<dt>{ questionLabel(it.Kind) }</dt>
+					<dd>{ it.Question }</dd>
+					<dt>{ answerLabel(it.Kind) }</dt>
+					<dd class="pre-line">{ it.Answer }</dd>
+				</dl>
+			case rulings.ChangeWording:
+				<dl class="agentic-text">
+					if rulings.Changed(it.QuestionDiff) {
+						<dt>{ questionLabel(it.RulingKind) }</dt>
+						<dd>@diffText(it.QuestionDiff)</dd>
+					}
+					<dt>{ answerLabel(it.RulingKind) }</dt>
+					<dd class="pre-line">@diffText(it.AnswerDiff)</dd>
+				</dl>
+		}
+		<div class="agentic-actions">
+			if promoter && !it.Stale() {
+				<form method="post" action={ templ.SafeURL(AgenticPath + "/" + it.ID + "/promote") }>
+					<button type="submit" class="button primary">Promote</button>
+				</form>
+			}
+			<form method="post" action={ templ.SafeURL(AgenticPath + "/" + it.ID + "/discard") }>
+				<button type="submit" class="button">Discard</button>
+			</form>
+		</div>
+	</article>
+}

@@ -33,6 +33,8 @@ type Tabs struct {
 	// Review shows the queue to a judge or an editor, and Propose the new
 	// proposal form to them and to a proposer.
 	Review, Propose bool
+	// Agentic shows the agentic proposals to the agentic role.
+	Agentic bool
 }
 
 // The tabs of the rulings pages.
@@ -42,4 +44,5 @@ const (
 	TabExport  = "export"
 	TabNew     = "new"
 	TabServers = "servers"
+	TabAgentic = "agentic"
 )

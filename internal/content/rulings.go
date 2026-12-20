@@ -318,12 +318,27 @@ func RulebookEntries() (mbr, quick []rulings.MBREntry, err error) {
 		return nil, nil, err
 	}
 
+	for _, r := range parseQuick(string(qb)) {
+		quick = append(
+			quick,
+			rulings.MBREntry{ID: r.id, Title: r.title, Kind: rulings.KindQuick, Body: r.body},
+		)
+	}
+
+	return ParseRulebook(string(rb)), quick, nil
+}
+
+// ParseRulebook returns the glossary, FAQ headings and timing chart of a
+// rulebook in the Markdown form of rulebook.md.
+func ParseRulebook(md string) []rulings.MBREntry {
 	kinds := map[string]string{
 		KindRule: rulings.KindRule, KindTiming: rulings.KindTiming,
 		KindFAQ: rulings.KindFAQ, KindCardFAQ: rulings.KindFAQ,
 	}
 
-	for _, r := range parseRulebook(string(rb)) {
+	var mbr []rulings.MBREntry
+
+	for _, r := range parseRulebook(md) {
 		e := rulings.MBREntry{ID: slug(r.title), Title: r.title, Kind: kinds[r.kind], Body: r.body}
 
 		switch r.kind {
@@ -336,12 +351,5 @@ func RulebookEntries() (mbr, quick []rulings.MBREntry, err error) {
 		mbr = append(mbr, e)
 	}
 
-	for _, r := range parseQuick(string(qb)) {
-		quick = append(
-			quick,
-			rulings.MBREntry{ID: r.id, Title: r.title, Kind: rulings.KindQuick, Body: r.body},
-		)
-	}
-
-	return mbr, quick, nil
+	return mbr
 }

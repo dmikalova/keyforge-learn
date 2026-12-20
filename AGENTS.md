@@ -87,6 +87,10 @@ stub in `accountStubs` for a new live URL of a page.
   publishes or rejects one. An agentic revision is only for
   `rulings-agentic` until that role sends it to the reviewers. The server
   writes the seed (`internal/rulings/seed/`) into an empty document at start.
+- **Keep agentic ruling proposals in `agentic_proposals`.** No other
+  ruling query reads that table, so the list, the queue, Discord and the bot
+  never see them. A promotion on `/agentic` writes a normal proposal as the
+  promoter. See [docs/agentic-reviews.md](docs/agentic-reviews.md).
 - **Read Archon Arcana as raw wikitext.** A normal page sends a script to a
   bot challenge. The API is at `/w139/api.php`. See
   [docs/archon-arcana.md](docs/archon-arcana.md) for the addresses and the

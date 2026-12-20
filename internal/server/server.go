@@ -217,6 +217,7 @@ func (s *Server) Handler() http.Handler {
 
 	s.reviewRoutes(mux)
 	s.documentRoutes(mux)
+	s.agenticRoutes(mux)
 	s.accountDataRoutes(mux)
 	mux.HandleFunc("GET "+web.CardNamesPath, s.cardNames)
 	s.botRoutes(mux)

@@ -633,3 +633,127 @@ table "document_decisions" {
     expr = "verdict IN ('publish', 'reject', 'withdraw', 'promote')"
   }
 }
+
+// The proposals that an agent wrote, from cmd/agentic-import. Only the
+// agentic role sees them. A promotion makes the proposal a normal ruling
+// revision for the reviewers; the other ruling queries never read this table.
+table "agentic_proposals" {
+  schema = schema.keyforge_learn
+
+  column "id" {
+    type    = uuid
+    null    = false
+    default = sql("gen_random_uuid()")
+  }
+
+  // The review that wrote the proposal, such as "rulebook v18.5".
+  column "batch" {
+    type = text
+    null = false
+  }
+
+  // new: a new ruling. wording: new text for a ruling. flag: a note that
+  // brings a published ruling up for review.
+  column "change" {
+    type = text
+    null = false
+  }
+
+  // The ruling that a wording or a flag changes. NULL for a new ruling.
+  column "ruling_id" {
+    type = uuid
+    null = true
+  }
+
+  // The revision of the ruling that the agent read. A newer revision makes
+  // the proposal stale.
+  column "base" {
+    type = integer
+    null = true
+  }
+
+  // The kind of a new ruling, such as "rule".
+  column "kind" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  column "question" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  column "answer" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  // The reason for the proposal, for the reviewers.
+  column "note" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  // Dataset card IDs of a new ruling.
+  column "cards" {
+    type    = sql("text[]")
+    null    = false
+    default = sql("'{}'::text[]")
+  }
+
+  // open, promoted or discarded.
+  column "status" {
+    type    = text
+    null    = false
+    default = "open"
+  }
+
+  // The ruling that the promotion made or changed.
+  column "result_id" {
+    type = uuid
+    null = true
+  }
+
+  column "decider_name" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  column "decided_at" {
+    type = timestamptz
+    null = true
+  }
+
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.id]
+  }
+
+  foreign_key "agentic_proposals_ruling_fk" {
+    columns     = [column.ruling_id]
+    ref_columns = [table.rulings.column.id]
+    on_delete   = CASCADE
+  }
+
+  index "agentic_proposals_status" {
+    columns = [column.status]
+  }
+
+  check "agentic_proposals_change" {
+    expr = "change IN ('new', 'wording', 'flag')"
+  }
+
+  check "agentic_proposals_status" {
+    expr = "status IN ('open', 'promoted', 'discarded')"
+  }
+}

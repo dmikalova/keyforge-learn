@@ -664,6 +664,9 @@ type RevisionItem struct {
 	RawSource   string
 	// DuplicateOf is the original ruling of a duplicate proposal.
 	DuplicateOf string
+	// Term is a glossary rule: the question is the name of the rule and
+	// the answer is its definition, not a question and an answer.
+	Term bool
 }
 
 // ReviewList is the list page of the review.
@@ -739,7 +742,7 @@ func NewRulingItem(r rulings.Ruling, snap *cards.Snapshot) RulingItem {
 		ImportKey: r.ImportKey,
 		Revisions: r.Revisions,
 		Editors:   r.Editors,
-		Latest:    NewRevisionItem(r.Latest, snap),
+		Latest:    termItem(NewRevisionItem(r.Latest, snap), r.Kind),
 		Origin: OriginItem{
 			Title:      r.Origin.Title,
 			URL:        r.Origin.URL,
@@ -847,7 +850,7 @@ func NewHistory(
 	out := make([]HistoryEntry, 0, len(revs)+len(dups))
 
 	for i, v := range revs {
-		e := HistoryEntry{Rev: NewRevisionItem(v, snap), at: v.CreatedAt}
+		e := HistoryEntry{Rev: termItem(NewRevisionItem(v, snap), ru.Kind), at: v.CreatedAt}
 
 		if i+1 < len(revs) {
 			prev := revs[i+1]
@@ -877,7 +880,12 @@ func NewHistory(
 		d := &dups[i]
 
 		out = append(out, HistoryEntry{
-			Rev: NewRevisionItem(d.Latest, snap), Duplicate: d.ID, at: d.UpdatedAt,
+			Rev: termItem(
+				NewRevisionItem(d.Latest, snap),
+				d.Kind,
+			),
+			Duplicate: d.ID,
+			at:        d.UpdatedAt,
 		})
 	}
 
@@ -920,6 +928,34 @@ func lines(s string) []string {
 	}
 
 	return out
+}
+
+// IsTerm reports whether a kind of ruling is a glossary rule: a name and
+// its definition.
+func IsTerm(kind string) bool {
+	return kind == rulings.KindRule || kind == rulings.KindTiming
+}
+
+func termItem(it RevisionItem, kind string) RevisionItem {
+	it.Term = IsTerm(kind)
+
+	return it
+}
+
+func questionLabel(kind string) string {
+	if IsTerm(kind) {
+		return "Term"
+	}
+
+	return "Question"
+}
+
+func answerLabel(kind string) string {
+	if IsTerm(kind) {
+		return "Definition"
+	}
+
+	return "Answer"
 }
 
 // NewRevisionItem makes the view of a revision, with the wikitext as plain

@@ -2577,3 +2577,31 @@ ol.steps li::before {
   gap: 0.5rem;
   align-items: center;
 }
+
+.agentic-batch {
+  margin-top: 1.5rem;
+}
+
+.agentic-item {
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.agentic-head,
+.agentic-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.agentic-text dd {
+  margin: 0 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.agentic-text dt {
+  font-weight: 600;
+}

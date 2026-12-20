@@ -146,6 +146,7 @@ func tabs(r *http.Request, current string) web.Tabs {
 		Admin:   u != nil && u.Admin,
 		Review:  canReview(r),
 		Propose: canPropose(r),
+		Agentic: u.HasRole(client.RoleRulingsAgentic),
 	}
 }
 
