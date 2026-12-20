@@ -191,13 +191,13 @@ func TestTimingPointCode(t *testing.T) {
 }
 
 func TestDocWikitext(t *testing.T) {
-	info, _ := DocumentByID(DocTimingChart)
-	got := DocWikitext(info, TimingChartSeed)
+	got := DocWikitext(TimingChartSeed)
 
 	for _, want := range []string{
 		"== § 4 — Play a Card (P) ==",
 		"=== § 4.1— Enter Play / Put Into Play (PU) ===",
-		"<span id=\"P1a\"></span>'''P1a: Repeat Eligibility Check (“The Mimicry Clause”)'''\n\n",
+		"\n::<span id=\"P1a\"></span>'''P1a: Repeat Eligibility Check (“The Mimicry Clause”)'''\n\n",
+		"\n:<span id=\"T1\"></span>'''T1: New Turn'''\n\n::It is considered to be a new turn,",
 		"[[#§ 2 — Forge a Key (K)|§ 2 — Forge a Key (K)]]",
 		"* '''Sequence:''' The series of timing points for any given game event process.<br>(''ex.",
 		"[https://discord.gg/rpqr5h7QN3 KeyChain Discord server]",
@@ -214,6 +214,14 @@ func TestDocWikitext(t *testing.T) {
 
 	if strings.Contains(got, "= Comprehensive Timing Chart =") {
 		t.Error("the wikitext has the page title as a heading")
+	}
+
+	if !strings.HasPrefix(got, "== Overview ==\n") {
+		t.Errorf("the wikitext does not start at the first section: %.80q", got)
+	}
+
+	if strings.Contains(got, "\n:This document is created") {
+		t.Error("the overview text is indented")
 	}
 
 	for line := range strings.SplitSeq(got, "\n") {
@@ -234,7 +242,7 @@ func TestEscapeWiki(t *testing.T) {
 
 func TestDocWikitextNotes(t *testing.T) {
 	md := "# T\n\n## A\n\n**P1: Play**[^why] again[^why] and [Ghostly Hand](ruling:Ghostly_Hand).\n\n[^why]: See [the FAQ](ruling:Library_Access).\n"
-	got := DocWikitext(DocumentInfo{Title: "T"}, md)
+	got := DocWikitext(md)
 
 	for _, want := range []string{
 		`<ref name="n1">See [[Library Access|the FAQ]].</ref>`,

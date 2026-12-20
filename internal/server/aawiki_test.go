@@ -118,6 +118,8 @@ func TestMediaWikiSave(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+
 		switch {
 		case r.Form.Get("meta") == "tokens":
 			kind := r.Form.Get("type")
@@ -168,6 +170,83 @@ func TestMediaWikiSave(t *testing.T) {
 	if edit.Get("text") != "Old text and new" || edit.Get("basetimestamp") != "T1" ||
 		edit.Get("token") != "t-csrf" || edit.Get("nocreate") != "1" {
 		t.Errorf("edit: %v", edit)
+	}
+}
+
+func TestMediaWikiErrorPage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+		_, _ = io.WriteString(w, "<br />\n<b>Fatal error</b>: Uncaught Exception")
+	}))
+	defer srv.Close()
+
+	w := &mediaWiki{api: srv.URL, user: "U@B", password: "p"}
+
+	err := w.Save(
+		context.Background(),
+		"Page",
+		"",
+		"s",
+		func(string) (string, error) { return "", nil },
+	)
+	if !errors.Is(err, errNotAPI) || !strings.Contains(err.Error(), `"text/html; charset=UTF-8"`) {
+		t.Errorf("error page: %v", err)
+	}
+}
+
+func TestMediaWikiMovedAPI(t *testing.T) {
+	var calls []string
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls = append(calls, r.URL.Path)
+		_ = r.ParseForm()
+
+		switch r.URL.Path {
+		case "/w139/api.php":
+			w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+			_, _ = io.WriteString(w, "<b>Fatal error</b>")
+		case "/w143/api.php":
+			w.Header().Set("Content-Type", "application/json")
+
+			if r.Form.Get("meta") == "tokens" {
+				_, _ = io.WriteString(w, `{"query":{"tokens":{"logintoken":"t"}}}`)
+
+				return
+			}
+
+			_, _ = io.WriteString(w, `{"login":{"result":"Success"}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	w := &mediaWiki{
+		api:      srv.URL + "/w139/api.php",
+		user:     "U@B",
+		password: "p",
+		candidates: []string{
+			srv.URL + "/w140/api.php",
+			srv.URL + "/w143/api.php",
+			srv.URL + "/w144/api.php",
+		},
+	}
+
+	if _, err := w.session(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if w.api != srv.URL+"/w143/api.php" {
+		t.Errorf("api = %s", w.api)
+	}
+
+	calls = nil
+
+	if _, err := w.session(
+		context.Background(),
+	); err != nil || len(calls) != 2 ||
+		calls[0] != "/w143/api.php" {
+		t.Errorf("second session: %v %v", err, calls)
 	}
 }
 

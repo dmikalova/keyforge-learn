@@ -12,6 +12,7 @@ import (
 	"net/http/cookiejar"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -42,15 +43,35 @@ func LiveSum(text string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// aaAPI is the API of Archon Arcana. Its script path is /w139.
-const aaAPI = "https://www.archonarcana.com/w139/api.php"
+// MyWikis puts the MediaWiki version in the script path of Archon Arcana, so
+// an upgrade moves the API: /w139 became /w143 with MediaWiki 1.43. The old
+// path then answers a PHP error page. No address outside the bot challenge
+// names the script path, so the writer looks for it from aaVersion up.
+const (
+	aaVersion = 143
+	aaProbes  = 20
+)
+
+// aaAPIAt is the API address of Archon Arcana for a MediaWiki version.
+func aaAPIAt(version int) string {
+	return fmt.Sprintf("https://www.archonarcana.com/w%d/api.php", version)
+}
+
+// errNotAPI is an answer that is not an API answer, such as the error page
+// of an old script path.
+var errNotAPI = errors.New("the answer is not from the wiki API")
 
 // mediaWiki saves pages through the MediaWiki API with a bot password: a
 // login name of the form User@BotName.
 type mediaWiki struct {
-	api      string
 	user     string
 	password string
+	// candidates are the API addresses to try when the API moved, newest
+	// version last. None means a fixed API.
+	candidates []string
+
+	mu  sync.Mutex
+	api string
 }
 
 // NewAAWiki returns the Archon Arcana writer for a bot password, or nil
@@ -60,13 +81,65 @@ func NewAAWiki(user, password string) AAWiki {
 		return nil
 	}
 
-	return &mediaWiki{api: aaAPI, user: user, password: password}
+	w := &mediaWiki{api: aaAPIAt(aaVersion), user: user, password: password}
+	for v := aaVersion + 1; v <= aaVersion+aaProbes; v++ {
+		w.candidates = append(w.candidates, aaAPIAt(v))
+	}
+
+	return w
 }
 
 // wikiSession is one sign-in to the wiki.
 type wikiSession struct {
-	w *mediaWiki
-	c *http.Client
+	w   *mediaWiki
+	c   *http.Client
+	api string
+}
+
+// session starts a sign-in on the API that answers. When the known API
+// answers no API answer, it tries the newer script paths and keeps the
+// first that signs in.
+func (w *mediaWiki) session(ctx context.Context) (wikiSession, error) {
+	w.mu.Lock()
+	api := w.api
+	w.mu.Unlock()
+
+	s, err := w.signIn(ctx, api)
+	if !errors.Is(err, errNotAPI) {
+		return s, err
+	}
+
+	for _, next := range w.candidates {
+		if next == api {
+			continue
+		}
+
+		s, nerr := w.signIn(ctx, next)
+		if errors.Is(nerr, errNotAPI) {
+			continue
+		}
+
+		if nerr == nil {
+			w.mu.Lock()
+			w.api = next
+			w.mu.Unlock()
+		}
+
+		return s, nerr
+	}
+
+	return wikiSession{}, err
+}
+
+func (w *mediaWiki) signIn(ctx context.Context, api string) (wikiSession, error) {
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		return wikiSession{}, fmt.Errorf("make the cookie jar: %w", err)
+	}
+
+	s := wikiSession{w: w, c: &http.Client{Jar: jar, Timeout: 30 * time.Second}, api: api}
+
+	return s, s.login(ctx)
 }
 
 func (w *mediaWiki) Save(
@@ -74,14 +147,8 @@ func (w *mediaWiki) Save(
 	title, expect, summary string,
 	build func(live string) (string, error),
 ) error {
-	jar, err := cookiejar.New(nil)
+	s, err := w.session(ctx)
 	if err != nil {
-		return fmt.Errorf("make the cookie jar: %w", err)
-	}
-
-	s := wikiSession{w: w, c: &http.Client{Jar: jar, Timeout: 30 * time.Second}}
-
-	if err := s.login(ctx); err != nil {
 		return err
 	}
 
@@ -113,7 +180,7 @@ func (s wikiSession) call(ctx context.Context, q, form url.Values, out any) erro
 		method, body = http.MethodPost, strings.NewReader(form.Encode())
 	}
 
-	req, err := http.NewRequestWithContext(ctx, method, s.w.api+"?"+q.Encode(), body)
+	req, err := http.NewRequestWithContext(ctx, method, s.api+"?"+q.Encode(), body)
 	if err != nil {
 		return fmt.Errorf("make the request: %w", err)
 	}
@@ -130,6 +197,13 @@ func (s wikiSession) call(ctx context.Context, q, form url.Values, out any) erro
 	}
 
 	defer func() { _ = resp.Body.Close() }()
+
+	// An old script path answers a PHP error page, with status 200 or 500,
+	// and a missing one answers 404.
+	ct := resp.Header.Get("Content-Type")
+	if !strings.Contains(ct, "json") {
+		return fmt.Errorf("%w: %s: status %d, %q", errNotAPI, s.api, resp.StatusCode, ct)
+	}
 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("call the wiki: status %d", resp.StatusCode)

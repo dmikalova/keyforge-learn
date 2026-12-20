@@ -92,7 +92,8 @@ stub in `accountStubs` for a new live URL of a page.
   never see them. A promotion on `/agentic` writes a normal proposal as the
   promoter. See [docs/agentic-reviews.md](docs/agentic-reviews.md).
 - **Read Archon Arcana as raw wikitext.** A normal page sends a script to a
-  bot challenge. The API is at `/w139/api.php`. See
+  bot challenge. The API is at `/w143/api.php`; the save finds a newer
+  `/wNNN` path itself after a MediaWiki upgrade. See
   [docs/archon-arcana.md](docs/archon-arcana.md) for the addresses and the
   bot account.
 - **Keep the FAQ of the master rulebook word for word.** A ruling with the

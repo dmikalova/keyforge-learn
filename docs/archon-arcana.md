@@ -9,11 +9,18 @@ export reads the AA pages, and it can save them with the bot account.
 | --- | --- |
 | Page | `https://www.archonarcana.com/wiki/<Title>` |
 | Raw wikitext | `https://www.archonarcana.com/wiki/<Title>?action=raw` |
-| API | `https://www.archonarcana.com/w139/api.php` |
+| API | `https://www.archonarcana.com/w143/api.php` |
 | Entry points | `https://www.archonarcana.com/wiki/Special:Version` |
 
-- The script path is `/w139`, not the usual `/w`. `/api.php`, `/w/api.php`
+- The script path is `/w143`, not the usual `/w`. `/api.php`, `/w/api.php`
   and `/wiki/api.php` do not work.
+- MyWikis puts the MediaWiki version in the script path. On 2026-12-20 the
+  upgrade to MediaWiki 1.43 moved the API from `/w139` to `/w143`. The old
+  path then answered a PHP error page with status 200.
+- No address outside the bot challenge names the script path. So the save
+  finds it: if the API answers no JSON, it tries `/w144` to `/w163` and keeps
+  the first path that signs in. After an upgrade, set `aaVersion` in
+  `internal/server/aawiki.go` to the new version.
 - `index.php?title=...` goes to the front page and loses the query. Use the
   `/wiki/<Title>` form.
 
@@ -72,7 +79,7 @@ cd ~/Code/github.com/dmikalova/infrastructure && \
 S=secrets/archon-arcana.sops.json && \
 AA_USER=$(sops -d --extract '["BOT_USERNAME"]' "$S") && \
 AA_PASS=$(sops -d --extract '["BOT_PASSWORD"]' "$S") && \
-J=$(mktemp) && A='https://www.archonarcana.com/w139/api.php' && \
+J=$(mktemp) && A='https://www.archonarcana.com/w143/api.php' && \
 T=$(curl -s -c "$J" -b "$J" "$A?action=query&meta=tokens&type=login&format=json" | jq -r .query.tokens.logintoken) && \
 curl -s -c "$J" -b "$J" --data-urlencode "lgname=$AA_USER" --data-urlencode "lgpassword=$AA_PASS" \
   --data-urlencode "lgtoken=$T" "$A?action=login&format=json" | jq -c '.login | {result, reason}' && \

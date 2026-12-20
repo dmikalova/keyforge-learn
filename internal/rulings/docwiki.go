@@ -111,7 +111,7 @@ func NodeText(n ast.Node, src []byte) string {
 // DocWikitext writes a document as the wikitext of its Archon Arcana page.
 // The # title is the page title, so it is left out. Each bold timing point
 // label gets an anchor with its code, such as #P1a.
-func DocWikitext(info DocumentInfo, md string) string {
+func DocWikitext(md string) string {
 	src := []byte(md)
 	doc := DocMarkdown.Parser().Parse(text.NewReader(src))
 
@@ -138,26 +138,77 @@ func DocWikitext(info DocumentInfo, md string) string {
 		return ast.WalkContinue, nil
 	})
 
-	var b strings.Builder
+	var (
+		b     strings.Builder
+		point int
+	)
 
-	b.WriteString("<!-- This page is an export of codex.keyforge.cards, where the " + info.Title +
-		" is edited and reviewed. An edit here is overwritten by the next export: " +
-		"suggest the edit on codex.keyforge.cards. -->\n")
-
-	for c := doc.FirstChild(); c != nil; c = c.NextSibling() {
-		if h, ok := c.(*ast.Heading); ok && h.Level == 1 {
-			continue
+	// The wiki page starts at the first section: the wiki shows the title,
+	// and the byline above the first section is not on the AA page.
+	c := doc.FirstChild()
+	for c != nil {
+		if h, ok := c.(*ast.Heading); ok && h.Level > 1 {
+			break
 		}
 
-		block := w.block(c, "")
+		c = c.NextSibling()
+	}
+
+	for ; c != nil; c = c.NextSibling() {
+		block := w.indented(c, &point)
 		if block != "" {
-			b.WriteString("\n")
 			b.WriteString(block)
-			b.WriteString("\n")
+			b.WriteString("\n\n")
 		}
 	}
 
-	return b.String()
+	return strings.TrimRight(b.String(), "\n") + "\n"
+}
+
+// PointLevel is the indent level of a timing point: 1 for a point such as
+// T3, 2 for a subpoint such as T3a.
+func PointLevel(code string) int {
+	if code != "" && unicode.IsLower(rune(code[len(code)-1])) {
+		return 2
+	}
+
+	return 1
+}
+
+// labelLine matches a wiki line that starts with a timing point label.
+var labelLine = regexp.MustCompile(`^<span id="([A-Za-z0-9]+)"></span>'''`)
+
+// indented writes one top-level block with the indents of the Codex page:
+// a timing point by its level, and the text under a point one step more.
+// point is the level of the current timing point, 0 for none.
+func (w wikiWriter) indented(n ast.Node, point *int) string {
+	switch t := n.(type) {
+	case *ast.Heading, *ast.ThematicBreak, *east.FootnoteList:
+		*point = 0
+	case *ast.Paragraph:
+		lines := strings.Split(w.inlines(t), "<br>\n")
+		for i, l := range lines {
+			l = lineStart(strings.TrimSpace(l))
+
+			level := 0
+			if m := labelLine.FindStringSubmatch(l); m != nil {
+				level = PointLevel(m[1])
+				*point = level
+			} else if *point > 0 {
+				level = *point + 1
+			}
+
+			lines[i] = strings.Repeat(":", level) + l
+		}
+
+		return strings.Join(lines, "\n\n")
+	case *ast.List:
+		if *point > 0 {
+			return w.block(n, strings.Repeat(":", *point+1))
+		}
+	}
+
+	return w.block(n, "")
 }
 
 type wikiWriter struct {

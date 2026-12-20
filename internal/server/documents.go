@@ -596,7 +596,7 @@ func (s *Server) docExport(w http.ResponseWriter, r *http.Request) {
 	page := d.Info.AAPage()
 	view := web.DocExportView{
 		Tabs: docTabs(r), Info: d.Info, Published: cur.Number,
-		Text:    rulings.DocWikitext(d.Info, cur.Body),
+		Text:    rulings.DocWikitext(cur.Body),
 		EditURL: page.EditURL(), PageURL: page.URL(),
 	}
 
@@ -668,7 +668,7 @@ func (s *Server) docExportSave(w http.ResponseWriter, r *http.Request) {
 
 	page := d.Info.AAPage()
 	summary := fmt.Sprintf("Export of revision %d from codex.keyforge.cards", cur.Number)
-	text := rulings.DocWikitext(d.Info, cur.Body)
+	text := rulings.DocWikitext(cur.Body)
 
 	err := s.aaWiki.Save(r.Context(), page.Title, r.PostFormValue("live"), summary,
 		func(string) (string, error) { return text, nil })

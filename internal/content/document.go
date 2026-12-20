@@ -6,7 +6,6 @@ import (
 	"html/template"
 	"regexp"
 	"strings"
-	"unicode"
 
 	"github.com/yuin/goldmark/ast"
 	east "github.com/yuin/goldmark/extension/ast"
@@ -256,10 +255,9 @@ func docItems(n ast.Node, src []byte, point *int) []docItem {
 
 			if code := labelCode(line, src); code != "" {
 				it.code = code
-				it.level, it.rank = 1, rankPoint
-
-				if unicode.IsLower(rune(code[len(code)-1])) {
-					it.level, it.rank = 2, rankSubpoint
+				it.level, it.rank = rulings.PointLevel(code), rankPoint
+				if it.level == 2 {
+					it.rank = rankSubpoint
 				}
 
 				*point = it.level
