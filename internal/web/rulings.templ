@@ -314,14 +314,14 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 				<p class="review-notice" role="status">No import saved the glossary pages yet. Run the rulings import with -write.</p>
 			} else {
 				<p>
-					Each glossary rule is its own Archon Arcana page. This list has each published rule whose text differs from its page at the last import, and each rulebook rule that has no page yet. For each one, copy the wikitext, open the editor of the page, select all of its text, paste, then check "Show changes" before you save.
+					Each glossary rule is its own Archon Arcana page. This list has each published rule whose text differs from its live page, and each rulebook rule that has no page yet. A save replaces the live text, also an edit made on Archon Arcana. For each one, copy the wikitext, open the editor of the page, select all of its text, paste, then check "Show changes" before you save.
 				</p>
 				<p class="small" role="status">{ countText(len(e.Changes), "page") } to update.</p>
 				if e.Saved > 0 {
 					<p class="review-done" role="status">{ countText(e.Saved, "page") } saved to Archon Arcana.</p>
 				}
 				if len(e.Changed) > 0 {
-					<p class="review-notice" role="alert">Archon Arcana changed these pages after the import, so they are not saved: { strings.Join(e.Changed, ", ") }. Run the rulings import, then check them again.</p>
+					<p class="review-notice" role="alert">Archon Arcana changed these pages after this page was loaded, so they are not saved: { strings.Join(e.Changed, ", ") }. Check the new changes below, then save again.</p>
 				}
 				if len(e.Failed) > 0 {
 					<p class="review-notice" role="alert">These pages could not be saved: { strings.Join(e.Failed, ", ") }. Try again later.</p>
@@ -331,6 +331,11 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 				}
 				if e.Save && len(e.Changes) > 0 {
 					<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary + "/save") }>
+						for _, c := range e.Changes {
+							if c.LiveSum != "" {
+								<input type="hidden" name={ "sum:" + c.Title } value={ c.LiveSum }/>
+							}
+						}
 						<button type="submit" class="button primary">Save { countText(len(e.Changes), "page") } to Archon Arcana</button>
 					</form>
 				}
@@ -350,10 +355,17 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 								This rule is the section "{ c.SectionName }" of the page { c.SectionPage }. The save replaces the text between <code>{ sectionTag("begin", c.SectionName) }</code> and <code>{ sectionTag("end", c.SectionName) }</code>. The page { c.Title } does not change.
 							</p>
 						}
+						if c.Edited {
+							<p class="small">Archon Arcana changed this page after the import. The save replaces that change with the review text.</p>
+						}
+						if c.LiveError {
+							<p class="review-notice" role="alert">The live page could not be read, so this diff shows the page at the last import. Reload this page to save it.</p>
+						}
 						@diffview.Panes(diffview.Side{Title: "Archon Arcana now", Hide: c.New}, diffview.Side{Title: "Review"}, c.Diff)
-						if e.Save {
+						if e.Save && c.LiveSum != "" {
 							<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary + "/save") }>
 								<input type="hidden" name="title" value={ c.Title }/>
+								<input type="hidden" name={ "sum:" + c.Title } value={ c.LiveSum }/>
 								<button type="submit" class="button">Save this page to Archon Arcana</button>
 							</form>
 						}

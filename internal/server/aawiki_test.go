@@ -398,7 +398,9 @@ func TestGlossarySave(t *testing.T) {
 		t.Error("the admin has no save button")
 	}
 
-	rec := postAs(h, "/manage/export/aa-glossary/save", admin, url.Values{}, "same-origin")
+	first := url.Values{"sum:Elusive": {LiveSum(wiki.live)}}
+
+	rec := postAs(h, "/manage/export/aa-glossary/save", admin, first, "same-origin")
 	if loc := rec.Header().Get("Location"); loc != "/manage/export/aa-glossary?saved=1" {
 		t.Fatalf("save: %d %s", rec.Code, loc)
 	}
@@ -414,10 +416,23 @@ func TestGlossarySave(t *testing.T) {
 
 	wiki.live = "{{SEO}}\nSomebody edited it.\n[[Category:Glossary]]"
 
-	rec = postAs(h, "/manage/export/aa-glossary/save", admin, url.Values{}, "same-origin")
+	rec = postAs(h, "/manage/export/aa-glossary/save", admin, first, "same-origin")
 	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "changed=Elusive") ||
 		len(wiki.saved) != 1 {
 		t.Errorf("changed page: %s", loc)
+	}
+
+	if rec := getAs(h, "/manage/export/aa-glossary", admin); !bytes.Contains(
+		rec.Body.Bytes(), []byte("Somebody edited"),
+	) {
+		t.Error("the export does not diff the live page")
+	}
+
+	rec = postAs(h, "/manage/export/aa-glossary/save", admin,
+		url.Values{"sum:Elusive": {LiveSum(wiki.live)}}, "same-origin")
+	if loc := rec.Header().Get("Location"); loc != "/manage/export/aa-glossary?saved=1" ||
+		len(wiki.saved) != 2 || !strings.Contains(wiki.saved[1], "The rulebook text.") {
+		t.Errorf("save over the live edit: %s %q", loc, wiki.saved)
 	}
 }
 

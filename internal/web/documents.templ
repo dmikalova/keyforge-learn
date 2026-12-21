@@ -166,7 +166,7 @@ templ DocRevisionPage(v PageView, d DocRevisionView) {
 // hunks shows each line hunk as the diff panes of its old and new lines.
 templ hunks(hs []rulings.Hunk, old, cur string) {
 	for _, h := range hs {
-		<div class="doc-hunk">
+		<div class="export-block">
 			@diffview.Panes(diffview.Side{Title: old}, diffview.Side{Title: cur}, hunkParts(h))
 		</div>
 	}

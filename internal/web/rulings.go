@@ -268,25 +268,29 @@ type GlossaryExportView struct {
 	Failed, Changed []string
 }
 
-// GlossaryItem is one glossary change with the word changes of its text.
+// GlossaryItem is one glossary change with the word changes of the live
+// text against the published text.
 type GlossaryItem struct {
 	rulings.GlossaryChange
 	Diff []diffview.Part
+	// LiveSum is the LiveSum of the live page that the diff shows, so the
+	// save stops if the page changes before it.
+	LiveSum string
+	// Edited is true when Archon Arcana changed the text after the import:
+	// the save replaces that edit.
+	Edited bool
+	// LiveError is true when the live page could not be read, so the diff
+	// shows the import.
+	LiveError bool
 }
 
-// NewGlossaryItems adds the word changes to the glossary changes.
-func NewGlossaryItems(cs []rulings.GlossaryChange) []GlossaryItem {
-	out := make([]GlossaryItem, 0, len(cs))
-	for _, c := range cs {
-		out = append(out, GlossaryItem{
-			GlossaryChange: c,
-			Diff: viewParts(
-				exactChars(rulings.Diff(trimLines(c.Live), trimLines(c.Ours))),
-			),
-		})
+// NewGlossaryItem compares the published text of a change with live, the
+// text of the live page that it replaces.
+func NewGlossaryItem(c rulings.GlossaryChange, live string) GlossaryItem {
+	return GlossaryItem{
+		GlossaryChange: c,
+		Diff:           viewParts(exactChars(rulings.Diff(trimLines(live), trimLines(c.Ours)))),
 	}
-
-	return out
 }
 
 // ExportPages are the pages of the export links.

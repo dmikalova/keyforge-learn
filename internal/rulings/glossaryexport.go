@@ -164,9 +164,9 @@ func WithPageBody(source, body string) string {
 	return b.String()
 }
 
-// ErrLiveChanged is a live page whose text that the export replaces is not
-// the text of the import: somebody edited it on Archon Arcana since.
-var ErrLiveChanged = errors.New("archon arcana changed the page after the import")
+// ErrLiveChanged is a live page that the export cannot change any more: a
+// new page that somebody made, or a section that is gone.
+var ErrLiveChanged = errors.New("archon arcana changed the page")
 
 // sectionRe matches the labeled section name of a page source. Its group
 // is the text of the section.
@@ -189,9 +189,24 @@ func SectionText(source, name string) (string, bool) {
 	return m[2], true
 }
 
-// Apply returns the source of the live page with the change. It returns
-// ErrLiveChanged when the live text that the change replaces is not the
-// text of the import, and for a new page when the page exists.
+// LiveText is the text of the live page that the change replaces: the
+// section, or the page body. A new page has none.
+func (c GlossaryChange) LiveText(live string) string {
+	switch {
+	case c.New:
+		return ""
+	case c.SectionName != "":
+		t, _ := SectionText(live, c.SectionName)
+
+		return strings.TrimSpace(t)
+	}
+
+	return PageBody(live)
+}
+
+// Apply returns the source of the live page with the published text of the
+// rule in place of LiveText. It returns ErrLiveChanged for a new page that
+// exists now, or a section that the live page no longer has.
 func (c GlossaryChange) Apply(live string) (string, error) {
 	switch {
 	case c.New:
@@ -201,10 +216,8 @@ func (c GlossaryChange) Apply(live string) (string, error) {
 
 		return c.Text, nil
 	case c.SectionName != "":
-		re := sectionRe(c.SectionName)
-
-		m := re.FindStringSubmatchIndex(live)
-		if m == nil || strings.TrimSpace(live[m[4]:m[5]]) != c.Live {
+		m := sectionRe(c.SectionName).FindStringSubmatchIndex(live)
+		if m == nil {
 			return "", ErrLiveChanged
 		}
 
@@ -215,11 +228,13 @@ func (c GlossaryChange) Apply(live string) (string, error) {
 		return live[:m[4]] + lead + c.Ours + trail + live[m[5]:], nil
 	}
 
-	if PageBody(live) != c.Live {
-		return "", ErrLiveChanged
-	}
-
 	return WithPageBody(live, c.Ours), nil
+}
+
+// SameWords reports whether two texts have the same words, whatever the
+// spaces and line breaks between them.
+func SameWords(a, b string) bool {
+	return strings.Join(strings.Fields(a), " ") == strings.Join(strings.Fields(b), " ")
 }
 
 // SavedKey is the key of the saved source that the change updates: the

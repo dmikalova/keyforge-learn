@@ -81,7 +81,7 @@ func (s *Server) countExports(v string, gen int) {
 	out := map[string]int{}
 
 	if _, changes, err := s.glossaryChanges(ctx); err == nil {
-		out[rulings.PageGlossary] = len(changes)
+		out[rulings.PageGlossary] = len(s.liveGlossary(ctx, changes))
 	}
 
 	for _, p := range rulings.AAPages {

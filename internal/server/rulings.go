@@ -1171,7 +1171,7 @@ func (s *Server) reviewGlossaryExport(w http.ResponseWriter, r *http.Request) {
 	e := web.GlossaryExportView{
 		Tabs:    s.tabs(r, web.TabExport),
 		Missing: len(pages) == 0,
-		Changes: web.NewGlossaryItems(changes),
+		Changes: s.liveGlossary(r.Context(), changes),
 		Save:    s.canSaveRulings(r),
 		Saved:   saved,
 		Failed:  splitList(q.Get("failed")),
@@ -1216,9 +1216,64 @@ func (s *Server) glossaryChanges(
 	return pages, rulings.GlossaryChanges(list, pages), nil
 }
 
+// liveGlossary compares each glossary change with its live page. A page
+// whose live text has the words of the published rule is left out: it needs
+// no save.
+func (s *Server) liveGlossary(
+	ctx context.Context,
+	changes []rulings.GlossaryChange,
+) []web.GlossaryItem {
+	var out []web.GlossaryItem
+
+	for _, c := range changes {
+		live, err := s.glossaryLive(ctx, c)
+		if err != nil {
+			s.log.Warn("read the live glossary page", "page", c.EditTitle(), "error", err)
+
+			item := web.NewGlossaryItem(c, c.Live)
+			item.LiveError = true
+			out = append(out, item)
+
+			continue
+		}
+
+		text := c.LiveText(live)
+		if !c.New && rulings.SameWords(text, c.Ours) {
+			continue
+		}
+
+		item := web.NewGlossaryItem(c, text)
+		item.LiveSum = LiveSum(live)
+		item.Edited = !c.New && !rulings.SameWords(text, c.Live)
+		out = append(out, item)
+	}
+
+	return out
+}
+
+// glossaryLive reads the live page that a glossary change edits. A missing
+// page reads as "".
+func (s *Server) glossaryLive(ctx context.Context, c rulings.GlossaryChange) (string, error) {
+	if s.aa == nil {
+		return "", errAAMissing
+	}
+
+	live, err := s.aa(ctx, glossaryPage(c))
+	if errors.Is(err, errAAMissing) {
+		return "", nil
+	}
+
+	return live, err
+}
+
+// glossaryPage is the Archon Arcana page that a glossary change edits.
+func glossaryPage(c rulings.GlossaryChange) rulings.AAPage {
+	return rulings.AAPage{Key: rulings.PageGlossary + ":" + c.EditTitle(), Title: c.EditTitle()}
+}
+
 // glossarySave saves glossary changes to Archon Arcana: the one of the
-// form value title, or all of them. A page that Archon Arcana changed after
-// the import is not saved.
+// form value title, or all of them. Each page must still be the live page
+// that the reader saw, by its sum in the form value "sum:" and the title.
 func (s *Server) glossarySave(w http.ResponseWriter, r *http.Request) {
 	if !s.canSaveRulings(r) {
 		http.Error(w, "you may not save to Archon Arcana", http.StatusForbidden)
@@ -1246,11 +1301,12 @@ func (s *Server) glossarySave(w http.ResponseWriter, r *http.Request) {
 	)
 
 	for _, c := range changes {
-		if only != "" && c.Title != only {
+		sum := r.PostFormValue("sum:" + c.Title)
+		if (only != "" && c.Title != only) || sum == "" {
 			continue
 		}
 
-		switch err := s.saveGlossaryChange(ctx, c); {
+		switch err := s.saveGlossaryChange(ctx, c, sum); {
 		case err == nil:
 			saved++
 		case errors.Is(err, rulings.ErrLiveChanged), errors.Is(err, errAAChanged):
@@ -1273,26 +1329,30 @@ func (s *Server) glossarySave(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, web.ExportPath+"/"+rulings.PageGlossary+"?"+q.Encode(), http.StatusSeeOther)
 }
 
-// saveGlossaryChange saves one glossary change to Archon Arcana, then saves
-// the new text as the import, so the change leaves the export.
-func (s *Server) saveGlossaryChange(ctx context.Context, c rulings.GlossaryChange) error {
-	page := rulings.AAPage{Key: rulings.PageGlossary + ":" + c.EditTitle(), Title: c.EditTitle()}
+// saveGlossaryChange saves one glossary change over the live page with the
+// sum expect, then saves the new text as the import, so the change leaves
+// the export.
+func (s *Server) saveGlossaryChange(
+	ctx context.Context,
+	c rulings.GlossaryChange,
+	expect string,
+) error {
+	page := glossaryPage(c)
 
-	live, err := s.aa(ctx, page)
-	if errors.Is(err, errAAMissing) {
-		live, err = "", nil
-	}
+	err := s.aaWiki.Save(ctx, page.Title, expect,
+		"Export of the published glossary rule from codex.keyforge.cards",
+		func(live string) (string, error) {
+			text, err := c.Apply(live)
+			if err != nil {
+				return "", err
+			}
 
-	if err != nil {
-		return err
-	}
+			if c.SectionName != "" {
+				return text, s.rulings.SavePage(ctx, c.SavedKey(), c.Ours)
+			}
 
-	if _, err := c.Apply(live); err != nil {
-		return err
-	}
-
-	err = s.aaWiki.Save(ctx, page.Title, LiveSum(live),
-		"Export of the published glossary rule from codex.keyforge.cards", c.Apply)
+			return text, nil
+		})
 
 	s.aaForget(page.Key)
 
@@ -1301,11 +1361,15 @@ func (s *Server) saveGlossaryChange(ctx context.Context, c rulings.GlossaryChang
 	}
 
 	if c.SectionName != "" {
-		return s.rulings.SavePage(ctx, c.SavedKey(), c.Ours)
+		return nil
 	}
 
-	text, _ := c.Apply(live)
-	if err := s.rulings.SavePage(ctx, c.SavedKey(), text); err != nil {
+	live, err := s.glossaryLive(ctx, c)
+	if err != nil {
+		return err
+	}
+
+	if err := s.rulings.SavePage(ctx, c.SavedKey(), live); err != nil {
 		return err
 	}
 

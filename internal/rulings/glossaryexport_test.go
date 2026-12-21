@@ -110,14 +110,15 @@ func TestGlossaryChangesSection(t *testing.T) {
 func TestGlossaryChangeApply(t *testing.T) {
 	page := GlossaryChange{Title: "Elusive", Live: "Old body.", Ours: "New body."}
 
-	got, err := page.Apply("Old body.\n\n[[Category:Glossary]]\n")
-	if err != nil || !strings.Contains(got, "New body.") ||
+	// The save writes over the live text, whatever the import had.
+	got, err := page.Apply("Edited.\n\n[[Category:Glossary]]\n")
+	if err != nil || !strings.Contains(got, "New body.") || strings.Contains(got, "Edited.") ||
 		!strings.Contains(got, "[[Category:Glossary]]") {
 		t.Errorf("page = %q, %v", got, err)
 	}
 
-	if _, err := page.Apply("Edited.\n"); !errors.Is(err, ErrLiveChanged) {
-		t.Errorf("edited page: %v", err)
+	if lt := page.LiveText("Edited.\n\n[[Category:Glossary]]\n"); lt != "Edited." {
+		t.Errorf("live text = %q", lt)
 	}
 
 	sec := GlossaryChange{
@@ -132,8 +133,13 @@ func TestGlossaryChangeApply(t *testing.T) {
 		t.Errorf("section = %q, %v", got, err)
 	}
 
-	if sec.SavedKey() != SectionKey("Rules", "forge") || sec.EditTitle() != "Rules" {
-		t.Errorf("keys = %s %s", sec.SavedKey(), sec.EditTitle())
+	if _, err := sec.Apply("No section."); !errors.Is(err, ErrLiveChanged) {
+		t.Errorf("a gone section: %v", err)
+	}
+
+	if sec.SavedKey() != SectionKey("Rules", "forge") || sec.EditTitle() != "Rules" ||
+		sec.LiveText(live) != "Old forge." {
+		t.Errorf("keys = %s %s %q", sec.SavedKey(), sec.EditTitle(), sec.LiveText(live))
 	}
 
 	nw := GlossaryChange{Title: "Pip", New: true, Text: "Pip.\n"}
@@ -143,5 +149,10 @@ func TestGlossaryChangeApply(t *testing.T) {
 
 	if _, err := nw.Apply("Somebody made it."); !errors.Is(err, ErrLiveChanged) {
 		t.Errorf("new page that exists: %v", err)
+	}
+
+	if !SameWords("Archon Power\nreference card.", "Archon Power reference  card.") ||
+		SameWords("a b", "a c") {
+		t.Error("SameWords")
 	}
 }

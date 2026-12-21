@@ -2150,10 +2150,6 @@ ol.steps li::before {
   gap: 0.5rem;
 }
 
-.doc-hunk {
-  margin: 0.5rem 0 1rem;
-}
-
 .export-text {
   width: 100%;
   font-family: ui-monospace, monospace;
