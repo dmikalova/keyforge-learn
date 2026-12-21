@@ -90,7 +90,9 @@ stub in `accountStubs` for a new live URL of a page.
   only for a changed ruling. Archon Arcana is the source of truth: a changed
   block publishes at once, also over an edit in the review. The import moves
   the import keys first, so a block that Archon Arcana added or removed does
-  not shift them.
+  not shift them. A new block that looks like an open proposal is held
+  back. The import prints it with the export page, where a reviewer imports
+  it and closes the proposal into it.
 - **A document is edited as one text on learn.** The Comprehensive Timing
   Chart (`rulings.DocTimingChart`) is Markdown in `document_revisions`, with
   the decisions in `document_decisions`. Learn is its source of truth:

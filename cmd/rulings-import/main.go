@@ -25,6 +25,7 @@ import (
 	"github.com/dmikalova/keyforge-learn/internal/cards"
 	"github.com/dmikalova/keyforge-learn/internal/content"
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
+	"github.com/dmikalova/keyforge-learn/internal/web"
 )
 
 const timeout = 5 * time.Minute
@@ -183,14 +184,60 @@ func writeAll(
 		}
 	}
 
-	st, err := s.Import(ctx, all)
+	keep, held, err := holdLikeProposals(ctx, s, all)
+	if err != nil {
+		return err
+	}
+
+	st, err := s.Import(ctx, keep)
 	if err != nil {
 		return err
 	}
 
 	_, _ = fmt.Fprintf(out, "added %d, changed %d, unchanged %d\n", st.Added, st.Changed, st.Same)
+	printHeld(out, held)
 
 	return nil
+}
+
+// holdLikeProposals keeps back each new Archon Arcana block that looks like
+// an open proposal, so that a reviewer decides on the export page if the
+// proposal closes into it.
+func holdLikeProposals(
+	ctx context.Context,
+	s *rulings.Store,
+	all []rulings.Imported,
+) ([]rulings.Imported, []rulings.Held, error) {
+	have, err := s.ImportKeys(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	list, err := s.List(ctx, rulings.Filter{})
+	if err != nil {
+		return nil, nil, err
+	}
+
+	keep, held := rulings.HoldLikeProposals(all, have, list)
+
+	return keep, held, nil
+}
+
+func printHeld(out io.Writer, held []rulings.Held) {
+	if len(held) == 0 {
+		return
+	}
+
+	_, _ = fmt.Fprintf(out, "held %d new blocks that look like open proposals:\n", len(held))
+
+	for i := range held {
+		h := &held[i]
+		page, _, _ := strings.Cut(h.Import.ImportKey, ":")
+		_, _ = fmt.Fprintf(out, "  %s is %d%% like %s\n    decide on %s\n",
+			h.Import.ImportKey, int(h.Share*100),
+			web.CodexOrigin+web.RulingURL(h.Proposal.ID),
+			web.CodexOrigin+web.ExportPath+"/"+page)
+	}
 }
 
 // glossaryImports reads the Archon Arcana glossary pages and the embedded

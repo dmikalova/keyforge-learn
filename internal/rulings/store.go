@@ -615,6 +615,28 @@ func (s *Store) IDByKey(ctx context.Context, key string) (string, error) {
 	return id, nil
 }
 
+// ImportKeys returns the import keys of all rulings, also of the deleted
+// ones.
+func (s *Store) ImportKeys(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.db.Query(ctx,
+		`SELECT import_key FROM keyforge_learn.rulings WHERE import_key IS NOT NULL`)
+	if err != nil {
+		return nil, fmt.Errorf("read the import keys: %w", err)
+	}
+
+	keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("read the import keys: %w", err)
+	}
+
+	have := make(map[string]bool, len(keys))
+	for _, k := range keys {
+		have[k] = true
+	}
+
+	return have, nil
+}
+
 // LinkBlock gives a ruling the import key of an Archon Arcana block that
 // holds it, such as a block that an export added. The ruling keeps its
 // revisions. A ruling that has a key of an Archon Arcana page already is
