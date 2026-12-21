@@ -74,22 +74,29 @@ func codexSideNav(t Tabs, current string) layout.SideNav {
 		}
 	}
 
+	// A badge counts the changes that wait for an export.
+	exportLink := func(href, label, key string) layout.NavLink {
+		l := link(href, label, navExport(key))
+		if n := t.Exports[key]; n > 0 {
+			l.Badge = itoa(n)
+		}
+
+		return l
+	}
+
 	export := link(ExportPath+"/"+rulings.PageGlossary, "Export to Archon Arcana", "")
 	export.Children = append(export.Children,
-		link(ExportPath+"/"+rulings.PageGlossary, "Glossary", navExport(rulings.PageGlossary)))
+		exportLink(ExportPath+"/"+rulings.PageGlossary, "Glossary", rulings.PageGlossary))
 
 	for _, p := range ExportPages {
-		export.Children = append(
-			export.Children,
-			link(ExportPath+"/"+p.Key, p.Name, navExport(p.Key)),
-		)
+		export.Children = append(export.Children, exportLink(ExportPath+"/"+p.Key, p.Name, p.Key))
 	}
 
 	export.Children = append(export.Children,
-		link(ExportPath+"/"+rulings.TimingChartPage.Key, "Timing Chart",
-			navExport(rulings.TimingChartPage.Key)),
-		link(TimingChartReviewPath+"/export", "Comprehensive Timing Chart",
-			navExport(rulings.DocTimingChart)),
+		exportLink(ExportPath+"/"+rulings.TimingChartPage.Key, "Timing Chart",
+			rulings.TimingChartPage.Key),
+		exportLink(TimingChartReviewPath+"/export", "Comprehensive Timing Chart",
+			rulings.DocTimingChart),
 	)
 
 	settings := link(SettingsPath, "Settings", NavSettings)

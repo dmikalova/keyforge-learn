@@ -252,8 +252,8 @@ func docRights(r *http.Request) web.DocRights {
 }
 
 // docTabs are the rulings tabs with the document tab open.
-func docTabs(r *http.Request) web.Tabs {
-	return tabs(r, web.TabDocument)
+func (s *Server) docTabs(r *http.Request) web.Tabs {
+	return s.tabs(r, web.TabDocument)
 }
 
 func (s *Server) loadDoc(w http.ResponseWriter, r *http.Request) (rulings.Document, bool) {
@@ -276,7 +276,7 @@ func (s *Server) docReview(w http.ResponseWriter, r *http.Request) {
 
 	rights := docRights(r)
 	view := web.DocReviewView{
-		Tabs: docTabs(r), Info: d.Info, Rights: rights,
+		Tabs: s.docTabs(r), Info: d.Info, Rights: rights,
 		Published:   d.Published,
 		PublishedAt: d.PublishedAt.UTC().Format(time.DateOnly),
 		Error:       web.DocErrors[r.URL.Query().Get("error")],
@@ -323,7 +323,7 @@ func (s *Server) docRevision(w http.ResponseWriter, r *http.Request) {
 	}
 
 	view := web.DocRevisionView{
-		Tabs: docTabs(r), Info: d.Info, Rights: rights,
+		Tabs: s.docTabs(r), Info: d.Info, Rights: rights,
 		Item: web.NewDocItem(d, rev), Base: rev.Base, Published: d.Published,
 		Decisions: rev.Decisions, ReplacedBy: rev.ReplacedBy, Replaces: rev.Replaces,
 		Mine:  rev.AuthorID != "" && rev.AuthorID == rights.UserID,
@@ -364,7 +364,7 @@ func (s *Server) docEdit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	view := web.DocEditView{
-		Tabs: docTabs(r), Info: d.Info, Rights: rights, Body: cur.Body, Base: cur.Number,
+		Tabs: s.docTabs(r), Info: d.Info, Rights: rights, Body: cur.Body, Base: cur.Number,
 		Error: web.DocErrors[r.URL.Query().Get("error")],
 	}
 
@@ -481,7 +481,7 @@ func (s *Server) docPreview(
 	replaces, _ := strconv.Atoi(r.PostFormValue("replaces"))
 
 	view := web.DocEditView{
-		Tabs: docTabs(r), Info: d.Info, Rights: docRights(r), Body: body, Base: cur.Number,
+		Tabs: s.docTabs(r), Info: d.Info, Rights: docRights(r), Body: body, Base: cur.Number,
 		From: from, Replaces: replaces, Note: r.PostFormValue("note"), Previewed: true,
 		Changes: rulings.LineDiff(normalizeBody(cur.Body), body, diffContext),
 	}
@@ -595,7 +595,7 @@ func (s *Server) docExport(w http.ResponseWriter, r *http.Request) {
 
 	page := d.Info.AAPage()
 	view := web.DocExportView{
-		Tabs: docTabs(r), Info: d.Info, Published: cur.Number,
+		Tabs: s.docTabs(r), Info: d.Info, Published: cur.Number,
 		Text:    rulings.DocWikitext(cur.Body),
 		EditURL: page.EditURL(), PageURL: page.URL(),
 	}
@@ -674,6 +674,7 @@ func (s *Server) docExportSave(w http.ResponseWriter, r *http.Request) {
 		func(string) (string, error) { return text, nil })
 
 	s.aaForget(page.Key)
+	s.exportsChanged()
 	http.Redirect(w, r, back+"?"+s.aaSaveResult(err, page.Title), http.StatusSeeOther)
 }
 
@@ -738,7 +739,7 @@ func (s *Server) timingChartExport(w http.ResponseWriter, r *http.Request) {
 
 	page := rulings.TimingChartPage
 	view := web.DocExportView{
-		Tabs: tabs(r, web.TabExport), Text: text, EditURL: page.EditURL(), PageURL: page.URL(),
+		Tabs: s.tabs(r, web.TabExport), Text: text, EditURL: page.EditURL(), PageURL: page.URL(),
 		Info:  rulings.DocumentInfo{ID: page.Key, Title: page.Name, AATitle: page.Title},
 		Error: web.DocErrors[r.URL.Query().Get("error")],
 		Done:  web.DocDone[r.URL.Query().Get("done")],
@@ -788,6 +789,7 @@ func (s *Server) timingChartSave(w http.ResponseWriter, r *http.Request) {
 		func(string) (string, error) { return text, nil })
 
 	s.aaForget(page.Key)
+	s.exportsChanged()
 	http.Redirect(
 		w,
 		r,

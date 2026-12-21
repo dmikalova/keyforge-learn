@@ -207,7 +207,7 @@ func TestDocumentPages(t *testing.T) {
 			"/manage/documents/comprehensive-timing-chart/2",
 			judge,
 			http.StatusOK,
-			"Next Turn",
+			"Ne<mark>xt</mark>",
 			`value="publish"`,
 		},
 		{
@@ -348,7 +348,7 @@ func TestDocumentPages(t *testing.T) {
 	}
 
 	page := rec.Body.String()
-	for _, want := range []string{`id="preview"`, "doc-changed", "Fresh Turn", "line-del"} {
+	for _, want := range []string{`id="preview"`, "doc-changed", "Fresh Turn", "mk-diff-del"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the preview has no %q", want)
 		}

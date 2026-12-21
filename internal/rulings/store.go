@@ -960,3 +960,22 @@ func (s *Store) Page(ctx context.Context, page string) (string, time.Time, error
 
 	return source, at, nil
 }
+
+// ExportVersion changes when an export can change: a ruling leaves the
+// review, an import or a link saves a page, or a document is published.
+func (s *Store) ExportVersion(ctx context.Context) (string, error) {
+	var v string
+
+	err := s.db.QueryRow(ctx,
+		`SELECT concat_ws('|',
+		   (SELECT max(updated_at)::text FROM keyforge_learn.rulings
+		    WHERE status NOT IN ('idea', 'draft', 'in_review')),
+		   (SELECT max(imported_at)::text FROM keyforge_learn.aa_pages),
+		   (SELECT max(created_at)::text FROM keyforge_learn.document_decisions
+		    WHERE verdict = 'publish'))`).Scan(&v)
+	if err != nil {
+		return "", fmt.Errorf("read the export version: %w", err)
+	}
+
+	return v, nil
+}

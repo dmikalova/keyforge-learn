@@ -266,3 +266,21 @@ func TestCodexSideNav(t *testing.T) {
 		t.Errorf("footer = %+v, want the current Settings link", n.Footer)
 	}
 }
+
+func TestCodexSideNavExportBadges(t *testing.T) {
+	t.Parallel()
+
+	n := codexSideNav(Tabs{Exports: map[string]int{rulings.PageFAQ: 3, rulings.PageFFG: 0}}, "")
+
+	badges := map[string]string{}
+
+	for _, l := range n.Links {
+		for _, c := range l.Children {
+			badges[c.Label] = c.Badge
+		}
+	}
+
+	if badges["FAQ"] != "3" || badges["FFG rulings"] != "" || badges["Glossary"] != "" {
+		t.Errorf("badges = %v", badges)
+	}
+}

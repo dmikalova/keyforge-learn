@@ -39,6 +39,9 @@ type Tabs struct {
 	// DocSuggest shows the edit of the Comprehensive Timing Chart to a role
 	// that may suggest an edit.
 	DocSuggest bool
+	// Exports are the changes that wait for each export, by the key of its
+	// page, such as aa-faq.
+	Exports map[string]int
 }
 
 // The tabs of the rulings pages.

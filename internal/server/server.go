@@ -107,6 +107,8 @@ type Server struct {
 	// accountData checks the calls of the login service to the account
 	// data endpoints. Nil turns them off.
 	accountData *idtoken.Verifier
+	// counts are the changes that wait for each export.
+	counts exportCounts
 }
 
 // DiscordUsers finds the user of a Discord account, the Discord accounts

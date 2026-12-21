@@ -43,7 +43,7 @@ func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	o := web.OverviewView{
-		Tabs:   tabs(r, web.TabOverview),
+		Tabs:   s.tabs(r, web.TabOverview),
 		Counts: counts,
 		Mine:   web.RolesOf(client.UserFrom(r.Context())),
 	}
@@ -82,7 +82,7 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := client.UserFrom(ctx)
 	sv := web.SettingsView{
-		Tabs:     tabs(r, web.TabSettings),
+		Tabs:     s.tabs(r, web.TabSettings),
 		Done:     web.DoneText(r.URL.Query().Get("done"), ""),
 		Reviewer: canReview(r),
 		Mine:     web.RolesOf(u),

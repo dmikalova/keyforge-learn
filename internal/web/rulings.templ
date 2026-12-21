@@ -1,6 +1,7 @@
 package web
 
 import (
+	"github.com/dmikalova/mklv-ui/diffview"
 	"strings"
 
 	"github.com/dmikalova/login/client"
@@ -349,7 +350,7 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 								This rule is the section "{ c.SectionName }" of the page { c.SectionPage }. The save replaces the text between <code>{ sectionTag("begin", c.SectionName) }</code> and <code>{ sectionTag("end", c.SectionName) }</code>. The page { c.Title } does not change.
 							</p>
 						}
-						@diffPanes(c.Diff, !c.New, true)
+						@diffview.Panes(diffview.Side{Title: "Archon Arcana now", Hide: c.New}, diffview.Side{Title: "Review"}, c.Diff)
 						if e.Save {
 							<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary + "/save") }>
 								<input type="hidden" name="title" value={ c.Title }/>
@@ -428,13 +429,7 @@ templ ExportPage(v PageView, e ExportView) {
 					<details class="ruling-fold">
 						<summary><h2>Whitespace changes ({ itoa(len(e.Spacing)) })</h2></summary>
 						<p class="small">The export puts a blank line between rulings.</p>
-						for _, h := range e.Spacing {
-							<pre class="line-diff">
-								for _, l := range h {
-									<span class={ "line", lineClass(l.Op) }><span class="line-no">{ lineNo(l) }</span>{ l.Op } { l.Text }</span>
-								}
-							</pre>
-						}
+						@hunks(e.Spacing, "Archon Arcana now", "Export")
 					</details>
 				}
 				<div class="queue-actions export-copy">
@@ -473,7 +468,7 @@ templ exportBlocks(e ExportView) {
 					}
 				</header>
 				<p class="small">{ blockNote(b.State) }</p>
-				@diffPanes(b.Diff, b.State != rulings.BlockNew, b.State != rulings.BlockRemoved && b.State != rulings.BlockAANew)
+				@diffview.Panes(diffview.Side{Title: "Archon Arcana now", Hide: b.State == rulings.BlockNew}, diffview.Side{Title: "Review", Hide: b.State == rulings.BlockRemoved || b.State == rulings.BlockAANew}, viewParts(b.Diff))
 				if b.SpaceOnly {
 					<p class="small muted">Only spaces at the ends of lines or blank lines differ. The wiki shows both sides the same.</p>
 				}
@@ -528,35 +523,4 @@ templ exportBlocks(e ExportView) {
 			</article>
 		}
 	</section>
-}
-
-// diffSide shows one side of a word diff: the same words and the words of
-// op, marked.
-templ diffSide(parts []rulings.DiffPart, op string) {
-	for _, p := range parts {
-		if p.Op == rulings.DiffSame {
-			{ p.Text }
-		} else if p.Op == op {
-			<mark>{ p.Text }</mark>
-		}
-	}
-}
-
-// diffPanes shows a change as two panes, Archon Arcana and the review, with
-// the changed words marked. A side that is off is not shown.
-templ diffPanes(parts []rulings.DiffPart, aa, ours bool) {
-	<div class="block-panes">
-		if aa {
-			<div class={ "block-pane", templ.KV("pane-del", ours || hasOp(parts, rulings.DiffDelete)) }>
-				<h3 class="small">Archon Arcana now</h3>
-				<pre>@diffSide(parts, rulings.DiffDelete)</pre>
-			</div>
-		}
-		if ours {
-			<div class="block-pane pane-ins">
-				<h3 class="small">Review</h3>
-				<pre>@diffSide(parts, rulings.DiffInsert)</pre>
-			</div>
-		}
-	</div>
 }

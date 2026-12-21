@@ -1,6 +1,7 @@
 package web
 
 import (
+	"github.com/dmikalova/mklv-ui/diffview"
 	"github.com/dmikalova/mklv-ui/icons"
 
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
@@ -116,7 +117,7 @@ templ DocRevisionPage(v PageView, d DocRevisionView) {
 			if len(d.Stale) > 0 {
 				<div class="review-notice" role="status">
 					<p>Revision { itoa(d.Published) } was published after this suggestion started. Continue the edit from it to bring in these published changes, then publish the new revision:</p>
-					@hunks(d.Stale)
+					@hunks(d.Stale, "Base", "Published")
 				</div>
 			}
 			<section aria-labelledby="changes">
@@ -124,7 +125,7 @@ templ DocRevisionPage(v PageView, d DocRevisionView) {
 				if len(d.Hunks) == 0 {
 					<p class="small muted">No change against its base.</p>
 				}
-				@hunks(d.Hunks)
+				@hunks(d.Hunks, "Base", "This revision")
 			</section>
 			if d.CanPublish() || d.CanPromote() || d.CanWithdraw() || d.CanContinue() {
 				<section class="ruling-act" aria-labelledby="act">
@@ -162,13 +163,12 @@ templ DocRevisionPage(v PageView, d DocRevisionView) {
 	}
 }
 
-templ hunks(hs []rulings.Hunk) {
+// hunks shows each line hunk as the diff panes of its old and new lines.
+templ hunks(hs []rulings.Hunk, old, cur string) {
 	for _, h := range hs {
-		<pre class="line-diff">
-			for _, l := range h {
-				<span class={ "line", lineClass(l.Op) }><span class="line-no">{ lineNo(l) }</span>{ l.Op } { l.Text }</span>
-			}
-		</pre>
+		<div class="doc-hunk">
+			@diffview.Panes(diffview.Side{Title: old}, diffview.Side{Title: cur}, hunkParts(h))
+		</div>
 	}
 }
 
@@ -193,7 +193,7 @@ templ DocEditPage(v PageView, d DocEditView) {
 			if len(d.Stale) > 0 {
 				<div class="review-notice" role="status">
 					<p>These changes were published after revision { itoa(d.From) } started. The text below does not have them yet. Add them again if they still apply:</p>
-					@hunks(d.Stale)
+					@hunks(d.Stale, "Start of the edit", "Published")
 				</div>
 			}
 			<p class="small">The text is Markdown:</p>
@@ -244,7 +244,7 @@ templ DocEditPage(v PageView, d DocEditView) {
 					</div>
 					if len(d.Changes) > 0 {
 						<h3>Changed lines</h3>
-						@hunks(d.Changes)
+						@hunks(d.Changes, "Published", "Your edit")
 					}
 				</section>
 			}
@@ -362,12 +362,10 @@ templ exportDrift(d DocExportView) {
 		case len(d.Drift) == 0:
 			<p class="review-done" role="status">The live page is the same as the export.</p>
 		default:
-			<div class="review-notice" role="status">
-				<p>
-					The live page differs from the export. A "+" line is in the export only, and a "-" line is on Archon Arcana only.
-					If a "-" line is an edit that someone made on Archon Arcana, bring it into the source first: the export overwrites it.
-				</p>
-				@hunks(d.Drift)
-			</div>
+			<p class="review-notice" role="status">
+					The live page differs from the export. The marked words on the left are on Archon Arcana only, and the marked words on the right are in the export only.
+					If a word on the left is an edit that someone made on Archon Arcana, bring it into the source first: the export overwrites it.
+			</p>
+			@hunks(d.Drift, "Archon Arcana now", "Export")
 	}
 }

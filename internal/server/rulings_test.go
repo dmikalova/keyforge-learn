@@ -130,6 +130,8 @@ func (f fakeRulings) ProposeEnd(
 	return nil
 }
 
+func (f fakeRulings) ExportVersion(_ context.Context) (string, error) { return "v1", nil }
+
 func (f fakeRulings) SavePage(_ context.Context, page, source string) error {
 	if f.synced != nil {
 		*f.synced = append(*f.synced, page+" "+source)

@@ -50,7 +50,7 @@ func (s *Server) agenticView(r *http.Request) (*web.AgenticView, error) {
 		return nil, err
 	}
 
-	a := web.NewAgenticView(tabs(r, web.TabQueue), list)
+	a := web.NewAgenticView(s.tabs(r, web.TabQueue), list)
 	a.Error = web.AgenticErrors[r.URL.Query().Get("agentic_error")]
 	a.Done = web.AgenticDone[r.URL.Query().Get("agentic_done")]
 	a.Promoter = canReview(r)

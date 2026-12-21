@@ -420,3 +420,33 @@ func TestGlossarySave(t *testing.T) {
 		t.Errorf("changed page: %s", loc)
 	}
 }
+
+// TestCountExports checks the count of the changes that wait for an export.
+func TestCountExports(t *testing.T) {
+	store := fakeRulings{list: []rulings.Ruling{{
+		ID: "new", Kind: rulings.KindFAQ, Status: rulings.StatusPublished,
+		Latest: rulings.Revision{Content: rulings.Content{
+			Question: "New?", Answer: "Yes.", AAType: "FAQ",
+		}},
+	}}}
+	src, _, _ := store.Page(context.Background(), rulings.PageFAQ)
+	s := New(Options{
+		Rulings: store,
+		AASource: func(context.Context, rulings.AAPage) (string, error) {
+			return src, nil
+		},
+	})
+
+	s.countExports("v1", 0)
+
+	if got := s.counts.counts[rulings.PageFAQ]; got != 1 || s.counts.version != "v1" {
+		t.Errorf("FAQ count = %d, version %q", got, s.counts.version)
+	}
+
+	s.exportsChanged()
+	s.countExports("v2", 0)
+
+	if s.counts.version != "" {
+		t.Errorf("a count from before a save keeps its version %q", s.counts.version)
+	}
+}

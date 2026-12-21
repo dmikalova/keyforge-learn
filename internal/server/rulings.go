@@ -58,6 +58,7 @@ type Rulings interface {
 	SyncPage(ctx context.Context, page, source string) error
 	SavePage(ctx context.Context, page, source string) error
 	IDByKey(ctx context.Context, key string) (string, error)
+	ExportVersion(ctx context.Context) (string, error)
 	LinkBlock(ctx context.Context, id, key string) error
 	SetReviewDiscord(
 		ctx context.Context, id string, revision int, reviewerID, verdict, discordID string,
@@ -150,7 +151,7 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 }
 
 // tabs are the tabs of a rulings page for the signed-in user.
-func tabs(r *http.Request, current string) web.Tabs {
+func (s *Server) tabs(r *http.Request, current string) web.Tabs {
 	u := client.UserFrom(r.Context())
 
 	return web.Tabs{
@@ -160,6 +161,7 @@ func tabs(r *http.Request, current string) web.Tabs {
 		Propose:    canPropose(r),
 		Agentic:    u.HasRole(client.RoleCodexJudgeAgentic),
 		DocSuggest: docRights(r).Suggest,
+		Exports:    s.exportCounts(r.Context()),
 	}
 }
 
@@ -293,7 +295,7 @@ func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 		Error:    web.QueueErrors[r.URL.Query().Get("error")],
 		Done:     web.DoneText(r.URL.Query().Get("done"), r.URL.Query().Get("name")),
 		Last:     r.URL.Query().Get("last"),
-		Tabs:     tabs(r, web.TabQueue),
+		Tabs:     s.tabs(r, web.TabQueue),
 		Reviewer: canReview(r),
 	}
 
@@ -896,7 +898,7 @@ func (s *Server) newRuling(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) renderNewRuling(w http.ResponseWriter, r *http.Request, n web.NewRulingView) {
-	n.Tabs = tabs(r, web.TabNew)
+	n.Tabs = s.tabs(r, web.TabNew)
 	v := s.view(r, "New proposal", "Propose a new KeyForge ruling.", "")
 	s.renderPrivate(w, r, web.NewRulingPage(v, n))
 }
@@ -1086,7 +1088,7 @@ func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	e := web.ExportView{Page: p, Tabs: tabs(r, web.TabExport), Take: canReview(r)}
+	e := web.ExportView{Page: p, Tabs: s.tabs(r, web.TabExport), Take: canReview(r)}
 
 	source, at, err := s.rulings.Page(ctx, p.Key)
 	if errors.Is(err, rulings.ErrNoPage) {
@@ -1167,7 +1169,7 @@ func (s *Server) reviewGlossaryExport(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	saved, _ := strconv.Atoi(q.Get("saved"))
 	e := web.GlossaryExportView{
-		Tabs:    tabs(r, web.TabExport),
+		Tabs:    s.tabs(r, web.TabExport),
 		Missing: len(pages) == 0,
 		Changes: web.NewGlossaryItems(changes),
 		Save:    s.canSaveRulings(r),
@@ -1235,6 +1237,8 @@ func (s *Server) glossarySave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	only := r.PostFormValue("title")
+
+	defer s.exportsChanged()
 
 	var (
 		saved           int
@@ -1343,6 +1347,8 @@ func (s *Server) addSimilar(ctx context.Context, kind string, blocks []web.Expor
 // exportTake makes the text of one block of the live Archon Arcana page the
 // newest revision of its ruling, the same way as the import.
 func (s *Server) exportTake(w http.ResponseWriter, r *http.Request) {
+	defer s.exportsChanged()
+
 	p, ok := rulings.PageByKey(r.PathValue("page"))
 	if !ok {
 		http.Error(w, "no Archon Arcana page has this name", http.StatusNotFound)
@@ -1600,7 +1606,7 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		Unmatched: q.Get("unmatched") != "",
 		NotOnAA:   q.Get("notaa") != "",
 		Done:      web.DoneText(q.Get("done"), ""),
-		Tabs:      tabs(r, web.TabRulings),
+		Tabs:      s.tabs(r, web.TabRulings),
 	}
 
 	f := rulings.Filter{
@@ -1666,7 +1672,7 @@ func (s *Server) reviewRuling(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	page.Error = web.QueueErrors[q.Get("error")]
 	page.Done = web.QueueDone[q.Get("done")]
-	page.Tabs = tabs(r, "")
+	page.Tabs = s.tabs(r, "")
 
 	v := s.view(r, page.Item.Heading(), "A KeyForge ruling in the review.", "")
 	s.renderPrivate(w, r, web.RulingPage(v, page))
@@ -1718,6 +1724,7 @@ func (s *Server) exportSave(w http.ResponseWriter, r *http.Request) {
 		func(live string) (string, error) { return rulings.Build(live, source, p, list).Text, nil })
 
 	s.aaForget(p.Key)
+	s.exportsChanged()
 
 	if err == nil {
 		if lerr := s.linkSame(ctx, p, list); lerr != nil {

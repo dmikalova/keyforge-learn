@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmikalova/mklv-ui/diffview"
+
 	"github.com/dmikalova/keyforge-learn/internal/cards"
 	"github.com/dmikalova/keyforge-learn/internal/content"
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
@@ -269,7 +271,7 @@ type GlossaryExportView struct {
 // GlossaryItem is one glossary change with the word changes of its text.
 type GlossaryItem struct {
 	rulings.GlossaryChange
-	Diff []rulings.DiffPart
+	Diff []diffview.Part
 }
 
 // NewGlossaryItems adds the word changes to the glossary changes.
@@ -278,7 +280,9 @@ func NewGlossaryItems(cs []rulings.GlossaryChange) []GlossaryItem {
 	for _, c := range cs {
 		out = append(out, GlossaryItem{
 			GlossaryChange: c,
-			Diff:           exactChars(rulings.Diff(trimLines(c.Live), trimLines(c.Ours))),
+			Diff: viewParts(
+				exactChars(rulings.Diff(trimLines(c.Live), trimLines(c.Ours))),
+			),
 		})
 	}
 
@@ -579,26 +583,32 @@ func askNote(note string) string {
 	return ": " + note
 }
 
-// lineClass is the CSS class of a line of the export diff.
-func lineClass(op string) string {
-	switch op {
-	case rulings.DiffDelete:
-		return "line-del"
-	case rulings.DiffInsert:
-		return "line-ins"
+// viewParts are the parts of a word diff for diffview.
+func viewParts(ps []rulings.DiffPart) []diffview.Part {
+	out := make([]diffview.Part, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, diffview.Part{Op: diffview.Op(p.Op), Text: p.Text})
 	}
 
-	return "line-same"
+	return out
 }
 
-// lineNo is the line number of a diff line on the live page, or in the
-// export for a new line.
-func lineNo(l rulings.DiffLine) string {
-	if l.Old > 0 {
-		return itoa(l.Old)
+// hunkParts is a line hunk as a word diff of its old and its new lines, so
+// that a hunk shows like the other diffs.
+func hunkParts(h rulings.Hunk) []diffview.Part {
+	var old, cur []string
+
+	for _, l := range h {
+		if l.Op != rulings.DiffInsert {
+			old = append(old, l.Text)
+		}
+
+		if l.Op != rulings.DiffDelete {
+			cur = append(cur, l.Text)
+		}
 	}
 
-	return "+" + itoa(l.New)
+	return viewParts(exactChars(rulings.Diff(strings.Join(old, "\n"), strings.Join(cur, "\n"))))
 }
 
 // countText is "1 revision" or "3 revisions".
@@ -1215,9 +1225,4 @@ func authorityLabel(a string) string {
 	}
 
 	return a
-}
-
-// hasOp reports whether a diff has a part of the op.
-func hasOp(parts []rulings.DiffPart, op string) bool {
-	return slices.ContainsFunc(parts, func(p rulings.DiffPart) bool { return p.Op == op })
 }
