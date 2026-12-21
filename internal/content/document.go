@@ -24,9 +24,8 @@ type DocSection struct {
 	HTML  template.HTML
 	// Text is the plain text of the section, for search.
 	Text string
-	// Points are the subsections and the timing points of the section,
-	// such as T5, for the table of contents. Subpoints such as T5b are
-	// not in it.
+	// Points are the subsections of the section, such as § 2.1, for the
+	// table of contents. The timing points are not in it.
 	Points []DocTOCEntry
 }
 
@@ -551,8 +550,13 @@ func anchors(lines []docLine) []DocAnchor {
 	return out
 }
 
-// tocPoints adds the subsections and the timing points of each section to
-// the table of contents, in the order of the page.
+// sectionDash is the number and the dash of a section title. The chart has
+// "§ 4.1— Enter Play" without a space, so the contents set one space.
+var sectionDash = regexp.MustCompile(`^§\s*([\d.]+)\s*—\s*`)
+
+// tocPoints adds the subsections of each section to the table of
+// contents, in the order of the page. The timing points made it too long
+// to scan.
 func tocPoints(sections []DocSection, lines []docLine) {
 	i := -1
 
@@ -560,9 +564,11 @@ func tocPoints(sections []DocSection, lines []docLine) {
 		switch {
 		case l.rank == rankSection:
 			i++
-		case i >= 0 && i < len(sections) && l.id != "" &&
-			(l.rank == rankSubsection || l.rank == rankPoint):
-			sections[i].Points = append(sections[i].Points, DocTOCEntry{ID: l.id, Title: l.text})
+		case i >= 0 && i < len(sections) && l.id != "" && l.rank == rankSubsection:
+			sections[i].Points = append(sections[i].Points, DocTOCEntry{
+				ID:    l.id,
+				Title: sectionDash.ReplaceAllString(l.text, "§ $1 — "),
+			})
 		}
 	}
 }

@@ -113,14 +113,17 @@ func TestDocumentTOC(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var ids []string
-	for _, p := range d.Sections[1].Points {
-		ids = append(ids, p.ID)
+	var titles []string
+	for _, s := range d.Sections {
+		for _, p := range s.Points {
+			titles = append(titles, p.Title)
+		}
 	}
 
-	got := strings.Join(ids, " ")
-	if !strings.Contains(got, "T5") || strings.Contains(got, "T5b") {
-		t.Errorf("the turn sequence points: %s", got)
+	got := strings.Join(titles, "|")
+	if !strings.Contains(got, "§ 2.1 — Unforge a Key (KU)") ||
+		!strings.Contains(got, "§ 4.1 — Enter Play") || strings.Contains(got, "T5") {
+		t.Errorf("the table of contents has the subsections only: %s", got)
 	}
 }
 
