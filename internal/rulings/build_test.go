@@ -239,6 +239,31 @@ func TestInsertBlock(t *testing.T) {
 	}
 }
 
+// TestReplaceBlockKeepsOurs checks that a block that only Archon Arcana
+// changed gets the newest revision after its live text replaces the import.
+func TestReplaceBlockKeepsOurs(t *testing.T) {
+	p, _ := PageByKey(PageFAQ)
+	aaEdit := strings.Replace(page, "?//Yes. See", "?//Yes, always. See", 1)
+
+	saved, err := ReplaceBlock(page, aaEdit, 0)
+	if err != nil || saved != aaEdit {
+		t.Fatalf("replace = %q, %v", saved, err)
+	}
+
+	b := Build(aaEdit, saved, p, buildRulings(t))
+	if len(b.Changes) != 1 || b.Changes[0].State != BlockOurs {
+		t.Fatalf("changes = %+v", b.Changes)
+	}
+
+	if strings.Contains(b.Text, "Yes, always.") {
+		t.Errorf("the export keeps the Archon Arcana text:\n%s", b.Text)
+	}
+
+	if _, err := ReplaceBlock(page, aaEdit, 9); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a missing block: %v", err)
+	}
+}
+
 func TestBuildIgnoresLineEndSpaces(t *testing.T) {
 	p, _ := PageByKey(PageFAQ)
 	live := strings.Replace(page, "?//Yes. See", "?//Yes. \nSee", 1)

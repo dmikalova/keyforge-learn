@@ -373,6 +373,9 @@ templ ExportPage(v PageView, e ExportView) {
 				if e.SaveError != "" {
 					<p class="review-notice" role="alert">{ e.SaveError }</p>
 				}
+				if e.Kept {
+					<p class="review-notice" role="status">The export now writes the Codex text over the Archon Arcana edit.</p>
+				}
 				if e.Linked {
 					<p class="review-notice" role="status">The ruling is linked to its Archon Arcana block.</p>
 				}
@@ -472,6 +475,9 @@ templ exportBlocks(e ExportView) {
 							<input type="hidden" name="link" value={ b.RulingID }/>
 						}
 						<button type="submit" class="button">{ takeLabel(b.State) }</button>
+						if b.State == rulings.BlockAA {
+							<button type="submit" class="button" name="keep" value="1">Keep the Codex text</button>
+						}
 					</form>
 				}
 				if e.Take && len(b.Linkable) > 0 {

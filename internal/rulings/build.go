@@ -320,3 +320,20 @@ func InsertBlock(saved, live string, i int) (string, int, error) {
 
 	return saved[:at] + text + saved[at:], align[k] + 1, nil
 }
+
+// ReplaceBlock puts the live block i in place of its imported block in the
+// saved source. The export then counts the live text as seen, so it writes
+// the newest revision over it.
+func ReplaceBlock(saved, live string, i int) (string, error) {
+	align := AlignBlocks(ParseRuleData(saved), ParseRuleData(live))
+	liveSpans, savedSpans := ruleDataSpans(live), ruleDataSpans(saved)
+
+	if i < 0 || i >= len(align) || i >= len(liveSpans) || align[i] < 0 ||
+		align[i] >= len(savedSpans) {
+		return "", ErrNotFound
+	}
+
+	sp, lp := savedSpans[align[i]], liveSpans[i]
+
+	return saved[:sp[0]] + live[lp[0]:lp[1]] + saved[sp[1]:], nil
+}

@@ -1513,6 +1513,50 @@ func TestExportTake(t *testing.T) {
 	}
 }
 
+func TestExportKeep(t *testing.T) {
+	c, err := content.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var (
+		ims    []rulings.Imported
+		synced []string
+	)
+
+	store := fakeRulings{imports: &ims, synced: &synced}
+	src, _, _ := store.Page(context.Background(), rulings.PageFAQ)
+	live := strings.Replace(src, "//No.", "//Maybe.", 1)
+	h := New(Options{
+		Content: c, PreviewImages: blankImage, Rulings: store,
+		Auth: client.New(client.Config{Keys: client.StaticKeys{"k1": pub}}),
+		AASource: func(context.Context, rulings.AAPage) (string, error) {
+			return live, nil
+		},
+	}).Handler()
+	editor := token(t, priv, client.RoleCodexEditor)
+
+	rec := postAs(h, "/manage/export/aa-faq/take", editor,
+		url.Values{"index": {"0"}, "keep": {"1"}}, "same-origin")
+	if rec.Code != http.StatusSeeOther ||
+		rec.Header().Get("Location") != "/manage/export/aa-faq?done=kept" {
+		t.Fatalf("keep: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+
+	if len(synced) != 1 || synced[0] != "aa-faq "+live {
+		t.Errorf("synced = %q", synced)
+	}
+
+	if len(ims) != 0 {
+		t.Errorf("keep imported the Archon Arcana text: %+v", ims)
+	}
+}
+
 func TestExportImportNew(t *testing.T) {
 	c, err := content.Load()
 	if err != nil {

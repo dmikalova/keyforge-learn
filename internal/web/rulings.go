@@ -54,7 +54,10 @@ type ExportView struct {
 	Closed bool
 	// Linked is true after a reviewer linked a block to its ruling.
 	Linked bool
-	Tabs   Tabs
+	// Kept is true after a reviewer kept the Codex text of a block that
+	// Archon Arcana changed.
+	Kept bool
+	Tabs Tabs
 	// Save is the direct save to Archon Arcana, for an admin.
 	Save AASave
 	// Saved is true after a save to Archon Arcana. SaveError is the message
@@ -182,7 +185,8 @@ func blockNote(state string) string {
 		return "The review changed this ruling. The export writes the review text."
 	case rulings.BlockAA:
 		return "Archon Arcana changed this ruling after the import. " +
-			"The export keeps the Archon Arcana text. Take it to make it the published ruling here, with no review."
+			"The export keeps the Archon Arcana text. Take it to make it the published ruling here, with no review. " +
+			"Keep the Codex text to write the Codex ruling over the Archon Arcana edit."
 	case rulings.BlockBoth:
 		return "Both the review and Archon Arcana changed this ruling. " +
 			"The export writes the review text, which removes the Archon Arcana edit. " +

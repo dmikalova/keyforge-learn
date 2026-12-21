@@ -1107,6 +1107,7 @@ func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
 		e.Taken = r.URL.Query().Get("done") == "taken"
 		e.Closed = r.URL.Query().Get("done") == "closed"
 		e.Linked = r.URL.Query().Get("done") == "linked"
+		e.Kept = r.URL.Query().Get("done") == "kept"
 
 		live, err := s.aa(ctx, p)
 		if err != nil {
@@ -1258,6 +1259,12 @@ func (s *Server) exportTake(w http.ResponseWriter, r *http.Request) {
 
 	align := rulings.AlignBlocks(rulings.ParseRuleData(source), rulings.ParseRuleData(live))
 
+	if r.PostFormValue("keep") != "" {
+		s.keepBlock(w, r, p.Key, source, live, i)
+
+		return
+	}
+
 	link := r.PostFormValue("link")
 	if link != "" && align[i] >= 0 {
 		http.Error(w, "the block has a ruling already: reload the export", http.StatusConflict)
@@ -1321,6 +1328,31 @@ func (s *Server) exportTake(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, web.ExportPath+"/"+p.Key+"?done="+done, http.StatusSeeOther)
+}
+
+// keepBlock saves the live block i in the saved import, so that the export
+// writes the newest revision over the Archon Arcana edit of the block.
+func (s *Server) keepBlock(
+	w http.ResponseWriter,
+	r *http.Request,
+	page, source, live string,
+	i int,
+) {
+	saved, err := rulings.ReplaceBlock(source, live, i)
+	if err != nil {
+		http.Error(w, "the block has no imported block: reload the export", http.StatusConflict)
+
+		return
+	}
+
+	if err := s.rulings.SyncPage(r.Context(), page, saved); err != nil {
+		s.log.Error("keep the Codex text", "page", page, "index", i, "error", err)
+		http.Error(w, "the change could not be saved", http.StatusInternalServerError)
+
+		return
+	}
+
+	http.Redirect(w, r, web.ExportPath+"/"+page+"?done=kept", http.StatusSeeOther)
 }
 
 // linkBlock gives a published ruling of the review the import key of the
