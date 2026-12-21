@@ -1355,6 +1355,43 @@ func (s *Server) keepBlock(
 	http.Redirect(w, r, web.ExportPath+"/"+page+"?done=kept", http.StatusSeeOther)
 }
 
+// linkSame links each block of the live page that holds the newest revision
+// of a ruling with no block, such as a ruling that an export just added.
+func (s *Server) linkSame(ctx context.Context, p rulings.AAPage, list []rulings.Ruling) error {
+	live, err := s.aa(ctx, p)
+	if err != nil {
+		return err
+	}
+
+	source, _, err := s.rulings.Page(ctx, p.Key)
+	if err != nil {
+		return err
+	}
+
+	for _, c := range rulings.Build(live, source, p, list).Changes {
+		if c.State != rulings.BlockAALink || !c.Same {
+			continue
+		}
+
+		saved, j, err := rulings.InsertBlock(source, live, c.Index)
+		if err != nil {
+			continue
+		}
+
+		if err := s.rulings.SyncPage(ctx, p.Key, saved); err != nil {
+			return err
+		}
+
+		source = saved
+
+		if err := s.rulings.LinkBlock(ctx, c.RulingID, p.Key+":"+strconv.Itoa(j)); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 // linkBlock gives a published ruling of the review the import key of the
 // live block that holds it, so that the export compares them and does not
 // add the ruling again.
@@ -1554,6 +1591,13 @@ func (s *Server) exportSave(w http.ResponseWriter, r *http.Request) {
 		func(live string) (string, error) { return rulings.Build(live, source, p, list).Text, nil })
 
 	s.aaForget(p.Key)
+
+	if err == nil {
+		if lerr := s.linkSame(ctx, p, list); lerr != nil {
+			s.log.Error("link the added rulings", "page", p.Key, "error", lerr)
+		}
+	}
+
 	http.Redirect(
 		w,
 		r,

@@ -126,6 +126,15 @@ func TestBuildLinksAnExportedRuling(t *testing.T) {
 	if b.Unimported != 0 || strings.Count(b.Text, "Shoulder?") != 1 {
 		t.Errorf("unimported = %d, text:\n%s", b.Unimported, b.Text)
 	}
+
+	if b.Changes[0].Same {
+		t.Error("a block with another answer is the same as the ruling")
+	}
+
+	same := page + "\n==FAQ==\n{{RuleData\n|RulesText=Shoulder?//Yes.\n|RulesType=FAQ\n}}"
+	if b := Build(same, page, p, list); len(b.Changes) != 1 || !b.Changes[0].Same {
+		t.Errorf("the exported block is not the same: %+v", b.Changes)
+	}
 }
 
 // TestBuildLinksAGoneRuling checks a ruling whose block left the page and

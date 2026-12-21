@@ -88,8 +88,11 @@ stub in `accountStubs` for a new live URL of a page.
   tests skip. If `LEARN_TEST_DATABASE_URL` is set, the tests use that
   database instead and empty its rulings tables, so never point it at a
   database with data.
-- **Import the rulings with `cmd/rulings-import`.** It reads
-  `../keyforge-data/sources/rulings`. Without `-write` it only counts. With
+- **Import the rulings with `cmd/rulings-import`.** It reads the live
+  Archon Arcana rulings pages, and the sheet and glossary from
+  `../keyforge-data/sources/rulings`. `-files` reads the rulings pages from
+  that folder too, for a dry run only: an old copy moves the import keys
+  back and undoes newer Archon Arcana edits. Without `-write` it only counts. With
   `-write` it writes to `LEARN_DATABASE_URL`. A second run adds a revision
   only for a changed ruling. Archon Arcana is the source of truth: a changed
   block publishes at once, also over an edit in the review. The import moves

@@ -182,22 +182,26 @@ const (
 	importSame
 )
 
-// relinkGone gives the import key back to a ruling whose block was gone
-// from the page and is back with the same text, so that the import does not
-// add the ruling twice. It returns pgx.ErrNoRows if no such ruling exists.
+// relinkGone gives the import key to a ruling that has the text of a block
+// and no block: a ruling whose block was gone from the page and is back, or
+// a published ruling with no import key that an export added. So the import
+// does not add the ruling twice. It returns pgx.ErrNoRows if no such ruling
+// exists.
 func relinkGone(ctx context.Context, tx pgx.Tx, im Imported) (id, status string, err error) {
 	page, _, _ := strings.Cut(im.ImportKey, ":")
 
+	// A gone ruling comes first, then the oldest.
 	err = tx.QueryRow(ctx,
 		`SELECT r.id, r.status FROM keyforge_learn.rulings r
 		 JOIN keyforge_learn.ruling_revisions v ON v.ruling_id = r.id
-		 WHERE r.import_key LIKE $1 || ':gone:%'
+		 WHERE (r.import_key LIKE $1 || ':gone:%'
+		        OR (r.import_key IS NULL AND r.kind = $4 AND r.status = $5))
 		   AND v.number = (SELECT max(number) FROM keyforge_learn.ruling_revisions
 		                   WHERE ruling_id = r.id)
 		   AND v.question = $2 AND v.answer = $3
-		 ORDER BY r.created_at LIMIT 1
+		 ORDER BY r.import_key IS NULL, r.created_at LIMIT 1
 		 FOR UPDATE OF r`,
-		page, im.Revision.Question, im.Revision.Answer,
+		page, im.Revision.Question, im.Revision.Answer, im.Kind, StatusPublished,
 	).Scan(&id, &status)
 	if err != nil {
 		return "", "", err

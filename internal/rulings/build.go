@@ -45,6 +45,9 @@ type BlockChange struct {
 	Live, Export string
 	// Ours is the newest revision of the ruling as wikitext.
 	Ours string
+	// Same is true for a BlockAALink block that holds the newest revision
+	// of its ruling, so it can be linked with no question.
+	Same bool
 }
 
 // Built is the export of a page from its live source.
@@ -88,10 +91,12 @@ func Build(live, imported string, p AAPage, list []Ruling) Built {
 			if k := sameAsAdded(fields, added); k >= 0 {
 				change.State, change.RulingID = BlockAALink, added[k].ID
 				change.Ours = added[k].Latest.Wikitext()
+				change.Same = sameWikitext(fields, added[k].Latest.Content)
 				added = slices.Delete(added, k, k+1)
 			} else if k := sameAsAdded(fields, gone); k >= 0 {
 				change.State, change.RulingID = BlockAALink, gone[k].ID
 				change.Ours = gone[k].Latest.Wikitext()
+				change.Same = sameWikitext(fields, gone[k].Latest.Content)
 				gone = slices.Delete(gone, k, k+1)
 			} else {
 				out.Unimported++

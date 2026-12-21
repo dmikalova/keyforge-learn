@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dmikalova/login/client"
 
@@ -276,5 +277,69 @@ func TestWithRulebookTiming(t *testing.T) {
 	got := withRulebookTiming(in, c)
 	if len(got) != 3 || got[1].ID != "timing-chart" {
 		t.Errorf("got %+v", got)
+	}
+}
+
+// TestExportSaveLinksAdded checks that a save links each ruling that it
+// added, so that the next export does not ask to link it.
+func TestExportSaveLinksAdded(t *testing.T) {
+	c, err := content.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var links, synced []string
+
+	store := fakeRulings{links: &links, synced: &synced, list: []rulings.Ruling{{
+		ID: "added", Kind: rulings.KindFAQ, Status: rulings.StatusPublished,
+		Latest: rulings.Revision{Content: rulings.Content{
+			Question: "New?", Answer: "Yes.", AAType: "FAQ",
+		}},
+	}}}
+	src, _, _ := store.Page(context.Background(), rulings.PageFAQ)
+	wiki := &fakeWiki{live: src}
+	h := New(Options{
+		Content: c, PreviewImages: blankImage, Rulings: store,
+		Auth: client.New(client.Config{Keys: client.StaticKeys{"k1": pub}}),
+		AASource: func(context.Context, rulings.AAPage) (string, error) {
+			if n := len(wiki.saved); n > 0 {
+				return wiki.saved[n-1], nil
+			}
+
+			return wiki.live, nil
+		},
+		AAWiki: wiki,
+	}).Handler()
+
+	form := url.Values{"live": {LiveSum(wiki.live)}}
+
+	now := time.Now()
+
+	admin, err := client.Sign(priv, "k1", &client.Claims{
+		Issuer: client.DefaultLoginURL, Audience: client.DefaultAudience,
+		Subject: "admin1", Session: "s1", IssuedAt: now.Unix(), Expires: now.Add(time.Hour).Unix(),
+		AuthTime: now.Unix(), Name: "Admin", Admin: true, Roles: []string{client.RoleCodexEditor},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec := postAs(h, "/manage/export/aa-faq/save", admin, form, "same-origin")
+	if loc := rec.Header().Get("Location"); !strings.HasSuffix(loc, "done=aasaved") ||
+		len(wiki.saved) != 1 {
+		t.Fatalf("save: %d %s", rec.Code, loc)
+	}
+
+	if len(links) != 1 || links[0] != "added aa-faq:1" {
+		t.Errorf("links = %q", links)
+	}
+
+	if len(synced) != 1 || !strings.Contains(synced[0], "New?//Yes.") {
+		t.Errorf("synced = %q", synced)
 	}
 }

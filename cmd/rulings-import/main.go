@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
@@ -29,6 +30,9 @@ import (
 )
 
 const timeout = 5 * time.Minute
+
+// pageTimeout bounds the read of one live Archon Arcana page.
+const pageTimeout = 30 * time.Second
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout); err != nil {
@@ -43,9 +47,17 @@ func run(args []string, out io.Writer) error {
 		"the sources/rulings folder of keyforge-data")
 	dataset := fs.String("dataset", cards.DefaultURL, "the pointer file of the card dataset")
 	write := fs.Bool("write", false, "write to LEARN_DATABASE_URL")
+	files := fs.Bool("files", false,
+		"read the Archon Arcana pages from -sources, not from the live wiki; never with -write")
 
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+
+	// An old copy of a page moves the import keys back and undoes the newer
+	// Archon Arcana edits, so a write reads the live pages.
+	if *files && *write {
+		return errors.New("-files is for a dry run: -write reads the live pages")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
@@ -72,13 +84,13 @@ func run(args []string, out io.Writer) error {
 	pages := map[string]string{}
 
 	for _, src := range rulings.AAPages {
-		text, err := os.ReadFile(*sources + "/" + src.File)
+		text, err := readPage(ctx, src, *sources, *files)
 		if err != nil {
-			return fmt.Errorf("read %s: %w", src.File, err)
+			return err
 		}
 
-		pages[src.Key] = string(text)
-		ims := rulings.FromRuleData(src.Key, rulings.ParseRuleData(string(text)), m)
+		pages[src.Key] = text
+		ims := rulings.FromRuleData(src.Key, rulings.ParseRuleData(text), m)
 
 		unmatched := 0
 
@@ -136,6 +148,26 @@ func run(args []string, out io.Writer) error {
 	}
 
 	return writeAll(ctx, pages, glPages, all, out)
+}
+
+// readPage reads the source of an Archon Arcana page: the live page, or
+// with files the copy in the sources folder.
+func readPage(ctx context.Context, p rulings.AAPage, sources string, files bool) (string, error) {
+	if files {
+		text, err := os.ReadFile(sources + "/" + p.File)
+		if err != nil {
+			return "", fmt.Errorf("read %s: %w", p.File, err)
+		}
+
+		return string(text), nil
+	}
+
+	text, err := rulings.FetchPage(ctx, &http.Client{Timeout: pageTimeout}, p)
+	if err != nil {
+		return "", fmt.Errorf("read the live page %s: %w", p.Title, err)
+	}
+
+	return text, nil
 }
 
 // writeAll moves the import keys, saves the pages that the exports compare
