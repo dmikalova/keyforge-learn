@@ -72,7 +72,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 				<p class="review-notice" role="status">No card has the title “{ l.Card }”.</p>
 			}
 			<p class="small" role="status">{ itoa(len(l.Items)) } rulings match.</p>
-			<ol class="ruling-list">
+			<ol class="ruling-list" data-record-list>
 				for _, r := range l.Items {
 					<li>
 						@rulingCard(r, true)
@@ -122,6 +122,7 @@ templ RulingPage(v PageView, r RulingView) {
 	@page(v) {
 		@codexNav(r.Tabs, "") {
 			<div class="review">
+			<nav class="record-nav queue-actions" data-record-nav aria-label="Rulings of the list" hidden></nav>
 			<h1>{ r.Item.Heading() }</h1>
 			@notices(r.Error, r.Done)
 			@rulingDetail(r, "ruling")

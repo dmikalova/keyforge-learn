@@ -243,6 +243,24 @@ func TestCodexSideNav(t *testing.T) {
 		}
 	}
 
+	var current []string
+
+	var walk func([]layout.NavLink)
+	walk = func(ls []layout.NavLink) {
+		for _, l := range ls {
+			if l.Current {
+				current = append(current, l.Label)
+			}
+
+			walk(l.Children)
+		}
+	}
+	walk(codexSideNav(all, "").Links)
+
+	if len(current) > 0 {
+		t.Errorf("a page outside the navigation marks %v current", current)
+	}
+
 	n := codexSideNav(viewer, NavSettings)
 	if len(n.Footer) != 1 || n.Footer[0].Label != "Settings" || !n.Footer[0].Current {
 		t.Errorf("footer = %+v, want the current Settings link", n.Footer)

@@ -2679,3 +2679,18 @@ ol.steps li::before {
 .overview-steps li + li {
   margin-top: 0.4rem;
 }
+
+/* The previous and the next ruling of the list, above a ruling. */
+.record-nav {
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.record-nav[hidden] {
+  display: none;
+}
+
+.record-pos {
+  min-width: 4.5rem;
+  text-align: center;
+}

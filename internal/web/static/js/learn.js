@@ -1168,3 +1168,63 @@
     setTimeout(() => delete a.dataset.copied, 1500);
   });
 })();
+
+// The list of all rulings keeps its order for the session. A ruling page
+// that the list opened shows the previous and the next ruling of the list,
+// also after an edit or a verdict brings the reader back to the ruling.
+(() => {
+  "use strict";
+
+  const key = "codex-records";
+  const list = document.querySelector("[data-record-list]");
+  if (list) {
+    const urls = [...list.querySelectorAll("a.ruling-open")].map((a) => a.getAttribute("href"));
+    sessionStorage.setItem(
+      key,
+      JSON.stringify({ list: location.pathname + location.search, urls }),
+    );
+    return;
+  }
+
+  const nav = document.querySelector("[data-record-nav]");
+  if (!nav) return;
+
+  let saved = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem(key) || "null");
+  } catch {
+    return;
+  }
+  if (!saved || !Array.isArray(saved.urls)) return;
+
+  const i = saved.urls.findIndex((u) => new URL(u, location.href).pathname === location.pathname);
+  if (i < 0) return;
+
+  const button = (href, text, rel) => {
+    if (!href) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "button";
+      b.disabled = true;
+      b.textContent = text;
+      return b;
+    }
+    const a = document.createElement("a");
+    a.className = "button";
+    a.href = href;
+    a.textContent = text;
+    if (rel) a.rel = rel;
+    return a;
+  };
+  const pos = document.createElement("span");
+  pos.className = "record-pos small muted";
+  pos.textContent = `${i + 1} of ${saved.urls.length}`;
+
+  nav.append(
+    button(saved.urls[i - 1], "‹ Previous", "prev"),
+    pos,
+    button(saved.urls[i + 1], "Next ›", "next"),
+    button(saved.list, "Back to the list"),
+  );
+  nav.hidden = false;
+})();

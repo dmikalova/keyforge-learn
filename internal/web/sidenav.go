@@ -44,7 +44,7 @@ func recordsNav(status string) string {
 // page current.
 func codexSideNav(t Tabs, current string) layout.SideNav {
 	link := func(href, label, page string) layout.NavLink {
-		return layout.NavLink{Href: href, Label: label, Current: page == current}
+		return layout.NavLink{Href: href, Label: label, Current: page != "" && page == current}
 	}
 
 	records := link(ListPath, "Records", NavRecords)
