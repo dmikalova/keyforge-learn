@@ -85,6 +85,10 @@ func frame(v PageView) layout.Page {
 			p.Actions = []layout.Action{manageAction}
 		}
 
+		if strings.HasPrefix(v.Path, ManagePath) {
+			p.Crumb = "Manage"
+		}
+
 		return p
 	}
 

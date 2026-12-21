@@ -12,9 +12,9 @@ import (
 	"github.com/dmikalova/mklv-ui/layout"
 )
 
-// codexNav shows a Codex page right of the side navigation of Codex. sub
-// are the pages under the link under, such as the pages of a document.
-func codexNav(t Tabs, under string, sub []layout.NavLink) templ.Component {
+// codexNav shows a Codex page right of the side navigation of Codex.
+// current is the page of the navigation that shows, such as NavOverview.
+func codexNav(t Tabs, current string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -50,7 +50,7 @@ func codexNav(t Tabs, under string, sub []layout.NavLink) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = layout.WithSideNav(codexSideNav(t, under, sub)).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = layout.WithSideNav(codexSideNav(t, current)).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

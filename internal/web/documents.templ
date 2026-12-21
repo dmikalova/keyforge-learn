@@ -41,7 +41,7 @@ templ DocPage(v PageView, d DocPageView) {
 // document.
 templ DocReviewPage(v PageView, d DocReviewView) {
 	@page(v) {
-		@codexNav(d.Tabs, TabDocument, docNav(d.Info, d.Rights, "review")) {
+		@codexNav(d.Tabs, NavTiming) {
 			<div class="review">
 			<h1>{ d.Info.Title }</h1>
 			@notices(d.Error, d.Done)
@@ -85,7 +85,7 @@ templ docList(info rulings.DocumentInfo, items []DocItem) {
 // decisions the reader may give.
 templ DocRevisionPage(v PageView, d DocRevisionView) {
 	@page(v) {
-		@codexNav(d.Tabs, TabDocument, docNav(d.Info, d.Rights, "")) {
+		@codexNav(d.Tabs, NavTiming) {
 			<div class="review">
 			<h1>{ d.Info.Title }: revision { itoa(d.Item.Number) }</h1>
 			@notices(d.Error, d.Done)
@@ -176,7 +176,7 @@ templ hunks(hs []rulings.Hunk) {
 // browser keeps the text as it is typed, like the other review forms.
 templ DocEditPage(v PageView, d DocEditView) {
 	@page(v) {
-		@codexNav(d.Tabs, TabDocument, docNav(d.Info, d.Rights, "edit")) {
+		@codexNav(d.Tabs, NavTimingEdit) {
 			<div class="review">
 			<h1>Suggest an edit of the { d.Info.Title }</h1>
 			@notices(d.Error, "")
@@ -257,7 +257,7 @@ templ DocEditPage(v PageView, d DocEditView) {
 // Archon Arcana page, and the changes against the live page.
 templ DocExportPage(v PageView, d DocExportView) {
 	@page(v) {
-		@codexNav(d.Tabs, TabDocument, docNav(d.Info, DocRights{}, "export")) {
+		@codexNav(d.Tabs, navExport(d.Info.ID)) {
 			<div class="review">
 			<h1>Export the { d.Info.Title }</h1>
 			@notices(d.Error, d.Done)
@@ -328,7 +328,7 @@ templ aaSaveDialog(a AASave) {
 // chart, which learn builds from the rulebook appendix.
 templ TimingChartExportPage(v PageView, d DocExportView) {
 	@page(v) {
-		@codexNav(d.Tabs, TabExport, exportNav(d.Info.ID)) {
+		@codexNav(d.Tabs, navExport(d.Info.ID)) {
 			<div class="review">
 			<h1>Export the Timing Chart</h1>
 			@notices(d.Error, d.Done)

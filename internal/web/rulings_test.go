@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmikalova/mklv-ui/layout"
+
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
@@ -158,7 +160,7 @@ func TestOverviewPage(t *testing.T) {
 		`href="/manage/all?status=published">Published <span>7</span>`,
 		`>Draft <span>2</span>`, `>Proposal <span>0</span>`,
 		"The workflow of a ruling", "<dt>Ready to publish</dt>", "<dt>Judge</dt>",
-		`aria-current="page"><span class="mk-sidenav-label">Overview`,
+		`aria-current="page"><span class="mk-sidenav-label">Manager overview`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the overview has no %q", want)
@@ -185,5 +187,64 @@ func TestOriginDiff(t *testing.T) {
 			func(p rulings.DiffPart) bool { return p.Op == rulings.DiffInsert },
 		) {
 		t.Errorf("diff: %+v", o.Diff)
+	}
+}
+
+// TestCodexSideNav checks that the side navigation is the same on every
+// page and shows only the pages of the reader's roles.
+func TestCodexSideNav(t *testing.T) {
+	t.Parallel()
+
+	labels := func(n []layout.NavLink) []string {
+		var out []string
+
+		var walk func([]layout.NavLink)
+		walk = func(ls []layout.NavLink) {
+			for _, l := range ls {
+				out = append(out, l.Label)
+				walk(l.Children)
+			}
+		}
+		walk(n)
+
+		return out
+	}
+
+	all := Tabs{Review: true, Propose: true, DocSuggest: true}
+	viewer := Tabs{}
+
+	got := strings.Join(labels(codexSideNav(all, NavOverview).Links), ", ")
+	want := "Manager overview, Records, Published, Drafts and proposals, Review queue, " +
+		"New proposal, Timing Chart, Edit, Export to Archon Arcana, Glossary, FAQ, FFG rulings, " +
+		"Card commentary, Timing Chart, Comprehensive Timing Chart"
+
+	if got != want {
+		t.Errorf("links = %s\nwant %s", got, want)
+	}
+
+	if a, b := labels(
+		codexSideNav(all, NavTiming).Links,
+	), labels(
+		codexSideNav(all, navExport(rulings.DocTimingChart)).Links,
+	); strings.Join(
+		a,
+		",",
+	) != strings.Join(
+		b,
+		",",
+	) {
+		t.Errorf("the navigation changes between pages: %v and %v", a, b)
+	}
+
+	got = strings.Join(labels(codexSideNav(viewer, "").Links), ", ")
+	for _, hidden := range []string{"Review queue", "New proposal", "Edit"} {
+		if strings.Contains(got, hidden) {
+			t.Errorf("a viewer sees %q: %s", hidden, got)
+		}
+	}
+
+	n := codexSideNav(viewer, NavSettings)
+	if len(n.Footer) != 1 || n.Footer[0].Label != "Settings" || !n.Footer[0].Current {
+		t.Errorf("footer = %+v, want the current Settings link", n.Footer)
 	}
 }

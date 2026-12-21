@@ -53,6 +53,10 @@ stub in `accountStubs` for a new live URL of a page.
   `/manage`, and `/rulings/...` goes to Codex. Codex `robots.txt` blocks
   only `/manage`. The Manage button of the Codex header shows only to a
   reader with a Codex role. For local work, open `codex.localhost`.
+- **The Codex side navigation is the same on every manager page.**
+  `codexSideNav` builds it, and each page names only its current link.
+  Show each link that the reader's roles may open. Do not add a link that
+  shows only on some pages.
 - **The rulings manager is behind a role.** The `/manage` pages use
   `client.RequireRole` of login. It sends `no-store` and `noindex`, so use
   `renderPrivate`, not `render`. Without a database URL it answers 503.

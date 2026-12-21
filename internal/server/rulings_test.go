@@ -1236,7 +1236,7 @@ func TestServersPage(t *testing.T) {
 			`action="/manage/servers/g2"`,
 		) || !strings.Contains(body, "Turn off") ||
 		!strings.Contains(body, "Give or take a role") ||
-		!strings.Contains(body, "All rulings") {
+		!strings.Contains(body, `<span class="mk-sidenav-label">Records</span>`) {
 		t.Fatalf("settings page %d:\n%s", rec.Code, body)
 	}
 
@@ -1289,7 +1289,7 @@ func TestNewRuling(t *testing.T) {
 		!bytes.Contains(rec.Body.Bytes(), []byte("New proposal")) ||
 		!bytes.Contains(
 			rec.Body.Bytes(),
-			[]byte(`aria-current="page"><span class="mk-sidenav-label">New proposal`),
+			[]byte(`<a href="/manage/new" aria-current="page"><svg`),
 		) {
 		t.Fatalf("form %d", rec.Code)
 	}

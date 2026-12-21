@@ -12,7 +12,7 @@ import (
 // every matching ruling with its full text, on one page.
 templ ReviewPage(v PageView, l ReviewList) {
 	@page(v) {
-		@codexNav(l.Tabs, "", nil) {
+		@codexNav(l.Tabs, recordsNav(l.Status)) {
 			<div class="review">
 			<h1>All rulings</h1>
 			@notices("", l.Done)
@@ -30,6 +30,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 					Status
 					<select name="status">
 						<option value="">Any</option>
+						<option value={ rulings.StatusOpen } selected?={ l.Status == rulings.StatusOpen }>Drafts and proposals</option>
 						for _, s := range ReviewStatuses {
 							<option value={ s } selected?={ l.Status == s }>{ statusLabel(s) }</option>
 						}
@@ -119,7 +120,7 @@ templ privacy() {
 // review of the signed-in user and the history.
 templ RulingPage(v PageView, r RulingView) {
 	@page(v) {
-		@codexNav(r.Tabs, "", nil) {
+		@codexNav(r.Tabs, "") {
 			<div class="review">
 			<h1>{ r.Item.Heading() }</h1>
 			@notices(r.Error, r.Done)
@@ -304,7 +305,7 @@ templ revisionBody(rev RevisionItem) {
 // from the published rule, ready to paste into the wiki editor.
 templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 	@page(v) {
-		@codexNav(e.Tabs, TabExport, exportNav(rulings.PageGlossary)) {
+		@codexNav(e.Tabs, navExport(rulings.PageGlossary)) {
 			<div class="review">
 			<h1>Export to Archon Arcana</h1>
 			if e.Missing {
@@ -353,7 +354,7 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 // rulings, ready to paste into the wiki editor.
 templ ExportPage(v PageView, e ExportView) {
 	@page(v) {
-		@codexNav(e.Tabs, TabExport, exportNav(e.Page.Key)) {
+		@codexNav(e.Tabs, navExport(e.Page.Key)) {
 			<div class="review">
 			<h1>Export to Archon Arcana</h1>
 			if e.Missing {

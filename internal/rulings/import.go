@@ -49,6 +49,9 @@ const (
 	// StatusDuplicate is a ruling that the review merged into another one.
 	// The export removes its block from Archon Arcana.
 	StatusDuplicate = "duplicate"
+	// StatusOpen is a filter, not a status: the proposals, the drafts and
+	// the rulings ready to publish.
+	StatusOpen = "open"
 
 	ChangeImport   = "import"
 	ChangeNew      = "new"

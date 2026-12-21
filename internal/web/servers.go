@@ -36,6 +36,9 @@ type Tabs struct {
 	Review, Propose bool
 	// Agentic shows the agentic proposals to the agentic role.
 	Agentic bool
+	// DocSuggest shows the edit of the Comprehensive Timing Chart to a role
+	// that may suggest an edit.
+	DocSuggest bool
 }
 
 // The tabs of the rulings pages.

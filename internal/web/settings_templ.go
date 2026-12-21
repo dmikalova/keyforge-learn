@@ -144,7 +144,7 @@ func SettingsPage(v PageView, s SettingsView) templ.Component {
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = codexNav(s.Tabs, "", nil).Render(templ.WithChildren(ctx, templ_7745c5c3_Var3), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = codexNav(s.Tabs, NavSettings).Render(templ.WithChildren(ctx, templ_7745c5c3_Var3), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

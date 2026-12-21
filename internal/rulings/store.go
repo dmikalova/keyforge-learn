@@ -514,6 +514,8 @@ func (s *Store) List(ctx context.Context, f Filter) ([]Ruling, error) {
 	}
 
 	switch {
+	case f.Status == StatusOpen:
+		where = append(where, "r.status IN ('idea', 'draft', 'in_review')")
 	case f.Status != "":
 		where = append(where, "r.status = "+arg(f.Status))
 	case !f.Removed:

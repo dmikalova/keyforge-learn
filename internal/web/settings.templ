@@ -10,7 +10,7 @@ import (
 // data, and for an admin the Discord servers and the role members.
 templ SettingsPage(v PageView, s SettingsView) {
 	@page(v) {
-		@codexNav(s.Tabs, "", nil) {
+		@codexNav(s.Tabs, NavSettings) {
 			<div class="review">
 				<h1>Settings</h1>
 				@notices("", s.Done)

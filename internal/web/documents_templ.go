@@ -300,7 +300,7 @@ func DocReviewPage(v PageView, d DocReviewView) templ.Component {
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = codexNav(d.Tabs, TabDocument, docNav(d.Info, d.Rights, "review")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var11), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = codexNav(d.Tabs, NavTiming).Render(templ.WithChildren(ctx, templ_7745c5c3_Var11), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -921,7 +921,7 @@ func DocRevisionPage(v PageView, d DocRevisionView) templ.Component {
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = codexNav(d.Tabs, TabDocument, docNav(d.Info, d.Rights, "")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var27), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = codexNav(d.Tabs, NavTiming).Render(templ.WithChildren(ctx, templ_7745c5c3_Var27), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1339,7 +1339,7 @@ func DocEditPage(v PageView, d DocEditView) templ.Component {
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = codexNav(d.Tabs, TabDocument, docNav(d.Info, d.Rights, "edit")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var54), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = codexNav(d.Tabs, NavTimingEdit).Render(templ.WithChildren(ctx, templ_7745c5c3_Var54), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1525,7 +1525,7 @@ func DocExportPage(v PageView, d DocExportView) templ.Component {
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = codexNav(d.Tabs, TabDocument, docNav(d.Info, DocRights{}, "export")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var68), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = codexNav(d.Tabs, navExport(d.Info.ID)).Render(templ.WithChildren(ctx, templ_7745c5c3_Var68), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1844,7 +1844,7 @@ func TimingChartExportPage(v PageView, d DocExportView) templ.Component {
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = codexNav(d.Tabs, TabExport, exportNav(d.Info.ID)).Render(templ.WithChildren(ctx, templ_7745c5c3_Var88), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = codexNav(d.Tabs, navExport(d.Info.ID)).Render(templ.WithChildren(ctx, templ_7745c5c3_Var88), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -6,7 +6,7 @@ import "github.com/dmikalova/keyforge-learn/internal/rulings"
 // verdict form.
 templ QueuePage(v PageView, q QueueView) {
 	@page(v) {
-		@codexNav(q.Tabs, "", nil) {
+		@codexNav(q.Tabs, NavQueue) {
 			<div class="review">
 			<h1>Proposal queue</h1>
 			if q.Reviewer {
@@ -342,6 +342,14 @@ templ relatedList(r RulingView, from string) {
 									<input type="hidden" name="original" value={ x.ID }/>
 									<button type="submit" class="button" name="edit" value="1">Change this proposal into an edit of this ruling</button>
 									<button type="submit" class="button" name="edit" value="">Close as a duplicate of this ruling</button>
+								</form>
+							} else if r.Endable && x.ID != r.Item.ID {
+								<form class="queue-actions ruling-merge" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/end") }>
+									<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
+									<input type="hidden" name="from" value={ from }/>
+									<input type="hidden" name="change" value={ rulings.ChangeDuplicate }/>
+									<input type="hidden" name="original" value={ x.ID }/>
+									<button type="submit" class="button" name="edit" value="" title="The review decides: this ruling closes into the other one when an editor publishes it">Propose as a duplicate of this ruling</button>
 								</form>
 							}
 						}

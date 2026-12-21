@@ -1,104 +1,117 @@
 package web
 
 import (
+	"net/url"
+
 	"github.com/dmikalova/mklv-ui/layout"
 
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
-// codexSideNav is the side navigation of Codex. sub are the pages under the
-// link of the tab under. A parent link is current only when none of its
-// pages is. A ruling page has no current link.
-func codexSideNav(t Tabs, under string, sub []layout.NavLink) layout.SideNav {
-	subCurrent := false
+// The pages of the side navigation of Codex. A page that is not in the
+// navigation, such as a ruling, has no current link.
+const (
+	NavOverview   = "overview"
+	NavRecords    = "records"
+	NavPublished  = "published"
+	NavOpen       = "open"
+	NavQueue      = "queue"
+	NavNew        = "new"
+	NavTiming     = "timing"
+	NavTimingEdit = "timing-edit"
+	NavSettings   = "settings"
+)
 
-	for _, l := range sub {
-		subCurrent = subCurrent || l.Current
+// navExport is the navigation page of the export of an Archon Arcana page,
+// by its key, such as rulings.PageFAQ or rulings.DocTimingChart.
+func navExport(key string) string { return "export:" + key }
+
+// recordsNav is the navigation page of the list of rulings with a status
+// filter.
+func recordsNav(status string) string {
+	switch status {
+	case rulings.StatusPublished:
+		return NavPublished
+	case rulings.StatusOpen:
+		return NavOpen
 	}
 
-	link := func(href, label, id string) layout.NavLink {
-		l := layout.NavLink{Href: href, Label: label, Current: t.Current == id}
-		if id == under {
-			l.Children = sub
-			l.Current = l.Current && !subCurrent
-		}
+	return NavRecords
+}
 
-		return l
+// codexSideNav is the side navigation of Codex. It is the same on every
+// Codex page: it shows each page that the reader may open, and marks the
+// page current.
+func codexSideNav(t Tabs, current string) layout.SideNav {
+	link := func(href, label, page string) layout.NavLink {
+		return layout.NavLink{Href: href, Label: label, Current: page == current}
 	}
 
-	n := layout.SideNav{
-		Label: "Codex pages",
-		Links: []layout.NavLink{
-			link(OverviewPath, "Overview", TabOverview),
-			link(ListPath, "All rulings", TabRulings),
-		},
+	records := link(ListPath, "Records", NavRecords)
+	records.Children = []layout.NavLink{
+		link(ListPath+"?status="+rulings.StatusPublished, "Published", NavPublished),
+		link(
+			ListPath+"?status="+url.QueryEscape(rulings.StatusOpen),
+			"Drafts and proposals",
+			NavOpen,
+		),
 	}
 
 	if t.Review || t.Agentic {
-		n.Links = append(n.Links, link(QueuePath, "Proposal queue", TabQueue))
+		records.Children = append(records.Children, link(QueuePath, "Review queue", NavQueue))
 	}
 
 	if t.Propose {
-		n.Links = append(n.Links, link(NewRulingPath, "New proposal", TabNew))
+		n := link(NewRulingPath, "New proposal", NavNew)
+		n.Icon = "plus"
+		records.Children = append(records.Children, n)
 	}
 
-	n.Links = append(n.Links,
-		link(TimingChartReviewPath, "Comprehensive Timing Chart", TabDocument),
-		link(ExportPath+"/"+ExportPages[0].Key, "Archon Arcana export", TabExport),
-	)
-
-	n.Links = append(
-		n.Links,
-		link(SettingsPath, "Settings", TabSettings),
-		layout.NavLink{
-			Href:     "https://keyforging.com/mrb",
-			Label:    "Master Rulebook",
-			External: true,
-		},
-	)
-
-	return n
-}
-
-// docNav are the pages of a document, under its link. The link itself goes
-// to the suggestions and the history, so current "review" marks the link.
-func docNav(info rulings.DocumentInfo, rights DocRights, current string) []layout.NavLink {
-	base := DocReviewPath(info.ID)
-
-	var out []layout.NavLink
-
-	if rights.Suggest {
-		out = append(out, layout.NavLink{
-			Href: base + "/edit", Label: "Suggest an edit", Current: current == "edit",
-		})
+	timing := link(TimingChartReviewPath, "Timing Chart", NavTiming)
+	if t.DocSuggest {
+		timing.Children = []layout.NavLink{
+			link(TimingChartReviewPath+"/edit", "Edit", NavTimingEdit),
+		}
 	}
 
-	return append(out,
-		layout.NavLink{
-			Href: base + "/export", Label: "Export to Archon Arcana", Current: current == "export",
-		},
-		layout.NavLink{Href: Origin + DocPagePath(info.ID), Label: "Published page"},
-	)
-}
-
-// exportNav are the Archon Arcana export pages, under the export link.
-func exportNav(current string) []layout.NavLink {
-	var out []layout.NavLink
+	export := link(ExportPath+"/"+rulings.PageGlossary, "Export to Archon Arcana", "")
+	export.Children = append(export.Children,
+		link(ExportPath+"/"+rulings.PageGlossary, "Glossary", navExport(rulings.PageGlossary)))
 
 	for _, p := range ExportPages {
-		out = append(out, layout.NavLink{
-			Href: ExportPath + "/" + p.Key, Label: p.Name, Current: p.Key == current,
-		})
+		export.Children = append(
+			export.Children,
+			link(ExportPath+"/"+p.Key, p.Name, navExport(p.Key)),
+		)
 	}
 
-	return append(out,
-		layout.NavLink{
-			Href: ExportPath + "/" + rulings.PageGlossary, Label: "Glossary",
-			Current: current == rulings.PageGlossary,
-		},
-		layout.NavLink{
-			Href: ExportPath + "/" + rulings.TimingChartPage.Key, Label: "Timing Chart",
-			Current: current == rulings.TimingChartPage.Key,
-		},
+	export.Children = append(export.Children,
+		link(ExportPath+"/"+rulings.TimingChartPage.Key, "Timing Chart",
+			navExport(rulings.TimingChartPage.Key)),
+		link(TimingChartReviewPath+"/export", "Comprehensive Timing Chart",
+			navExport(rulings.DocTimingChart)),
 	)
+
+	settings := link(SettingsPath, "Settings", NavSettings)
+	settings.Icon = "gear"
+
+	return layout.SideNav{
+		Label: "Codex pages",
+		Links: []layout.NavLink{
+			link(OverviewPath, "Manager overview", NavOverview),
+			records,
+			timing,
+			export,
+		},
+		Groups: [][]layout.NavLink{{
+			{Href: "https://keyforging.com/mrb", Label: "Master Rulebook", External: true},
+			{
+				Href:     Origin + DocPagePath(rulings.DocTimingChart),
+				Label:    "Comprehensive Timing Chart",
+				External: true,
+			},
+			{Href: CodexOrigin + "/", Label: "Codex", External: true},
+		}},
+		Footer: []layout.NavLink{settings},
+	}
 }

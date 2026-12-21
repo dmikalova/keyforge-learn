@@ -151,11 +151,12 @@ func tabs(r *http.Request, current string) web.Tabs {
 	u := client.UserFrom(r.Context())
 
 	return web.Tabs{
-		Current: current,
-		Admin:   u != nil && u.Admin,
-		Review:  canReview(r),
-		Propose: canPropose(r),
-		Agentic: u.HasRole(client.RoleCodexJudgeAgentic),
+		Current:    current,
+		Admin:      u != nil && u.Admin,
+		Review:     canReview(r),
+		Propose:    canPropose(r),
+		Agentic:    u.HasRole(client.RoleCodexJudgeAgentic),
+		DocSuggest: docRights(r).Suggest,
 	}
 }
 
