@@ -233,6 +233,22 @@ func TestInsertBlock(t *testing.T) {
 		t.Errorf("an imported block: %v", err)
 	}
 
+	// Of two blocks in a row that are new on Archon Arcana, only the second
+	// goes into the import, at the index that the result gives.
+	two := "==FAQ==\n{{RuleData\n|RulesText=A?//1.\n}}\n==FAQ==\n{{RuleData\n|RulesText=B?//2.\n}}\n" +
+		"==FAQ==\n{{RuleData\n|RulesText=D?//4.\n}}\n==FAQ==\n{{RuleData\n|RulesText=C?//3.\n}}\n"
+	want := "==FAQ==\n{{RuleData\n|RulesText=A?//1.\n}}\n==FAQ==\n{{RuleData\n|RulesText=D?//4.\n}}\n" +
+		"==FAQ==\n{{RuleData\n|RulesText=C?//3.\n}}\n"
+
+	out, n, err = InsertBlock(saved, two, 2)
+	if err != nil || out != want {
+		t.Fatalf("insert the second = %q, %d, %v", out, n, err)
+	}
+
+	if rd, ok := LiveBlock(out, n); !ok || rd.Text != "D?//4." {
+		t.Errorf("block %d of the import = %+v", n, rd)
+	}
+
 	first := "==FAQ==\n{{RuleData\n|RulesText=Z?//0.\n}}\n" + saved
 	if _, _, err := InsertBlock(saved, first, 0); !errors.Is(err, ErrNoPlace) {
 		t.Errorf("a first block: %v", err)

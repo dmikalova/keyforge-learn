@@ -315,8 +315,10 @@ func InsertBlock(saved, live string, i int) (string, int, error) {
 		return "", 0, ErrNoPlace
 	}
 
+	// Take only block i, with the heading before it. The other new blocks
+	// between k and i stay new, so they keep their own import and link.
 	at := savedSpans[align[k]][1]
-	text := live[liveSpans[k][1]:liveSpans[i][1]]
+	text := live[liveSpans[i-1][1]:liveSpans[i][1]]
 
 	return saved[:at] + text + saved[at:], align[k] + 1, nil
 }
