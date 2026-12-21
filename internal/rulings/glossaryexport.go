@@ -2,6 +2,8 @@ package rulings
 
 import (
 	"cmp"
+	"errors"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -161,3 +163,74 @@ func WithPageBody(source, body string) string {
 
 	return b.String()
 }
+
+// ErrLiveChanged is a live page whose text that the export replaces is not
+// the text of the import: somebody edited it on Archon Arcana since.
+var ErrLiveChanged = errors.New("archon arcana changed the page after the import")
+
+// sectionRe matches the labeled section name of a page source. Its group
+// is the text of the section.
+func sectionRe(name string) *regexp.Regexp {
+	q := regexp.QuoteMeta(name)
+
+	return regexp.MustCompile(
+		`(?s)(<section\s+begin\s*=\s*"?` + q + `"?\s*/>)(.*?)(<section\s+end\s*=\s*"?` + q + `"?\s*/>)`,
+	)
+}
+
+// SectionText returns the text of the labeled section name of a page
+// source, or false.
+func SectionText(source, name string) (string, bool) {
+	m := sectionRe(name).FindStringSubmatch(source)
+	if m == nil {
+		return "", false
+	}
+
+	return m[2], true
+}
+
+// Apply returns the source of the live page with the change. It returns
+// ErrLiveChanged when the live text that the change replaces is not the
+// text of the import, and for a new page when the page exists.
+func (c GlossaryChange) Apply(live string) (string, error) {
+	switch {
+	case c.New:
+		if strings.TrimSpace(live) != "" {
+			return "", ErrLiveChanged
+		}
+
+		return c.Text, nil
+	case c.SectionName != "":
+		re := sectionRe(c.SectionName)
+
+		m := re.FindStringSubmatchIndex(live)
+		if m == nil || strings.TrimSpace(live[m[4]:m[5]]) != c.Live {
+			return "", ErrLiveChanged
+		}
+
+		old := live[m[4]:m[5]]
+		lead := old[:len(old)-len(strings.TrimLeft(old, " \t\n"))]
+		trail := old[len(strings.TrimRight(old, " \t\n")):]
+
+		return live[:m[4]] + lead + c.Ours + trail + live[m[5]:], nil
+	}
+
+	if PageBody(live) != c.Live {
+		return "", ErrLiveChanged
+	}
+
+	return WithPageBody(live, c.Ours), nil
+}
+
+// SavedKey is the key of the saved source that the change updates: the
+// section, or the glossary page.
+func (c GlossaryChange) SavedKey() string {
+	if c.SectionName != "" {
+		return SectionKey(c.SectionPage, c.SectionName)
+	}
+
+	return PageGlossary + ":" + c.Title
+}
+
+// EditTitle is the title of the Archon Arcana page that the change edits.
+func (c GlossaryChange) EditTitle() string { return c.page() }

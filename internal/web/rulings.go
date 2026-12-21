@@ -253,10 +253,36 @@ func takeLabel(state string) string {
 // GlossaryExportView is the export of the glossary rules: one page source
 // for each rule that differs from Archon Arcana.
 type GlossaryExportView struct {
-	Changes []rulings.GlossaryChange
+	Changes []GlossaryItem
 	// Missing is true when no import saved the glossary pages.
 	Missing bool
 	Tabs    Tabs
+	// Save is true when the reader may save the pages to Archon Arcana.
+	Save bool
+	// Saved is the number of pages that the last save wrote. Failed are the
+	// titles of the pages that it did not, with Changed the ones that
+	// Archon Arcana changed after the import.
+	Saved           int
+	Failed, Changed []string
+}
+
+// GlossaryItem is one glossary change with the word changes of its text.
+type GlossaryItem struct {
+	rulings.GlossaryChange
+	Diff []rulings.DiffPart
+}
+
+// NewGlossaryItems adds the word changes to the glossary changes.
+func NewGlossaryItems(cs []rulings.GlossaryChange) []GlossaryItem {
+	out := make([]GlossaryItem, 0, len(cs))
+	for _, c := range cs {
+		out = append(out, GlossaryItem{
+			GlossaryChange: c,
+			Diff:           exactChars(rulings.Diff(trimLines(c.Live), trimLines(c.Ours))),
+		})
+	}
+
+	return out
 }
 
 // ExportPages are the pages of the export links.
@@ -1189,4 +1215,9 @@ func authorityLabel(a string) string {
 	}
 
 	return a
+}
+
+// hasOp reports whether a diff has a part of the op.
+func hasOp(parts []rulings.DiffPart, op string) bool {
+	return slices.ContainsFunc(parts, func(p rulings.DiffPart) bool { return p.Op == op })
 }

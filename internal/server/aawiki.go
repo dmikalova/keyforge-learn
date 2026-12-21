@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
 // AAWiki saves pages on Archon Arcana.
@@ -48,7 +50,7 @@ func LiveSum(text string) string {
 // path then answers a PHP error page. No address outside the bot challenge
 // names the script path, so the writer looks for it from aaVersion up.
 const (
-	aaVersion = 143
+	aaVersion = rulings.AAVersion
 	aaProbes  = 20
 )
 

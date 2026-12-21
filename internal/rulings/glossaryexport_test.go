@@ -1,7 +1,9 @@
 package rulings
 
 import (
+	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -102,5 +104,44 @@ func TestGlossaryChangesSection(t *testing.T) {
 		got[0].SectionName != "forge" ||
 		got[0].EditURL() != (AAPage{Title: "Rules"}).EditURL() {
 		t.Errorf("a changed section = %+v", got)
+	}
+}
+
+func TestGlossaryChangeApply(t *testing.T) {
+	page := GlossaryChange{Title: "Elusive", Live: "Old body.", Ours: "New body."}
+
+	got, err := page.Apply("Old body.\n\n[[Category:Glossary]]\n")
+	if err != nil || !strings.Contains(got, "New body.") ||
+		!strings.Contains(got, "[[Category:Glossary]]") {
+		t.Errorf("page = %q, %v", got, err)
+	}
+
+	if _, err := page.Apply("Edited.\n"); !errors.Is(err, ErrLiveChanged) {
+		t.Errorf("edited page: %v", err)
+	}
+
+	sec := GlossaryChange{
+		Title: "Forge", Live: "Old forge.", Ours: "New forge.",
+		SectionPage: "Rules", SectionName: "forge",
+	}
+	live := "Intro.\n<section begin=forge />\nOld forge.\n<section end=forge />\nRest."
+
+	got, err = sec.Apply(live)
+	if err != nil ||
+		got != "Intro.\n<section begin=forge />\nNew forge.\n<section end=forge />\nRest." {
+		t.Errorf("section = %q, %v", got, err)
+	}
+
+	if sec.SavedKey() != SectionKey("Rules", "forge") || sec.EditTitle() != "Rules" {
+		t.Errorf("keys = %s %s", sec.SavedKey(), sec.EditTitle())
+	}
+
+	nw := GlossaryChange{Title: "Pip", New: true, Text: "Pip.\n"}
+	if got, err := nw.Apply(""); err != nil || got != "Pip.\n" {
+		t.Errorf("new = %q, %v", got, err)
+	}
+
+	if _, err := nw.Apply("Somebody made it."); !errors.Is(err, ErrLiveChanged) {
+		t.Errorf("new page that exists: %v", err)
 	}
 }

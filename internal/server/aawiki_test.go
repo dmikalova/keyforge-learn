@@ -343,3 +343,80 @@ func TestExportSaveLinksAdded(t *testing.T) {
 		t.Errorf("synced = %q", synced)
 	}
 }
+
+// TestGlossarySave checks the one press save of the glossary export: it
+// saves the page, then saves the new text as the import.
+func TestGlossarySave(t *testing.T) {
+	c, err := content.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var synced []string
+
+	store := fakeRulings{synced: &synced, list: []rulings.Ruling{{
+		ID: rulingID, Kind: rulings.KindRule, Status: rulings.StatusPublished,
+		ImportKey: rulings.PageGlossary + ":Elusive",
+		Latest: rulings.Revision{Number: 2, Content: rulings.Content{
+			Question: "Elusive", Answer: "The rulebook text.",
+		}},
+	}}}
+	wiki := &fakeWiki{live: "{{SEO}}\nThe Archon Arcana text.\n[[Category:Glossary]]"}
+	h := New(Options{
+		Content: c, PreviewImages: blankImage, Rulings: store,
+		Auth: client.New(client.Config{Keys: client.StaticKeys{"k1": pub}}),
+		AASource: func(context.Context, rulings.AAPage) (string, error) {
+			return wiki.live, nil
+		},
+		AAWiki: wiki,
+	}).Handler()
+
+	now := time.Now()
+
+	admin, err := client.Sign(priv, "k1", &client.Claims{
+		Issuer: client.DefaultLoginURL, Audience: client.DefaultAudience,
+		Subject: "admin1", Session: "s1", IssuedAt: now.Unix(), Expires: now.Add(time.Hour).Unix(),
+		AuthTime: now.Unix(), Name: "Admin", Admin: true, Roles: []string{client.RoleCodexEditor},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if rec := getAs(
+		h,
+		"/manage/export/aa-glossary",
+		admin,
+	); !bytes.Contains(
+		rec.Body.Bytes(),
+		[]byte("Save 1 page to Archon Arcana"),
+	) {
+		t.Error("the admin has no save button")
+	}
+
+	rec := postAs(h, "/manage/export/aa-glossary/save", admin, url.Values{}, "same-origin")
+	if loc := rec.Header().Get("Location"); loc != "/manage/export/aa-glossary?saved=1" {
+		t.Fatalf("save: %d %s", rec.Code, loc)
+	}
+
+	if len(wiki.saved) != 1 || !strings.Contains(wiki.saved[0], "The rulebook text.") ||
+		!strings.Contains(wiki.saved[0], "[[Category:Glossary]]") {
+		t.Errorf("saved = %q", wiki.saved)
+	}
+
+	if len(synced) != 1 || !strings.HasPrefix(synced[0], "aa-glossary:Elusive ") {
+		t.Errorf("synced = %q", synced)
+	}
+
+	wiki.live = "{{SEO}}\nSomebody edited it.\n[[Category:Glossary]]"
+
+	rec = postAs(h, "/manage/export/aa-glossary/save", admin, url.Values{}, "same-origin")
+	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "changed=Elusive") ||
+		len(wiki.saved) != 1 {
+		t.Errorf("changed page: %s", loc)
+	}
+}

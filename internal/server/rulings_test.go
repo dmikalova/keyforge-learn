@@ -130,6 +130,14 @@ func (f fakeRulings) ProposeEnd(
 	return nil
 }
 
+func (f fakeRulings) SavePage(_ context.Context, page, source string) error {
+	if f.synced != nil {
+		*f.synced = append(*f.synced, page+" "+source)
+	}
+
+	return nil
+}
+
 func (f fakeRulings) SyncPage(_ context.Context, page, source string) error {
 	if f.synced != nil {
 		*f.synced = append(*f.synced, page+" "+source)
@@ -1927,9 +1935,11 @@ func TestGlossaryExport(t *testing.T) {
 
 	for _, part := range []string{
 		"1 page to update",
-		"The Archon Arcana text.",
+		"Archon Arcana now",
+		"<mark>Archon Arcana</mark>",
+		"<mark>rulebook</mark>",
 		"{{SEO}}\nThe rulebook text.\n\n[[Category:Glossary]]",
-		`href="https://www.archonarcana.com/index.php?action=edit&amp;title=Elusive"`,
+		`href="https://www.archonarcana.com/w143/index.php?action=edit&amp;title=Elusive"`,
 		`data-copy="glossary-text-0"`,
 	} {
 		if !bytes.Contains(rec.Body.Bytes(), []byte(part)) {

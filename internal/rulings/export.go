@@ -1,6 +1,7 @@
 package rulings
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 )
@@ -65,9 +66,16 @@ func WikiURL(title string) string {
 // script read it.
 func (p AAPage) RawURL() string { return p.URL() + "?action=raw" }
 
-// EditURL is the address of the source editor of the page.
+// AAVersion is the MediaWiki version in the script path of Archon Arcana,
+// such as /w143 for MediaWiki 1.43. An upgrade moves the script path.
+const AAVersion = 143
+
+// EditURL is the address of the source editor of the page. The editor is
+// under the script path: /index.php sends the reader to the main page.
 func (p AAPage) EditURL() string {
-	return aaBase + "index.php?" + url.Values{"title": {p.Title}, "action": {"edit"}}.Encode()
+	return fmt.Sprintf("%sw%d/index.php?", aaBase, AAVersion) + url.Values{
+		"title": {strings.ReplaceAll(p.Title, " ", "_")}, "action": {"edit"},
+	}.Encode()
 }
 
 // exportRulings returns the rulings of the page by block index, the

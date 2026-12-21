@@ -61,7 +61,7 @@ func TestExportRulings(t *testing.T) {
 func TestAAPageURLs(t *testing.T) {
 	p, ok := PageByKey(PageCommentary)
 	if !ok || p.URL() != "https://www.archonarcana.com/wiki/CardData:Commentary" ||
-		p.EditURL() != "https://www.archonarcana.com/index.php?action=edit&title=CardData%3ACommentary" {
+		p.EditURL() != "https://www.archonarcana.com/w143/index.php?action=edit&title=CardData%3ACommentary" {
 		t.Errorf("urls = %s %s", p.URL(), p.EditURL())
 	}
 

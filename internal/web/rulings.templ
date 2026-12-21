@@ -316,34 +316,56 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 					Each glossary rule is its own Archon Arcana page. This list has each published rule whose text differs from its page at the last import, and each rulebook rule that has no page yet. For each one, copy the wikitext, open the editor of the page, select all of its text, paste, then check "Show changes" before you save.
 				</p>
 				<p class="small" role="status">{ countText(len(e.Changes), "page") } to update.</p>
+				if e.Saved > 0 {
+					<p class="review-done" role="status">{ countText(e.Saved, "page") } saved to Archon Arcana.</p>
+				}
+				if len(e.Changed) > 0 {
+					<p class="review-notice" role="alert">Archon Arcana changed these pages after the import, so they are not saved: { strings.Join(e.Changed, ", ") }. Run the rulings import, then check them again.</p>
+				}
+				if len(e.Failed) > 0 {
+					<p class="review-notice" role="alert">These pages could not be saved: { strings.Join(e.Failed, ", ") }. Try again later.</p>
+				}
 				if len(e.Changes) == 0 {
 					<p class="small">Every published rule is the same as its Archon Arcana page.</p>
 				}
+				if e.Save && len(e.Changes) > 0 {
+					<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary + "/save") }>
+						<button type="submit" class="button primary">Save { countText(len(e.Changes), "page") } to Archon Arcana</button>
+					</form>
+				}
 				for i, c := range e.Changes {
-					<section class="export-glossary">
-						<h2>
-							<a href={ templ.SafeURL(c.URL()) } rel="noopener" target="_blank">{ c.Title }</a>
+					<article class="export-block export-glossary">
+						<header class="export-block-head">
 							if c.New {
 								<span class="tag">New page</span>
+							} else {
+								<span class="tag">Review change</span>
 							}
-						</h2>
+							<a href={ templ.SafeURL(c.URL()) } rel="noopener" target="_blank">{ c.Title }</a>
+							<a class="small" href={ templ.SafeURL(RulingURL(c.RulingID)) }>Open the ruling</a>
+						</header>
 						if c.SectionName != "" {
 							<p class="small">
-								This rule is the section "{ c.SectionName }" of the page { c.SectionPage }. In the editor of { c.SectionPage }, paste the text between <code>{ sectionTag("begin", c.SectionName) }</code> and <code>{ sectionTag("end", c.SectionName) }</code>, in the place of the old text. Do not change the page { c.Title }.
+								This rule is the section "{ c.SectionName }" of the page { c.SectionPage }. The save replaces the text between <code>{ sectionTag("begin", c.SectionName) }</code> and <code>{ sectionTag("end", c.SectionName) }</code>. The page { c.Title } does not change.
 							</p>
 						}
-						if !c.New {
-							<p class="small">Archon Arcana at the import:</p>
-							<pre class="export-text">{ c.Live }</pre>
+						@diffPanes(c.Diff, !c.New, true)
+						if e.Save {
+							<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary + "/save") }>
+								<input type="hidden" name="title" value={ c.Title }/>
+								<button type="submit" class="button">Save this page to Archon Arcana</button>
+							</form>
 						}
-						<textarea id={ "glossary-text-" + itoa(i) } class="export-text" readonly rows="8" spellcheck="false" aria-label={ "Wikitext of " + c.Title }>{ c.Text }</textarea>
-						<div class="queue-actions export-copy">
-							<button type="button" class="button primary" data-copy={ "glossary-text-" + itoa(i) }>Copy the wikitext</button>
-							<a class="button" href={ templ.SafeURL(c.EditURL()) } rel="noopener" target="_blank">Open the editor</a>
-							<a class="button" href={ templ.SafeURL(RulingURL(c.RulingID)) }>The ruling</a>
-							<span class="small muted" data-copy-status role="status"></span>
-						</div>
-					</section>
+						<details class="export-full">
+							<summary class="small">Wikitext to paste by hand</summary>
+							<textarea id={ "glossary-text-" + itoa(i) } class="export-text" readonly rows="8" spellcheck="false" aria-label={ "Wikitext of " + c.Title }>{ c.Text }</textarea>
+							<div class="queue-actions export-copy">
+								<button type="button" class="button" data-copy={ "glossary-text-" + itoa(i) }>Copy the wikitext</button>
+								<a class="button" href={ templ.SafeURL(c.EditURL()) } rel="noopener" target="_blank">Open the editor</a>
+								<span class="small muted" data-copy-status role="status"></span>
+							</div>
+						</details>
+					</article>
 				}
 			}
 			</div>
@@ -451,20 +473,7 @@ templ exportBlocks(e ExportView) {
 					}
 				</header>
 				<p class="small">{ blockNote(b.State) }</p>
-				<div class="block-panes">
-					if b.State != rulings.BlockNew {
-						<div class={ "block-pane", templ.KV("pane-del", b.State != rulings.BlockAANew) }>
-							<h3 class="small">Archon Arcana now</h3>
-							<pre>@diffSide(b.Diff, rulings.DiffDelete)</pre>
-						</div>
-					}
-					if b.State != rulings.BlockRemoved && b.State != rulings.BlockAANew {
-						<div class="block-pane pane-ins">
-							<h3 class="small">Review</h3>
-							<pre>@diffSide(b.Diff, rulings.DiffInsert)</pre>
-						</div>
-					}
-				</div>
+				@diffPanes(b.Diff, b.State != rulings.BlockNew, b.State != rulings.BlockRemoved && b.State != rulings.BlockAANew)
 				if b.SpaceOnly {
 					<p class="small muted">Only spaces at the ends of lines or blank lines differ. The wiki shows both sides the same.</p>
 				}
@@ -531,4 +540,23 @@ templ diffSide(parts []rulings.DiffPart, op string) {
 			<mark>{ p.Text }</mark>
 		}
 	}
+}
+
+// diffPanes shows a change as two panes, Archon Arcana and the review, with
+// the changed words marked. A side that is off is not shown.
+templ diffPanes(parts []rulings.DiffPart, aa, ours bool) {
+	<div class="block-panes">
+		if aa {
+			<div class={ "block-pane", templ.KV("pane-del", ours || hasOp(parts, rulings.DiffDelete)) }>
+				<h3 class="small">Archon Arcana now</h3>
+				<pre>@diffSide(parts, rulings.DiffDelete)</pre>
+			</div>
+		}
+		if ours {
+			<div class="block-pane pane-ins">
+				<h3 class="small">Review</h3>
+				<pre>@diffSide(parts, rulings.DiffInsert)</pre>
+			</div>
+		}
+	</div>
 }

@@ -56,6 +56,7 @@ type Rulings interface {
 	) error
 	Duplicates(ctx context.Context, id string) ([]rulings.Ruling, error)
 	SyncPage(ctx context.Context, page, source string) error
+	SavePage(ctx context.Context, page, source string) error
 	IDByKey(ctx context.Context, key string) (string, error)
 	LinkBlock(ctx context.Context, id, key string) error
 	SetReviewDiscord(
@@ -125,6 +126,8 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("POST "+web.ReviewPath+"/{id}/delete", propose(s.reviewDeleteOwn))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/end", propose(s.reviewEnd))
 	mux.Handle("POST "+web.ExportPath+"/{page}/take", review(s.exportTake))
+	mux.Handle("POST "+web.ExportPath+"/"+rulings.PageGlossary+"/save",
+		sameSite(view(s.glossarySave)))
 	mux.Handle("POST "+web.ExportPath+"/{page}/save", sameSite(view(s.exportSave)))
 	mux.Handle("POST "+web.SettingsPath+"/discord", review(s.discordFollow))
 	mux.Handle("GET "+web.OverviewPath, s.auth.Middleware(http.HandlerFunc(s.codexHome)))
@@ -1153,8 +1156,43 @@ func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
 // from their Archon Arcana page. Each rule is its own page, so each change
 // has its own text to paste.
 func (s *Server) reviewGlossaryExport(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+	pages, changes, err := s.glossaryChanges(r.Context())
+	if err != nil {
+		s.log.Error("read the glossary export", "error", err)
+		http.Error(w, "the export could not be read", http.StatusInternalServerError)
 
+		return
+	}
+
+	q := r.URL.Query()
+	saved, _ := strconv.Atoi(q.Get("saved"))
+	e := web.GlossaryExportView{
+		Tabs:    tabs(r, web.TabExport),
+		Missing: len(pages) == 0,
+		Changes: web.NewGlossaryItems(changes),
+		Save:    s.canSaveRulings(r),
+		Saved:   saved,
+		Failed:  splitList(q.Get("failed")),
+		Changed: splitList(q.Get("changed")),
+	}
+	v := s.view(r, "Export the glossary", "The Archon Arcana wikitext of the glossary rules.", "")
+	s.renderPrivate(w, r, web.GlossaryExportPage(v, e))
+}
+
+// splitList splits a list of a query value. An empty value is no list.
+func splitList(v string) []string {
+	if v == "" {
+		return nil
+	}
+
+	return strings.Split(v, "|")
+}
+
+// glossaryChanges reads the saved glossary pages and the published rules
+// that differ from them.
+func (s *Server) glossaryChanges(
+	ctx context.Context,
+) (map[string]string, []rulings.GlossaryChange, error) {
 	pages, err := s.rulings.Pages(ctx, rulings.PageGlossary+":")
 
 	if err == nil {
@@ -1170,19 +1208,108 @@ func (s *Server) reviewGlossaryExport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
+		return nil, nil, err
+	}
+
+	return pages, rulings.GlossaryChanges(list, pages), nil
+}
+
+// glossarySave saves glossary changes to Archon Arcana: the one of the
+// form value title, or all of them. A page that Archon Arcana changed after
+// the import is not saved.
+func (s *Server) glossarySave(w http.ResponseWriter, r *http.Request) {
+	if !s.canSaveRulings(r) {
+		http.Error(w, "you may not save to Archon Arcana", http.StatusForbidden)
+
+		return
+	}
+
+	ctx := r.Context()
+
+	_, changes, err := s.glossaryChanges(ctx)
+	if err != nil {
 		s.log.Error("read the glossary export", "error", err)
 		http.Error(w, "the export could not be read", http.StatusInternalServerError)
 
 		return
 	}
 
-	e := web.GlossaryExportView{
-		Tabs:    tabs(r, web.TabExport),
-		Missing: len(pages) == 0,
-		Changes: rulings.GlossaryChanges(list, pages),
+	only := r.PostFormValue("title")
+
+	var (
+		saved           int
+		failed, changed []string
+	)
+
+	for _, c := range changes {
+		if only != "" && c.Title != only {
+			continue
+		}
+
+		switch err := s.saveGlossaryChange(ctx, c); {
+		case err == nil:
+			saved++
+		case errors.Is(err, rulings.ErrLiveChanged), errors.Is(err, errAAChanged):
+			changed = append(changed, c.Title)
+		default:
+			s.log.Error("save the glossary page", "title", c.Title, "error", err)
+			failed = append(failed, c.Title)
+		}
 	}
-	v := s.view(r, "Export the glossary", "The Archon Arcana wikitext of the glossary rules.", "")
-	s.renderPrivate(w, r, web.GlossaryExportPage(v, e))
+
+	q := url.Values{"saved": {strconv.Itoa(saved)}}
+	if len(failed) > 0 {
+		q.Set("failed", strings.Join(failed, "|"))
+	}
+
+	if len(changed) > 0 {
+		q.Set("changed", strings.Join(changed, "|"))
+	}
+
+	http.Redirect(w, r, web.ExportPath+"/"+rulings.PageGlossary+"?"+q.Encode(), http.StatusSeeOther)
+}
+
+// saveGlossaryChange saves one glossary change to Archon Arcana, then saves
+// the new text as the import, so the change leaves the export.
+func (s *Server) saveGlossaryChange(ctx context.Context, c rulings.GlossaryChange) error {
+	page := rulings.AAPage{Key: rulings.PageGlossary + ":" + c.EditTitle(), Title: c.EditTitle()}
+
+	live, err := s.aa(ctx, page)
+	if errors.Is(err, errAAMissing) {
+		live, err = "", nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	if _, err := c.Apply(live); err != nil {
+		return err
+	}
+
+	err = s.aaWiki.Save(ctx, page.Title, LiveSum(live),
+		"Export of the published glossary rule from codex.keyforge.cards", c.Apply)
+
+	s.aaForget(page.Key)
+
+	if err != nil {
+		return err
+	}
+
+	if c.SectionName != "" {
+		return s.rulings.SavePage(ctx, c.SavedKey(), c.Ours)
+	}
+
+	text, _ := c.Apply(live)
+	if err := s.rulings.SavePage(ctx, c.SavedKey(), text); err != nil {
+		return err
+	}
+
+	if c.New {
+		return s.rulings.LinkBlock(ctx, c.RulingID, c.SavedKey())
+	}
+
+	return nil
 }
 
 // addSimilar adds the open proposals and the published rulings without a

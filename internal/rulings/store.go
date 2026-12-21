@@ -236,10 +236,16 @@ func seededBefore(ctx context.Context, tx pgx.Tx, im Imported) (bool, error) {
 	return ok, nil
 }
 
-func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error) {
-	var id, status string
-
-	err := tx.QueryRow(ctx,
+// findImported finds the ruling of an import: by its key, then a ruling
+// that relinkGone gives the key. seeded is true for a sheet row or a rulebook
+// rule whose ruling exists under another key. It returns pgx.ErrNoRows for
+// a new ruling.
+func findImported(
+	ctx context.Context,
+	tx pgx.Tx,
+	im Imported,
+) (id, status string, seeded bool, err error) {
+	err = tx.QueryRow(ctx,
 		`SELECT id, status FROM keyforge_learn.rulings WHERE import_key = $1 FOR UPDATE`,
 		im.ImportKey,
 	).Scan(&id, &status)
@@ -248,17 +254,27 @@ func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error
 		id, status, err = relinkGone(ctx, tx, im)
 	}
 
-	// A sheet row seeds a ruling once. The ruling can take an Archon Arcana
-	// key later, so look for the seed text, not the key.
-	if errors.Is(err, pgx.ErrNoRows) && strings.HasPrefix(im.ImportKey, PageSheet+":") {
-		seeded, serr := seededBefore(ctx, tx, im)
+	// A sheet row or a rulebook rule seeds a ruling once. The ruling can take
+	// an Archon Arcana key later, so look for the seed text, not the key.
+	if errors.Is(err, pgx.ErrNoRows) && (strings.HasPrefix(im.ImportKey, PageSheet+":") ||
+		strings.HasPrefix(im.ImportKey, KeyKfcRule+":")) {
+		ok, serr := seededBefore(ctx, tx, im)
 		if serr != nil {
-			return 0, serr
+			return "", "", false, serr
 		}
 
-		if seeded {
-			return importSame, nil
+		if ok {
+			return "", "", true, nil
 		}
+	}
+
+	return id, status, false, err
+}
+
+func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error) {
+	id, status, seeded, err := findImported(ctx, tx, im)
+	if seeded {
+		return importSame, nil
 	}
 
 	if errors.Is(err, pgx.ErrNoRows) {
