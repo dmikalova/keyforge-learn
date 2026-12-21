@@ -182,6 +182,37 @@ const (
 	importSame
 )
 
+// relinkGone gives the import key back to a ruling whose block was gone
+// from the page and is back with the same text, so that the import does not
+// add the ruling twice. It returns pgx.ErrNoRows if no such ruling exists.
+func relinkGone(ctx context.Context, tx pgx.Tx, im Imported) (id, status string, err error) {
+	page, _, _ := strings.Cut(im.ImportKey, ":")
+
+	err = tx.QueryRow(ctx,
+		`SELECT r.id, r.status FROM keyforge_learn.rulings r
+		 JOIN keyforge_learn.ruling_revisions v ON v.ruling_id = r.id
+		 WHERE r.import_key LIKE $1 || ':gone:%'
+		   AND v.number = (SELECT max(number) FROM keyforge_learn.ruling_revisions
+		                   WHERE ruling_id = r.id)
+		   AND v.question = $2 AND v.answer = $3
+		 ORDER BY r.created_at LIMIT 1
+		 FOR UPDATE OF r`,
+		page, im.Revision.Question, im.Revision.Answer,
+	).Scan(&id, &status)
+	if err != nil {
+		return "", "", err
+	}
+
+	_, err = tx.Exec(ctx,
+		`UPDATE keyforge_learn.rulings SET import_key = $2, updated_at = now() WHERE id = $1`,
+		id, im.ImportKey)
+	if err != nil {
+		return "", "", fmt.Errorf("link the ruling to %s: %w", im.ImportKey, err)
+	}
+
+	return id, status, nil
+}
+
 func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error) {
 	var id, status string
 
@@ -189,6 +220,10 @@ func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error
 		`SELECT id, status FROM keyforge_learn.rulings WHERE import_key = $1 FOR UPDATE`,
 		im.ImportKey,
 	).Scan(&id, &status)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		id, status, err = relinkGone(ctx, tx, im)
+	}
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = tx.QueryRow(ctx,
@@ -642,7 +677,7 @@ func (s *Store) ImportKeys(ctx context.Context) (map[string]bool, error) {
 // LinkBlock gives a ruling the import key of an Archon Arcana block that
 // holds it, such as a block that an export added. The ruling keeps its
 // revisions. A ruling that has a key of an Archon Arcana page already is
-// not changed: it returns ErrNotFound.
+// not changed, unless its block is gone: it returns ErrNotFound.
 func (s *Store) LinkBlock(ctx context.Context, id, key string) error {
 	if !IsUUID(id) {
 		return ErrNotFound
@@ -650,7 +685,8 @@ func (s *Store) LinkBlock(ctx context.Context, id, key string) error {
 
 	ruling, err := s.db.Exec(ctx,
 		`UPDATE keyforge_learn.rulings SET import_key = $2, updated_at = now()
-		 WHERE id = $1 AND (import_key IS NULL OR import_key NOT LIKE 'aa-%')`, id, key)
+		 WHERE id = $1 AND (import_key IS NULL OR import_key NOT LIKE 'aa-%'
+		   OR import_key LIKE '%:gone:%')`, id, key)
 	if err != nil {
 		return fmt.Errorf("link the ruling to %s: %w", key, err)
 	}

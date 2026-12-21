@@ -110,6 +110,12 @@ func verdictLabel(v string) string {
 // EditErrors are the error codes of the edit form.
 var EditErrors = map[string]bool{"same": true, "empty": true, "cards": true, "date": true}
 
+// kindEditable reports whether the edit form may change the kind: a new
+// proposal that has no Archon Arcana block.
+func kindEditable(r RulingItem) bool {
+	return r.Proposal == "new" && r.ImportKey == ""
+}
+
 // hasQuestion reports whether the edit form asks for a question: the ruling
 // has one, or it is an idea for a kind that has questions.
 func hasQuestion(r RulingItem) bool {

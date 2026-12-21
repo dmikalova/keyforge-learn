@@ -64,7 +64,7 @@ type Built struct {
 // the import and the newest revision, so an edit on Archon Arcana stays
 // unless the review changed the ruling too.
 func Build(live, imported string, p AAPage, list []Ruling) Built {
-	byIndex, added := exportRulings(p, list)
+	byIndex, added, gone := exportRulings(p, list)
 	liveSpans, impSpans := ruleDataSpans(live), ruleDataSpans(imported)
 	align := AlignBlocks(ParseRuleData(imported), ParseRuleData(live))
 
@@ -84,10 +84,15 @@ func Build(live, imported string, p AAPage, list []Ruling) Built {
 			block := live[sp[0]:sp[1]]
 			change := BlockChange{State: BlockAANew, Index: i, Live: block, Export: block}
 
-			if k := sameAsAdded(blockFields(block), added); k >= 0 {
+			fields := blockFields(block)
+			if k := sameAsAdded(fields, added); k >= 0 {
 				change.State, change.RulingID = BlockAALink, added[k].ID
 				change.Ours = added[k].Latest.Wikitext()
 				added = slices.Delete(added, k, k+1)
+			} else if k := sameAsAdded(fields, gone); k >= 0 {
+				change.State, change.RulingID = BlockAALink, gone[k].ID
+				change.Ours = gone[k].Latest.Wikitext()
+				gone = slices.Delete(gone, k, k+1)
 			} else {
 				out.Unimported++
 			}

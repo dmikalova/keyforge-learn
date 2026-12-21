@@ -564,6 +564,9 @@ type Wording struct {
 	Date *string
 	// Cards, if not nil, are the new dataset card IDs.
 	Cards *Cards
+	// Kind, if not "", is the new kind of a proposal that Archon Arcana does
+	// not have yet.
+	Kind string
 }
 
 // apply returns the content with the edit.
@@ -621,11 +624,15 @@ func (s *Store) Revise(
 	}
 
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		var status string
+		var status, kind string
 
-		err := tx.QueryRow(ctx,
-			`SELECT status FROM keyforge_learn.rulings WHERE id = $1 FOR UPDATE`, id,
-		).Scan(&status)
+		var key *string
+
+		err := tx.QueryRow(
+			ctx,
+			`SELECT status, kind, import_key FROM keyforge_learn.rulings WHERE id = $1 FOR UPDATE`,
+			id,
+		).Scan(&status, &kind, &key)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -647,13 +654,9 @@ func (s *Store) Revise(
 			return ErrStale
 		}
 
-		c, err := w.apply(latest.Content)
+		c, err := revisedContent(ctx, tx, id, kind, key, latest.Content, w)
 		if err != nil {
 			return err
-		}
-
-		if c.Same(latest.Content) {
-			return ErrNoChange
 		}
 
 		merge, err := mergesInto(ctx, tx, id, latest, rv)
@@ -683,6 +686,71 @@ func (s *Store) Revise(
 
 		return nil
 	})
+}
+
+// revisedContent is the content after the edit w, with the kind of the
+// ruling changed if the edit asks. It returns ErrNoChange for an edit that
+// changes nothing.
+func revisedContent(
+	ctx context.Context,
+	tx pgx.Tx,
+	id, kind string,
+	key *string,
+	old Content,
+	w Wording,
+) (Content, error) {
+	c, err := w.apply(old)
+	if err != nil {
+		return c, err
+	}
+
+	newKind := w.Kind != "" && w.Kind != kind
+	if newKind {
+		if err := setKind(ctx, tx, id, w.Kind, key); err != nil {
+			return c, err
+		}
+
+		c.AAType = KindAAType(w.Kind)
+	}
+
+	if c.Same(old) && !newKind {
+		return c, ErrNoChange
+	}
+
+	return c, nil
+}
+
+// setKind changes the kind of a proposal. Only a ruling that started as a
+// new proposal and has no Archon Arcana block can change its kind: the kind
+// of an imported ruling picks its Archon Arcana page.
+func setKind(ctx context.Context, tx pgx.Tx, id, kind string, key *string) error {
+	authority, ok := kindAuthority(kind)
+	if !ok {
+		return ErrNotValid
+	}
+
+	var first string
+
+	err := tx.QueryRow(ctx,
+		`SELECT change FROM keyforge_learn.ruling_revisions WHERE ruling_id = $1 AND number = 1`,
+		id,
+	).Scan(&first)
+	if err != nil {
+		return fmt.Errorf("find the first revision: %w", err)
+	}
+
+	if first != ChangeNew || key != nil && *key != "" {
+		return ErrNotYourStep
+	}
+
+	_, err = tx.Exec(ctx,
+		`UPDATE keyforge_learn.rulings SET kind = $2, authority = $3 WHERE id = $1`,
+		id, kind, authority)
+	if err != nil {
+		return fmt.Errorf("change the kind: %w", err)
+	}
+
+	return nil
 }
 
 // MergesInto reports whether a new edit of the reviewer replaces the
@@ -978,10 +1046,6 @@ func (s *Store) Create(ctx context.Context, p Proposed, rv Reviewer) (string, er
 		AAType:   KindAAType(p.Kind),
 		AASource: p.Source,
 	}
-	if p.Kind == KindCommentary {
-		c.Question = ""
-	}
-
 	if err := c.SetDate(p.Date); err != nil {
 		return "", err
 	}

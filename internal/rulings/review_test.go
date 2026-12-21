@@ -642,7 +642,8 @@ func TestCreate(t *testing.T) {
 	}
 
 	id, err := s.Create(ctx, Proposed{
-		Kind: KindCommentary, Question: "dropped", Answer: "Bumpsy loses 1.", Note: "From a game.",
+		Kind: KindCommentary, Question: "Does Bumpsy lose?", Answer: "Bumpsy loses 1.",
+		Note:  "From a game.",
 		Cards: []string{"b", "a"},
 	}, j)
 	if err != nil {
@@ -651,7 +652,7 @@ func TestCreate(t *testing.T) {
 
 	r, revs, err := s.Get(ctx, id)
 	if err != nil || r.Status != StatusDraft || r.Authority != AuthorityCommunity ||
-		r.Proposal() != "new" || len(revs) != 1 || revs[0].Question != "" ||
+		r.Proposal() != "new" || len(revs) != 1 || revs[0].Question != "Does Bumpsy lose?" ||
 		revs[0].AuthorName != "Judge One" || revs[0].Note != "From a game." ||
 		len(r.Latest.Cards) != 2 || r.Latest.Cards[0] != "a" ||
 		len(r.Editors) != 1 || r.Editors[0] != "Judge One" {

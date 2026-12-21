@@ -70,9 +70,10 @@ func (p AAPage) EditURL() string {
 	return aaBase + "index.php?" + url.Values{"title": {p.Title}, "action": {"edit"}}.Encode()
 }
 
-// exportRulings returns the rulings of the page by block index, and the
-// published rulings that are new on the page.
-func exportRulings(p AAPage, list []Ruling) (byIndex map[int]Ruling, added []Ruling) {
+// exportRulings returns the rulings of the page by block index, the
+// published rulings that are new on the page, and the published rulings
+// whose block is gone from the page.
+func exportRulings(p AAPage, list []Ruling) (byIndex map[int]Ruling, added, gone []Ruling) {
 	byIndex = map[int]Ruling{}
 
 	for i := range list {
@@ -83,6 +84,17 @@ func exportRulings(p AAPage, list []Ruling) (byIndex map[int]Ruling, added []Rul
 		}
 
 		prefix, n, _ := strings.Cut(r.ImportKey, ":")
+		// A ruling whose block is gone can link to a block with its text
+		// again, but the export does not add it back: Archon Arcana removed
+		// it.
+		if prefix == p.Key && strings.HasPrefix(n, "gone:") {
+			if r.Status == StatusPublished {
+				gone = append(gone, *r)
+			}
+
+			continue
+		}
+
 		if _, onPage := PageByKey(prefix); !onPage {
 			if r.Status == StatusPublished {
 				added = append(added, *r)
@@ -100,7 +112,16 @@ func exportRulings(p AAPage, list []Ruling) (byIndex map[int]Ruling, added []Rul
 		}
 	}
 
-	return byIndex, added
+	return byIndex, added, gone
+}
+
+// HasBlock reports whether a ruling has a block on an Archon Arcana page: a
+// key of a page that is not gone.
+func HasBlock(r Ruling) bool {
+	page, n, _ := strings.Cut(r.ImportKey, ":")
+	_, onPage := PageByKey(page)
+
+	return onPage && !strings.HasPrefix(n, "gone:")
 }
 
 // Removed reports whether the review removed a ruling of the status, so

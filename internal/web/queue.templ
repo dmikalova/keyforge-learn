@@ -256,6 +256,17 @@ templ editForm(r RulingItem, from string, open, merges bool) {
 		}
 		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
 		<input type="hidden" name="from" value={ from }/>
+		if kindEditable(r) {
+			<label>
+				Type
+				<select name="kind">
+					for _, k := range ReviewKinds {
+						<option value={ k } selected?={ r.Kind == k }>{ rulingKindLabel(k) }</option>
+					}
+				</select>
+				<span class="small muted">A new proposal can change its type until Archon Arcana has it.</span>
+			</label>
+		}
 		if hasQuestion(r) {
 			<label>
 				{ questionLabel(r.Kind) }

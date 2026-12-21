@@ -47,7 +47,7 @@ func TestExportRulings(t *testing.T) {
 		{Kind: KindFAQ, Status: StatusPublished, ImportKey: "aa-faq:3", Latest: c("faq")},
 	}
 
-	byIndex, added := exportRulings(p, list)
+	byIndex, added, _ := exportRulings(p, list)
 	if len(byIndex) != 2 || byIndex[3].Latest.Answer != "three" ||
 		byIndex[4].Latest.Answer != "four" {
 		t.Errorf("byIndex = %+v", byIndex)

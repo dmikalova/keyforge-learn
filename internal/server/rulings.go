@@ -496,6 +496,7 @@ func (s *Server) reviewEdit(w http.ResponseWriter, r *http.Request) {
 		Question: strings.TrimSpace(r.PostFormValue("question")),
 		Answer:   answer,
 		Note:     strings.TrimSpace(r.PostFormValue("note")),
+		Kind:     r.PostFormValue("kind"),
 	}
 
 	if r.PostForm.Has("source") {
@@ -1009,6 +1010,38 @@ func sharesCard(a, b rulings.Ruling) bool {
 	})
 }
 
+// similarUnlinked are the published rulings of the kind without an Archon
+// Arcana block that look like a block that is new on Archon Arcana, the
+// closest first.
+func similarUnlinked(
+	list []rulings.Ruling,
+	kind string,
+	rd rulings.RuleData,
+	snap *cards.Snapshot,
+) []web.RulingItem {
+	var out []web.RulingItem
+
+	for i := range list {
+		x := &list[i]
+		if x.Kind != kind || x.Status != rulings.StatusPublished || rulings.HasBlock(*x) {
+			continue
+		}
+
+		if p := rulings.Similarity(
+			rd.Text,
+			rulings.TextOf(x.Latest.Content),
+		); p >= rulings.SimilarAt {
+			item := web.NewRulingItem(*x, snap)
+			item.Similar = int(p * 100)
+			out = append(out, item)
+		}
+	}
+
+	slices.SortStableFunc(out, func(a, b web.RulingItem) int { return b.Similar - a.Similar })
+
+	return out
+}
+
 // similarOpen are the open proposals that look like a block that is new on
 // Archon Arcana, the closest first.
 func similarOpen(
@@ -1106,7 +1139,7 @@ func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		if err := s.addSimilar(ctx, e.Blocks); err != nil {
+		if err := s.addSimilar(ctx, p.Kind, e.Blocks); err != nil {
 			s.log.Error("find the proposals like the new blocks", "page", p.Key, "error", err)
 		}
 	}
@@ -1151,9 +1184,10 @@ func (s *Server) reviewGlossaryExport(w http.ResponseWriter, r *http.Request) {
 	s.renderPrivate(w, r, web.GlossaryExportPage(v, e))
 }
 
-// addSimilar adds the open proposals that look like each block that is new
-// on Archon Arcana.
-func (s *Server) addSimilar(ctx context.Context, blocks []web.ExportBlock) error {
+// addSimilar adds the open proposals and the published rulings without a
+// block that look like each block that is new on Archon Arcana. kind is the
+// kind of the page.
+func (s *Server) addSimilar(ctx context.Context, kind string, blocks []web.ExportBlock) error {
 	if !slices.ContainsFunc(blocks, func(b web.ExportBlock) bool {
 		return b.State == rulings.BlockAANew
 	}) {
@@ -1171,6 +1205,7 @@ func (s *Server) addSimilar(ctx context.Context, blocks []web.ExportBlock) error
 		if blocks[i].State == rulings.BlockAANew {
 			rd, _ := rulings.LiveBlock(blocks[i].Live, 0)
 			blocks[i].Similar = similarOpen(open, rd, snap)
+			blocks[i].Linkable = similarUnlinked(open, kind, rd, snap)
 		}
 	}
 

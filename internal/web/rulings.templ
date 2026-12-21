@@ -473,6 +473,24 @@ templ exportBlocks(e ExportView) {
 						<button type="submit" class="button">{ takeLabel(b.State) }</button>
 					</form>
 				}
+				if e.Take && len(b.Linkable) > 0 {
+					<div class="export-similar">
+						<h3 class="small">Codex rulings like this block</h3>
+						<p class="small muted">Codex has a published ruling like this block, with no block on Archon Arcana. Link them if they are the same ruling: the export then compares them, and the ruling is not added twice.</p>
+						<ol class="ruling-list">
+							for _, x := range b.Linkable {
+								<li>
+									@rulingCard(x, true)
+									<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + e.Page.Key + "/take") }>
+										<input type="hidden" name="index" value={ itoa(b.Index) }/>
+										<input type="hidden" name="link" value={ x.ID }/>
+										<button type="submit" class="button">Link this block to the ruling</button>
+									</form>
+								</li>
+							}
+						</ol>
+					</div>
+				}
 				if e.Take && len(b.Similar) > 0 {
 					<div class="export-similar">
 						<h3 class="small">Proposals like this ruling</h3>

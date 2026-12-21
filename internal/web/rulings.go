@@ -71,6 +71,10 @@ type ExportBlock struct {
 	// Similar are the open proposals that look like a block that is new on
 	// Archon Arcana.
 	Similar []RulingItem
+	// Linkable are the published rulings without a block that look like a
+	// block that is new on Archon Arcana, such as a ruling whose block left
+	// the page and came back changed.
+	Linkable []RulingItem
 	// SpaceOnly is true when the two sides differ only in spaces or line
 	// breaks.
 	SpaceOnly bool

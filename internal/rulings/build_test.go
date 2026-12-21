@@ -128,6 +128,38 @@ func TestBuildLinksAnExportedRuling(t *testing.T) {
 	}
 }
 
+// TestBuildLinksAGoneRuling checks a ruling whose block left the page and
+// came back: the live block links to it, and the export never adds a gone
+// ruling back.
+func TestBuildLinksAGoneRuling(t *testing.T) {
+	p, _ := PageByKey(PageFAQ)
+	list := append(buildRulings(t),
+		Ruling{
+			ID:        "back",
+			Kind:      KindFAQ,
+			Status:    StatusPublished,
+			ImportKey: PageFAQ + ":gone:back",
+			Latest: Revision{
+				Content: Content{Question: "Shoulder?", Answer: "Yes.", AAType: "FAQ"},
+			},
+		},
+		Ruling{
+			ID: "away", Kind: KindFAQ, Status: StatusPublished, ImportKey: PageFAQ + ":gone:away",
+			Latest: Revision{Content: Content{Question: "Turnkey?", Answer: "No.", AAType: "FAQ"}},
+		},
+	)
+	live := page + "\n==FAQ==\n{{RuleData\n|RulesText=Shoulder?//Yes.\n}}"
+
+	b := Build(live, page, p, list)
+	if len(b.Changes) != 1 || b.Changes[0].State != BlockAALink || b.Changes[0].RulingID != "back" {
+		t.Fatalf("changes = %+v", b.Changes)
+	}
+
+	if strings.Contains(b.Text, "Turnkey?") {
+		t.Errorf("the export adds a gone ruling back:\n%s", b.Text)
+	}
+}
+
 func TestLiveBlock(t *testing.T) {
 	if rd, ok := LiveBlock(page, 1); !ok || rd.Text != "A comment with no question." {
 		t.Errorf("block 1 = %+v %v", rd, ok)
