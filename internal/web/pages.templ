@@ -108,6 +108,7 @@ templ GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) {
 				<p class="lede">
 					Search every rule of the KeyForge Master Rulebook, the FAQ, the card FAQ, the timing chart and the community commentary, as Archon Arcana and the judges of Codex keep them. Type a keyword, a card name or a question.
 				</p>
+				<div class="search-sticky">
 				<form class="rules-search page-search" action="/" method="get" role="search">
 					@icons.Search(icons.Size(18))
 					<input
@@ -130,6 +131,7 @@ templ GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) {
 					}
 				</div>
 				<p id="count" class="muted" role="status" aria-live="polite">{ strconv.Itoa(BrowseCount(kinds)) } entries</p>
+				</div>
 			</div>
 			if v.Query != "" {
 				// learn.js ranks the entries for the query in the URL, then

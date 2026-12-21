@@ -202,6 +202,17 @@
     const chips = [...document.querySelectorAll(".kinds .chip")];
     let kind = "";
 
+    // setCounts puts the number of entries of each kind in its chip: all
+    // the entries when browsing, the matches of a search.
+    const setCounts = (list, all) => {
+      const n = new Map();
+      for (const e of list) n.set(e.kind, (n.get(e.kind) || 0) + 1);
+      for (const c of chips) {
+        const span = c.querySelector("span");
+        if (span) span.textContent = String(c.dataset.kind ? n.get(c.dataset.kind) || 0 : all);
+      }
+    };
+
     const setTitle = (e, html) => {
       const span = e.el.querySelector(".title");
       if (span) span.innerHTML = html;
@@ -223,11 +234,16 @@
         }
         const n = index.entries.filter((e) => !e.el.hidden).length;
         count.textContent = `${n} entries`;
+        setCounts(index.entries, index.entries.filter((e) => e.kind !== "Card FAQ").length);
         empty.hidden = true;
         return;
       }
 
       const shown = ranked.filter(([e]) => !kind || e.kind === kind);
+      setCounts(
+        ranked.map(([e]) => e),
+        ranked.length,
+      );
       const rank = new Map(shown.map(([e], i) => [e, i]));
       const top = shown.length ? shown[0][1] : 0;
       for (const e of index.entries) {

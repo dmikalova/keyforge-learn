@@ -741,15 +741,34 @@ ol.steps li::before {
   --kind: var(--outline);
 }
 
-/* A kind filter has a dot of the color of its tags. */
-.kind-chip::before {
-  content: "";
-  display: inline-block;
-  width: 0.6em;
-  height: 0.6em;
-  margin-right: 0.4em;
-  border-radius: 50%;
-  background: var(--kind);
+/* A kind filter has the colors of its tags. A pressed one is stronger
+   and has an outline, so the color alone does not tell the state. */
+.kind-chip {
+  background: color-mix(in srgb, var(--kind) 18%, var(--surface));
+  border-color: color-mix(in srgb, var(--kind) 50%, var(--surface));
+  color: var(--on-surface);
+}
+
+.kind-chip.on {
+  background: color-mix(in srgb, var(--kind) 45%, var(--surface));
+  border-color: var(--kind);
+  color: var(--on-surface);
+  outline: 2px solid var(--kind);
+  outline-offset: 1px;
+}
+
+.kind-chip span {
+  color: inherit;
+}
+
+/* The search field, the chips and the count stay under the header while
+   the entries scroll. */
+.search-sticky {
+  position: sticky;
+  top: var(--mk-top, 3.5rem);
+  z-index: 5;
+  background: var(--surface);
+  padding-block: 0.5rem 0.25rem;
 }
 
 .entry .body {
