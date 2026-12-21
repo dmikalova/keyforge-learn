@@ -71,7 +71,7 @@ func TestDocExportSave(t *testing.T) {
 	h := s.Handler()
 
 	judge := token(t, priv, client.RoleCodexJudge)
-	timing := token(t, priv, client.RoleCodexEditorTimingChart)
+	timing := token(t, priv, client.RoleCodexEditorTiming)
 	path := "/manage/documents/comprehensive-timing-chart/export"
 
 	if rec := getAs(h, path, judge); bytes.Contains(rec.Body.Bytes(), []byte("aa-save")) {

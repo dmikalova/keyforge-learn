@@ -29,7 +29,7 @@ func (s *Server) agenticRoutes(mux *http.ServeMux) {
 	guard := func(h func(http.ResponseWriter, *http.Request, Agentics)) http.Handler {
 		return s.auth.Middleware(s.backToForm(s.auth.RequireRole(
 			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h(w, r, store) }),
-			client.RoleCodexAgentic)))
+			client.RoleCodexJudgeAgentic)))
 	}
 
 	mux.Handle("GET "+web.AgenticPath, http.RedirectHandler(
@@ -41,7 +41,7 @@ func (s *Server) agenticRoutes(mux *http.ServeMux) {
 // agenticView is the agentic part of the proposal queue for the agentic
 // role, or nil for another reader.
 func (s *Server) agenticView(r *http.Request) (*web.AgenticView, error) {
-	if s.agentics == nil || !client.UserFrom(r.Context()).HasRole(client.RoleCodexAgentic) {
+	if s.agentics == nil || !client.UserFrom(r.Context()).HasRole(client.RoleCodexJudgeAgentic) {
 		return nil, nil
 	}
 

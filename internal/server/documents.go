@@ -42,10 +42,10 @@ type Documents interface {
 var (
 	docSuggestRoles = []string{
 		client.RoleCodexJudge, client.RoleCodexEditor,
-		client.RoleCodexEditorTimingChart, client.RoleCodexAgentic,
+		client.RoleCodexEditorTiming, client.RoleCodexJudgeAgentic,
 	}
 	docViewRoles = append(slices.Clone(viewRoles),
-		client.RoleCodexEditorTimingChart, client.RoleCodexAgentic)
+		client.RoleCodexEditorTiming, client.RoleCodexJudgeAgentic)
 )
 
 // docState is the published text of a document, rendered for its page and
@@ -245,8 +245,8 @@ func docRights(r *http.Request) web.DocRights {
 
 	return web.DocRights{
 		Suggest: u.HasRole(docSuggestRoles...),
-		Publish: u.HasRole(client.RoleCodexEditorTimingChart),
-		Agentic: u.HasRole(client.RoleCodexAgentic),
+		Publish: u.HasRole(client.RoleCodexEditorTiming),
+		Agentic: u.HasRole(client.RoleCodexJudgeAgentic),
 		UserID:  u.ID,
 	}
 }
@@ -639,7 +639,7 @@ func (s *Server) canSaveDoc(r *http.Request) bool {
 	u := client.UserFrom(r.Context())
 
 	return s.aaWiki != nil && u != nil &&
-		(u.Admin || u.HasRole(client.RoleCodexEditorTimingChart))
+		(u.Admin || u.HasRole(client.RoleCodexEditorTiming))
 }
 
 // docExportSave saves the export of the published text to Archon Arcana,

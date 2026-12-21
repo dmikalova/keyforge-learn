@@ -154,8 +154,8 @@ func TestDocumentPages(t *testing.T) {
 	}
 
 	judge := token(t, priv, client.RoleCodexJudge)
-	timing := token(t, priv, client.RoleCodexEditorTimingChart)
-	agentic := token(t, priv, client.RoleCodexAgentic)
+	timing := token(t, priv, client.RoleCodexEditorTiming)
+	agentic := token(t, priv, client.RoleCodexJudgeAgentic)
 
 	cases := []struct {
 		name, path, tok string

@@ -81,7 +81,7 @@ var (
 	viewRoles    = append(slices.Clone(proposeRoles), client.RoleCodexViewer)
 	// queueRoles open the proposal queue: the reviewers get the next ruling,
 	// and the agentic role the agentic proposals.
-	queueRoles = append(slices.Clone(reviewRoles), client.RoleCodexAgentic)
+	queueRoles = append(slices.Clone(reviewRoles), client.RoleCodexJudgeAgentic)
 )
 
 // canReview reports whether the user gives verdicts, and canPropose
@@ -155,7 +155,7 @@ func tabs(r *http.Request, current string) web.Tabs {
 		Admin:   u != nil && u.Admin,
 		Review:  canReview(r),
 		Propose: canPropose(r),
-		Agentic: u.HasRole(client.RoleCodexAgentic),
+		Agentic: u.HasRole(client.RoleCodexJudgeAgentic),
 	}
 }
 

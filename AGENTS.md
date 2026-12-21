@@ -95,13 +95,13 @@ stub in `accountStubs` for a new live URL of a page.
   Chart (`rulings.DocTimingChart`) is Markdown in `document_revisions`, with
   the decisions in `document_decisions`. Learn is its source of truth:
   Archon Arcana gets the export of `/documents/comprehensive-timing-chart/export` on Codex.
-  A judge or an editor suggests an edit. Only `codex-editor-timing-chart`
+  A judge or an editor suggests an edit. Only `codex-editor-timing`
   publishes or rejects one. An agentic revision is only for
-  `codex-agentic` until that role sends it to the reviewers. The server
+  `codex-judge-agentic` until that role sends it to the reviewers. The server
   writes the seed (`internal/rulings/seed/`) into an empty document at start.
 - **Keep agentic ruling proposals in `agentic_proposals`.** No other
   ruling query reads that table, so the list, the queue, Discord and the bot
-  never see them. They show in the proposal queue for the `codex-agentic`
+  never see them. They show in the proposal queue for the `codex-judge-agentic`
   role. A promotion writes a normal proposal as the
   promoter. See [docs/agentic-reviews.md](docs/agentic-reviews.md).
 - **Read Archon Arcana as raw wikitext.** A normal page sends a script to a

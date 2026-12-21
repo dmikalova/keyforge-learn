@@ -54,8 +54,8 @@ func TestAgenticPage(t *testing.T) {
 	var decided []string
 
 	h, priv := reviewHandlerWith(t, fakeRulings{}, fakeAgentic{decided: &decided})
-	agentic := token(t, priv, client.RoleCodexAgentic)
-	both := token(t, priv, client.RoleCodexAgentic, client.RoleCodexJudge)
+	agentic := token(t, priv, client.RoleCodexJudgeAgentic)
+	both := token(t, priv, client.RoleCodexJudgeAgentic, client.RoleCodexJudge)
 	judge := token(t, priv, client.RoleCodexJudge)
 
 	if rec := getAs(h, "/manage/agentic", both); rec.Code != http.StatusMovedPermanently ||

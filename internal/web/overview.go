@@ -45,7 +45,7 @@ var CodexRoles = []RoleInfo{
 		"Proposes new rulings, brings up published rulings, and writes wording. Gives no approvals.",
 	},
 	{
-		client.RoleCodexAgentic,
+		client.RoleCodexJudgeAgentic,
 		"Agentic reviewer",
 		"Sees the proposals that an agent wrote, and sends each one to the reviewers or discards it.",
 	},
@@ -54,7 +54,7 @@ var CodexRoles = []RoleInfo{
 		"Writes the wording of proposals and approves or asks for changes on drafts.",
 	},
 	{
-		client.RoleCodexEditorTimingChart, "Timing chart editor",
+		client.RoleCodexEditorTiming, "Timing chart editor",
 		"Publishes or rejects the suggested edits of the Comprehensive Timing Chart.",
 	},
 	{
