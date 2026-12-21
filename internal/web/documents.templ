@@ -259,30 +259,26 @@ templ DocExportPage(v PageView, d DocExportView) {
 	@page(v) {
 		@codexNav(d.Tabs, navExport(d.Info.ID)) {
 			<div class="review">
-			<h1>Export the { d.Info.Title }</h1>
+			<h1>Export to Archon Arcana</h1>
 			@notices(d.Error, d.Done)
 			<p>
-				The wikitext of revision { itoa(d.Published) }, for the <a href={ templ.SafeURL(d.PageURL) } rel="noopener" target="_blank">{ d.Info.AATitle }<span class="mk-sr"> (opens in a new tab)</span></a> page of Archon Arcana.
+				This is the wikitext of revision { itoa(d.Published) } of the { d.Info.Title }, for the <a href={ templ.SafeURL(d.PageURL) } rel="noopener" target="_blank">{ d.Info.AATitle }<span class="mk-sr"> (opens in a new tab)</span></a> page of Archon Arcana.
 			</p>
-			@exportDrift(d)
-			<ol class="small">
-				<li>Press "Copy the wikitext".</li>
-				<li>Open the <a href={ templ.SafeURL(d.EditURL) } rel="noopener" target="_blank">editor of { d.Info.AATitle }<span class="mk-sr"> (opens in a new tab)</span></a>, select all of its text, then paste.</li>
-				<li>Use "Show changes" to check the diff, then save.</li>
-			</ol>
-			<div class="queue-actions export-copy">
-				<button type="button" class="button primary" data-copy="export-text">Copy the wikitext</button>
-				@aaSaveButton(d.Save)
-				<span class="small muted" data-copy-status role="status"></span>
-			</div>
-			@aaSaveDialog(d.Save)
-			<label class="export-label">
-				Wikitext
-				<textarea id="export-text" class="export-text" readonly rows="30" spellcheck="false">{ d.Text }</textarea>
-			</label>
+			@docExportBody(d)
 			</div>
 		}
 	}
+}
+
+// docExportBody is the part of a document export after its introduction:
+// the same layout as the rulings export.
+templ docExportBody(d DocExportView) {
+	@exportDrift(d)
+	@exportSteps(d.Info.AATitle, d.EditURL)
+	@exportChanges(driftEmpty(d)) {
+		@exportHunks(d.Drift, "Archon Arcana now", "Export")
+	}
+	@exportFoot(d.Text, d.Save)
 }
 
 // aaSaveButton opens the confirmation of a direct save to Archon Arcana.
@@ -330,23 +326,13 @@ templ TimingChartExportPage(v PageView, d DocExportView) {
 	@page(v) {
 		@codexNav(d.Tabs, navExport(d.Info.ID)) {
 			<div class="review">
-			<h1>Export the Timing Chart</h1>
+			<h1>Export to Archon Arcana</h1>
 			@notices(d.Error, d.Done)
 			<p>
 				The rulebook is the source of the <a href={ templ.SafeURL(d.PageURL) } rel="noopener" target="_blank">{ d.Info.AATitle }<span class="mk-sr"> (opens in a new tab)</span></a> page of Archon Arcana and of its glossary entry.
 				learn builds the page from the timing chart appendix of the rulebook, in the box layout of the page. Nobody edits it here: it changes with a new rulebook.
 			</p>
-			@exportDrift(d)
-			<div class="queue-actions export-copy">
-				<button type="button" class="button primary" data-copy="export-text">Copy the wikitext</button>
-				@aaSaveButton(d.Save)
-				<span class="small muted" data-copy-status role="status"></span>
-			</div>
-			@aaSaveDialog(d.Save)
-			<label class="export-label">
-				Wikitext
-				<textarea id="export-text" class="export-text" readonly rows="30" spellcheck="false">{ d.Text }</textarea>
-			</label>
+			@docExportBody(d)
 			</div>
 		}
 	}
@@ -359,13 +345,9 @@ templ exportDrift(d DocExportView) {
 			<p class="review-notice" role="status">Archon Arcana could not be read now, so the drift check is off. Try again later.</p>
 		case d.Missing:
 			<p class="review-notice" role="status">The page does not exist on Archon Arcana yet. Create it with the wikitext below.</p>
-		case len(d.Drift) == 0:
-			<p class="review-done" role="status">The live page is the same as the export.</p>
-		default:
-			<p class="review-notice" role="status">
-					The live page differs from the export. The marked words on the left are on Archon Arcana only, and the marked words on the right are in the export only.
-					If a word on the left is an edit that someone made on Archon Arcana, bring it into the source first: the export overwrites it.
+		case len(d.Drift) > 0:
+			<p class="small" role="status">
+				{ countText(len(d.Drift), "change") } against the live page. The export overwrites an edit made on Archon Arcana: bring it into the rulebook source first.
 			</p>
-			@hunks(d.Drift, "Archon Arcana now", "Export")
 	}
 }

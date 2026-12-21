@@ -2127,11 +2127,6 @@ ol.steps li::before {
   font-weight: 600;
 }
 
-.export-label {
-  display: grid;
-  gap: 0.25rem;
-}
-
 .export-block {
   margin: 1rem 0;
   padding: 0.75rem;

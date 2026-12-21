@@ -1230,3 +1230,84 @@ func authorityLabel(a string) string {
 
 	return a
 }
+
+// ExportHead is the head of one change block of an export.
+type ExportHead struct {
+	// State is the block state, which gives the block its border color.
+	State string
+	Tag   string
+	// Label places the block, such as "Block 4" or "Line 12".
+	Label string
+	// LabelURL makes the label a link to its Archon Arcana page.
+	LabelURL       string
+	Link, LinkText string
+}
+
+// hunkLabel is the line of the export where the first change of h is.
+func hunkLabel(h rulings.Hunk) string {
+	for _, l := range h {
+		if l.Op == rulings.DiffSame {
+			continue
+		}
+
+		if l.Op == rulings.DiffDelete {
+			return "Line " + itoa(l.Old) + " on Archon Arcana"
+		}
+
+		return "Line " + itoa(l.New)
+	}
+
+	return ""
+}
+
+// blockHead is the head of the change block of a ruling block.
+func blockHead(b ExportBlock) ExportHead {
+	h := ExportHead{State: b.State, Tag: blockStateTag(b.State)}
+	if b.Index >= 0 {
+		h.Label = "Block " + itoa(b.Index+1)
+	}
+
+	if b.RulingID != "" {
+		h.Link, h.LinkText = ReviewPath+"/"+b.RulingID, "Open the ruling"
+	}
+
+	return h
+}
+
+// glossaryHead is the head of the change block of a glossary page.
+func glossaryHead(c rulings.GlossaryChange) ExportHead {
+	h := ExportHead{State: "glossary", Tag: "Review change", Label: c.Title,
+		LabelURL: c.URL(), Link: RulingURL(c.RulingID), LinkText: "Open the ruling"}
+	if c.New {
+		h.Tag = "New page"
+	}
+
+	return h
+}
+
+// blocksEmpty is the text of a rulings export with no change.
+func blocksEmpty(e ExportView) string {
+	if len(e.Blocks) > 0 {
+		return ""
+	}
+
+	return "The rulings are the same as on the live page."
+}
+
+// glossaryEmpty is the text of a glossary export with no change.
+func glossaryEmpty(e GlossaryExportView) string {
+	if len(e.Changes) > 0 {
+		return ""
+	}
+
+	return "Every published rule is the same as its Archon Arcana page."
+}
+
+// driftEmpty is the text of a document export with no change.
+func driftEmpty(d DocExportView) string {
+	if !d.Live || d.Missing || len(d.Drift) > 0 {
+		return ""
+	}
+
+	return "The live page is the same as the export."
+}

@@ -326,9 +326,6 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 				if len(e.Failed) > 0 {
 					<p class="review-notice" role="alert">These pages could not be saved: { strings.Join(e.Failed, ", ") }. Try again later.</p>
 				}
-				if len(e.Changes) == 0 {
-					<p class="small">Every published rule is the same as its Archon Arcana page.</p>
-				}
 				if e.Save && len(e.Changes) > 0 {
 					<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary + "/save") }>
 						for _, c := range e.Changes {
@@ -339,17 +336,9 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 						<button type="submit" class="button primary">Save { countText(len(e.Changes), "page") } to Archon Arcana</button>
 					</form>
 				}
+				@exportChanges(glossaryEmpty(e)) {
 				for i, c := range e.Changes {
-					<article class="export-block export-glossary">
-						<header class="export-block-head">
-							if c.New {
-								<span class="tag">New page</span>
-							} else {
-								<span class="tag">Review change</span>
-							}
-							<a href={ templ.SafeURL(c.URL()) } rel="noopener" target="_blank">{ c.Title }</a>
-							<a class="small" href={ templ.SafeURL(RulingURL(c.RulingID)) }>Open the ruling</a>
-						</header>
+					@exportBlock(glossaryHead(c.GlossaryChange)) {
 						if c.SectionName != "" {
 							<p class="small">
 								This rule is the section "{ c.SectionName }" of the page { c.SectionPage }. The save replaces the text between <code>{ sectionTag("begin", c.SectionName) }</code> and <code>{ sectionTag("end", c.SectionName) }</code>. The page { c.Title } does not change.
@@ -378,7 +367,8 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 								<span class="small muted" data-copy-status role="status"></span>
 							</div>
 						</details>
-					</article>
+					}
+				}
 				}
 			}
 			</div>
@@ -430,30 +420,16 @@ templ ExportPage(v PageView, e ExportView) {
 					{ countText(e.Count(rulings.BlockBoth), "conflict") },
 					{ countText(e.Count(rulings.BlockAANew), "new Archon Arcana ruling") }.
 				</p>
-				<ol class="small">
-					<li>Review each change below.</li>
-					<li>Press "Copy the wikitext" at the end.</li>
-					<li>Open the <a href={ templ.SafeURL(e.Page.EditURL()) } rel="noopener" target="_blank">editor of { e.Page.Title }</a>, select all of its text, then paste.</li>
-					<li>Use "Show changes" to check the diff, then save.</li>
-				</ol>
+				@exportSteps(e.Page.Title, e.Page.EditURL())
 				@exportBlocks(e)
 				if len(e.Spacing) > 0 {
 					<details class="ruling-fold">
 						<summary><h2>Whitespace changes ({ itoa(len(e.Spacing)) })</h2></summary>
 						<p class="small">The export puts a blank line between rulings.</p>
-						@hunks(e.Spacing, "Archon Arcana now", "Export")
+						@exportHunks(e.Spacing, "Archon Arcana now", "Export")
 					</details>
 				}
-				<div class="queue-actions export-copy">
-					<button type="button" class="button primary" data-copy="export-text">Copy the wikitext</button>
-					@aaSaveButton(e.Save)
-					<span class="small muted" data-copy-status role="status"></span>
-				</div>
-				@aaSaveDialog(e.Save)
-				<details class="ruling-fold">
-					<summary><h2>Full wikitext</h2></summary>
-					<textarea id="export-text" class="export-text" readonly rows="30" spellcheck="false" aria-label="Wikitext">{ e.Text }</textarea>
-				</details>
+				@exportFoot(e.Text, e.Save)
 			}
 			</div>
 		}
@@ -463,22 +439,9 @@ templ ExportPage(v PageView, e ExportView) {
 // exportBlocks shows each ruling block that differs between Archon Arcana
 // and the review, with the changed words marked.
 templ exportBlocks(e ExportView) {
-	<section class="export-diff">
-		<h2>Changes against Archon Arcana now</h2>
-		if len(e.Blocks) == 0 {
-			<p class="small">The rulings are the same as on the live page.</p>
-		}
+	@exportChanges(blocksEmpty(e)) {
 		for _, b := range e.Blocks {
-			<article class={ "export-block", "export-" + b.State }>
-				<header class="export-block-head">
-					<span class="tag">{ blockStateTag(b.State) }</span>
-					if b.Index >= 0 {
-						<span class="small muted">Block { itoa(b.Index + 1) }</span>
-					}
-					if b.RulingID != "" {
-						<a class="small" href={ templ.SafeURL(ReviewPath + "/" + b.RulingID) }>Open the ruling</a>
-					}
-				</header>
+			@exportBlock(blockHead(b)) {
 				<p class="small">{ blockNote(b.State) }</p>
 				@diffview.Panes(diffview.Side{Title: "Archon Arcana now", Hide: b.State == rulings.BlockNew}, diffview.Side{Title: "Review", Hide: b.State == rulings.BlockRemoved || b.State == rulings.BlockAANew}, viewParts(b.Diff))
 				if b.SpaceOnly {
@@ -532,7 +495,7 @@ templ exportBlocks(e ExportView) {
 						</ol>
 					</div>
 				}
-			</article>
+			}
 		}
-	</section>
+	}
 }
