@@ -184,7 +184,8 @@ const (
 
 // relinkGone gives the import key to a ruling that has the text of a block
 // and no block: a ruling whose block was gone from the page and is back, or
-// a published ruling with no import key that an export added. So the import
+// a published ruling with no Archon Arcana key, such as a sheet ruling, that
+// an export added. So the import
 // does not add the ruling twice. It returns pgx.ErrNoRows if no such ruling
 // exists.
 func relinkGone(ctx context.Context, tx pgx.Tx, im Imported) (id, status string, err error) {
@@ -195,7 +196,8 @@ func relinkGone(ctx context.Context, tx pgx.Tx, im Imported) (id, status string,
 		`SELECT r.id, r.status FROM keyforge_learn.rulings r
 		 JOIN keyforge_learn.ruling_revisions v ON v.ruling_id = r.id
 		 WHERE (r.import_key LIKE $1 || ':gone:%'
-		        OR (r.import_key IS NULL AND r.kind = $4 AND r.status = $5))
+		        OR ((r.import_key IS NULL OR r.import_key NOT LIKE 'aa-%')
+		            AND r.kind = $4 AND r.status = $5))
 		   AND v.number = (SELECT max(number) FROM keyforge_learn.ruling_revisions
 		                   WHERE ruling_id = r.id)
 		   AND v.question = $2 AND v.answer = $3
@@ -217,6 +219,23 @@ func relinkGone(ctx context.Context, tx pgx.Tx, im Imported) (id, status string,
 	return id, status, nil
 }
 
+// seededBefore reports whether a ruling started with the text of an import,
+// whatever its key is now.
+func seededBefore(ctx context.Context, tx pgx.Tx, im Imported) (bool, error) {
+	var ok bool
+
+	err := tx.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM keyforge_learn.ruling_revisions v
+		  JOIN keyforge_learn.rulings r ON r.id = v.ruling_id
+		  WHERE v.number = 1 AND r.kind = $1 AND v.question = $2 AND v.answer = $3)`,
+		im.Kind, im.Revision.Question, im.Revision.Answer).Scan(&ok)
+	if err != nil {
+		return false, fmt.Errorf("find the seed of %s: %w", im.ImportKey, err)
+	}
+
+	return ok, nil
+}
+
 func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error) {
 	var id, status string
 
@@ -227,6 +246,19 @@ func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		id, status, err = relinkGone(ctx, tx, im)
+	}
+
+	// A sheet row seeds a ruling once. The ruling can take an Archon Arcana
+	// key later, so look for the seed text, not the key.
+	if errors.Is(err, pgx.ErrNoRows) && strings.HasPrefix(im.ImportKey, PageSheet+":") {
+		seeded, serr := seededBefore(ctx, tx, im)
+		if serr != nil {
+			return 0, serr
+		}
+
+		if seeded {
+			return importSame, nil
+		}
 	}
 
 	if errors.Is(err, pgx.ErrNoRows) {

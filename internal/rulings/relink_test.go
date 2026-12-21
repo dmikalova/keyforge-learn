@@ -94,3 +94,45 @@ func TestImportLinksAnExportedRuling(t *testing.T) {
 		t.Fatalf("the block got ruling %q (added %d), want %q: %v", got, st.Added, id, err)
 	}
 }
+
+// TestImportLinksASheetRuling checks that a block with the text of a
+// published sheet ruling gets that ruling, and that the sheet row then does
+// not add the ruling again.
+func TestImportLinksASheetRuling(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	text := Content{Answer: "Tectonic Shift splits the damage."}
+	row := Imported{
+		ImportKey: PageSheet + ":32", Kind: KindCommentary,
+		Authority: AuthorityCommunity, Status: StatusPublished, Revision: text,
+	}
+
+	if _, err := s.Import(ctx, []Imported{row}); err != nil {
+		t.Fatal(err)
+	}
+
+	id, err := s.IDByKey(ctx, PageSheet+":32")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	block := row
+	block.ImportKey = PageCommentary + ":7"
+
+	if _, err := s.Import(ctx, []Imported{block}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := s.IDByKey(ctx, PageCommentary+":7"); err != nil || got != id {
+		t.Fatalf("the block got ruling %q, want %q: %v", got, id, err)
+	}
+
+	st, err := s.Import(ctx, []Imported{row})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if st.Added != 0 {
+		t.Errorf("the sheet row added its ruling again: %+v", st)
+	}
+}
