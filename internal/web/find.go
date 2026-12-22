@@ -1,7 +1,6 @@
 package web
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
@@ -50,58 +49,12 @@ func NewFound(r RulingItem) Found {
 }
 
 // CiteSource is the RulesSource wikitext that cites a ruling as Archon
-// Arcana shows it: the page of a rule, or the card pages and the kind of a
-// FAQ, a ruling or a commentary, such as "[[Nexus]] / [[Badger]] FAQ".
+// Arcana shows it (rulings.Cite).
 func CiteSource(r RulingItem) string {
-	q := strings.Join(strings.Fields(r.Latest.Question), " ")
-
-	switch r.Kind {
-	case rulings.KindRule, rulings.KindTiming:
-		if q != "" {
-			return "[[" + q + "]]"
-		}
-	case rulings.KindFAQ, rulings.KindRuling, rulings.KindCommentary:
-		if len(r.Latest.Cards) > 0 {
-			pages := make([]string, 0, len(r.Latest.Cards))
-			for _, c := range r.Latest.Cards {
-				if p := "[[" + CardPageName(c.ID, c.Title) + "]]"; !slices.Contains(pages, p) {
-					pages = append(pages, p)
-				}
-			}
-
-			return strings.Join(pages, " / ") + " " + aaKindLabel(r.Kind)
-		}
+	pages := make([]string, 0, len(r.Latest.Cards))
+	for _, c := range r.Latest.Cards {
+		pages = append(pages, CardPageName(c.ID, c.Title))
 	}
 
-	if t := []rune(q); len(t) > citeLen {
-		q = string(t[:citeLen]) + "…"
-	}
-
-	if q == "" {
-		return aaKindLabel(r.Kind)
-	}
-
-	return aaKindLabel(r.Kind) + ": " + q
+	return rulings.Cite(r.Kind, r.Latest.Question, pages)
 }
-
-// aaKindLabel is the name of a kind in a source as Archon Arcana writes it,
-// such as "FAQ". The Codex names of the kinds can differ.
-func aaKindLabel(k string) string {
-	switch k {
-	case rulings.KindFAQ:
-		return "FAQ"
-	case rulings.KindRule:
-		return "Rule"
-	case rulings.KindQuick:
-		return "Quick answer"
-	case rulings.KindCommentary:
-		return "Commentary"
-	case rulings.KindTiming:
-		return "Timing chart"
-	}
-
-	return rulingKindLabel(k)
-}
-
-// citeLen is the most characters of a question in a cited source.
-const citeLen = 80

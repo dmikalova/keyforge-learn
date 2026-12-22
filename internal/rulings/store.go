@@ -129,6 +129,8 @@ type ImportStats struct {
 // Store keeps the rulings in Postgres.
 type Store struct {
 	db *pgxpool.Pool
+	// cardTitle gives the title of a card ID, for the citation of a record.
+	cardTitle func(id string) string
 }
 
 // Open connects to Postgres. The transaction pooler does not keep prepared
@@ -180,7 +182,7 @@ func (s *Store) Import(ctx context.Context, ims []Imported) (ImportStats, error)
 
 	for _, im := range ims {
 		err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-			r, err := importOne(ctx, tx, im)
+			r, err := s.importOne(ctx, tx, im)
 			switch r {
 			case importAdded:
 				st.Added++
@@ -306,7 +308,7 @@ func Seeded(key string) bool {
 	return page == PageSheet || page == KeyKfcRule || page == KeyKfcQuick || page == KeyMBRErrata
 }
 
-func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error) {
+func (s *Store) importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error) {
 	id, status, seeded, err := findImported(ctx, tx, im)
 	if seeded {
 		return importSame, nil
@@ -368,6 +370,10 @@ func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error
 
 	latest, err := latestRevision(ctx, tx, id)
 	if err != nil {
+		return 0, err
+	}
+
+	if err := s.keepRecordLinks(ctx, tx, latest.AASource, &im); err != nil {
 		return 0, err
 	}
 

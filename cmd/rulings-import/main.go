@@ -161,7 +161,15 @@ func run(args []string, out io.Writer) error {
 		return nil
 	}
 
-	return writeAll(ctx, pages, glPages, all, *seed, out)
+	return writeAll(
+		ctx,
+		pages,
+		glPages,
+		all,
+		*seed,
+		func(id string) string { return match[id].Title },
+		out,
+	)
 }
 
 // sheetSeeds reads the unofficial rulings sheet into draft seeds.
@@ -219,6 +227,7 @@ func writeAll(
 	glPages []rulings.GlossaryPage,
 	all []rulings.Imported,
 	seed bool,
+	cardTitle func(id string) string,
 	out io.Writer,
 ) error {
 	url := os.Getenv("LEARN_DATABASE_URL")
@@ -231,6 +240,10 @@ func writeAll(
 		return err
 	}
 	defer s.Close()
+
+	// A source that cites a Codex record goes to Archon Arcana as its
+	// citation, so the import compares the citation.
+	s.WithCardTitles(cardTitle)
 
 	// Move the import keys to the new block places before the import
 	// matches the rulings by key.

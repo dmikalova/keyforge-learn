@@ -116,6 +116,11 @@ stub in `accountStubs` for a new live URL of a page.
   `edited` is true. Each edit is a new revision, or with `replace` takes the
   place of the author's own unreviewed edit. Without `-write` it only checks
   the file.
+- **A source cites a Codex record by its ID.** The source builder writes
+  `[[record:<id>|<text>]]` (`rulings.RecordSource`). The manager links the
+  review page, the glossary links the entry, and the export and the feed
+  write the Archon Arcana citation (`Store.ResolveSources`). The import
+  keeps the record link when Archon Arcana has that citation.
 - **Title a general commentary with `cmd/commentary-titles`.** A commentary
   whose source cites one glossary rule, and whose text is not about one of
   its cards, gets the rule as its glossary title (`rulings.entry_title`).

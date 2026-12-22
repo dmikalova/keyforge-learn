@@ -70,6 +70,21 @@ type Mention struct {
 func Build(list []rulings.Ruling, titles map[string]string, now time.Time) File {
 	m := matcher(titles)
 
+	// A source that cites a Codex record reads as its Archon Arcana citation.
+	cites := make(map[string]string, len(list))
+	for i := range list {
+		cites[list[i].ID] = rulings.CiteRuling(
+			list[i],
+			func(id string) string { return titles[id] },
+		)
+	}
+
+	cite := func(id string) (string, bool) {
+		c, ok := cites[id]
+
+		return c, ok
+	}
+
 	out := File{Version: Version, Generated: now.UTC(), Rulings: make([]Ruling, 0, len(list))}
 
 	for i := range list {
@@ -79,13 +94,14 @@ func Build(list []rulings.Ruling, titles map[string]string, now time.Time) File 
 		}
 
 		v := r.Latest
+		src := rulings.ResolveRecords(v.AASource, cite)
 		f := Ruling{
 			ID: r.ID, Kind: r.Kind, Authority: r.Authority,
 			Question:     rulings.WithoutSetRefs(rulings.Plain(v.Question)),
 			Answer:       rulings.WithoutSetRefs(rulings.Plain(v.Answer)),
 			QuestionWiki: v.Question, AnswerWiki: v.Answer,
-			Cards: v.Cards, Date: v.DateRaw, Source: rulings.Plain(v.AASource),
-			Sources: rulings.SourceLinks(v.AASource),
+			Cards: v.Cards, Date: v.DateRaw, Source: rulings.Plain(src),
+			Sources: rulings.SourceLinks(src),
 		}
 
 		if f.Cards == nil {

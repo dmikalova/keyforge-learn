@@ -125,6 +125,14 @@ func run() error {
 		}
 		defer rs.Close()
 
+		rs.WithCardTitles(func(id string) string {
+			if c, ok := loader.Current().Card(id); ok {
+				return c.Title
+			}
+
+			return ""
+		})
+
 		// The other keyforge.cards sites read the published rulings from
 		// the public bucket. Without a bucket, as in local work, the feed
 		// file is off, but the publisher still builds the glossary.

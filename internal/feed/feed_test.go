@@ -71,6 +71,20 @@ func TestBuildSourcesAndSetRefs(t *testing.T) {
 	}
 }
 
+func TestBuildRecordSource(t *testing.T) {
+	faq := ruling("Yes.")
+	faq.ID, faq.Kind, faq.Latest.Cards = "8b7ec25c-cce8-4fa7-a2f3-42411dfa09dc", rulings.KindFAQ,
+		[]string{"rt"}
+	r := ruling("See the FAQ.")
+	r.ID = "11111111-1111-1111-1111-111111111111"
+	r.Latest.AASource = rulings.RecordSource(faq.ID, "old text")
+
+	got := Build([]rulings.Ruling{faq, r}, map[string]string{"rt": "Reverse Time"}, time.Now())
+	if src := got.Rulings[1].Source; src != "Reverse Time FAQ" {
+		t.Errorf("source = %q, sources %+v", src, got.Rulings[1].Sources)
+	}
+}
+
 func TestBuildMentions(t *testing.T) {
 	titles := map[string]string{
 		"anger": "Anger", "drecker": "Drecker", "drecker-eviltwin": "Drecker",

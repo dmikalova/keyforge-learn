@@ -24,6 +24,7 @@ import (
 // Rulings is the part of the rulings store that the review reads.
 type Rulings interface {
 	List(ctx context.Context, f rulings.Filter) ([]rulings.Ruling, error)
+	ResolveSources(ctx context.Context, list []rulings.Ruling) ([]rulings.Ruling, error)
 	Get(ctx context.Context, id string) (rulings.Ruling, []rulings.Revision, error)
 	Counts(ctx context.Context) (map[string]map[string]int, error)
 	Page(ctx context.Context, page string) (string, time.Time, error)
@@ -1133,7 +1134,7 @@ func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
 
 	var list []rulings.Ruling
 	if err == nil && !e.Missing {
-		list, err = s.rulings.List(ctx, rulings.Filter{Kind: p.Kind, Removed: true})
+		list, err = s.exportList(ctx, rulings.Filter{Kind: p.Kind, Removed: true})
 	}
 
 	if err != nil {
@@ -1226,6 +1227,17 @@ func splitList(v string) []string {
 	return strings.Split(v, "|")
 }
 
+// exportList lists the rulings as the export writes them: a source that
+// cites a Codex record reads as its Archon Arcana citation.
+func (s *Server) exportList(ctx context.Context, f rulings.Filter) ([]rulings.Ruling, error) {
+	list, err := s.rulings.List(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.rulings.ResolveSources(ctx, list)
+}
+
 // glossaryChanges reads the saved glossary pages and the published rules
 // that differ from them.
 func (s *Server) glossaryChanges(
@@ -1242,7 +1254,7 @@ func (s *Server) glossaryChanges(
 
 	var list []rulings.Ruling
 	if err == nil {
-		list, err = s.rulings.List(ctx, rulings.Filter{Status: rulings.StatusPublished})
+		list, err = s.exportList(ctx, rulings.Filter{Status: rulings.StatusPublished})
 	}
 
 	if err != nil {
@@ -1815,7 +1827,7 @@ func (s *Server) exportSave(w http.ResponseWriter, r *http.Request) {
 
 	var list []rulings.Ruling
 	if err == nil {
-		list, err = s.rulings.List(ctx, rulings.Filter{Kind: p.Kind, Removed: true})
+		list, err = s.exportList(ctx, rulings.Filter{Kind: p.Kind, Removed: true})
 	}
 
 	if err != nil {

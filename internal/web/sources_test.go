@@ -19,12 +19,16 @@ func TestSourceItems(t *testing.T) {
 		return content.Record{}, false
 	}}
 
-	got := sourceItems("[[Upgrades]]•[[Elusive]]•[https://x.example/34 Issue #34]•Rulebook", names)
+	const id = "8b7ec25c-cce8-4fa7-a2f3-42411dfa09dc"
+
+	got := sourceItems("[[Upgrades]]•[[Elusive]]•[https://x.example/34 Issue #34]•Rulebook•"+
+		rulings.RecordSource(id, "Reverse Time FAQ"), names)
 	want := []SourceItem{
 		{Text: "aa-glossary:Upgrades", URL: RulingURL("u1")},
 		{Text: "[[Elusive]]", URL: rulings.WikiURL("Elusive")},
 		{Text: "https://x.example/34", URL: "https://x.example/34"},
 		{Text: "Rulebook"},
+		{Text: "Reverse Time FAQ", URL: RulingURL(id)},
 	}
 
 	if !slices.Equal(got, want) {

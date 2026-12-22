@@ -424,6 +424,13 @@ func (f fakeRulings) Reviews(context.Context, string) ([]rulings.Review, error) 
 	}}, nil
 }
 
+func (f fakeRulings) ResolveSources(
+	_ context.Context,
+	list []rulings.Ruling,
+) ([]rulings.Ruling, error) {
+	return list, nil
+}
+
 func (f fakeRulings) List(_ context.Context, fl rulings.Filter) ([]rulings.Ruling, error) {
 	var out []rulings.Ruling
 

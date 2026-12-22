@@ -131,7 +131,7 @@ func (s *Server) countRulingsExport(ctx context.Context, p rulings.AAPage) (int,
 		return 0, err
 	}
 
-	list, err := s.rulings.List(ctx, rulings.Filter{Kind: p.Kind, Removed: true})
+	list, err := s.exportList(ctx, rulings.Filter{Kind: p.Kind, Removed: true})
 	if err != nil {
 		return 0, err
 	}

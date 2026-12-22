@@ -175,3 +175,41 @@ func TestRulebookEntriesErrata(t *testing.T) {
 		}
 	}
 }
+
+func TestFromRulingsRecordSource(t *testing.T) {
+	const id = "8b7ec25c-cce8-4fa7-a2f3-42411dfa09dc"
+
+	mp := ruling(
+		rulings.KindRule,
+		"aa-glossary:Most Powerful",
+		"Most Powerful",
+		"The highest power.",
+	)
+	mp.ID = id
+	com := ruling(rulings.KindCommentary, "aa-commentary:16", "", "Ties are all most powerful.")
+	com.EntryTitle = "Most Powerful"
+	com.Latest.AASource = rulings.RecordSource(id, "Most Powerful") + "•" +
+		rulings.RecordSource("00000000-0000-0000-0000-000000000000", "Gone FAQ")
+
+	es, err := FromRulings([]rulings.Ruling{mp, com}, Cards{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var html string
+
+	for _, e := range es {
+		if e.Kind == KindCommentary {
+			if e.Title != "Most Powerful" || e.ID != "most-powerful-2" {
+				t.Errorf("commentary entry = %s %s", e.ID, e.Title)
+			}
+
+			html = string(e.HTML)
+		}
+	}
+
+	if !strings.Contains(html, `<a href="#most-powerful">Most Powerful</a>`) ||
+		!strings.Contains(html, "Gone FAQ") || strings.Contains(html, "record:") {
+		t.Errorf("commentary HTML = %s", html)
+	}
+}

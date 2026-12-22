@@ -111,32 +111,7 @@ func FromRulings(list []rulings.Ruling, cards Cards) ([]Entry, error) {
 
 	groups := groupRulings(list, cards.title)
 
-	ids := map[string]bool{}
-	links := map[string]string{}
-	out := make([]Entry, len(groups))
-
-	for i, g := range groups {
-		id := slug(g.title)
-		for n := 2; ids[id]; n++ {
-			id = fmt.Sprintf("%s-%d", slug(g.title), n)
-		}
-
-		ids[id] = true
-		out[i] = Entry{ID: id, Title: g.title, Kind: g.kind, AltIDs: g.altIDs(id, ids)}
-
-		// A link goes to the first entry of a title: the rule, not the FAQ
-		// of the same name. "Assault" finds "Assault (X)".
-		keys := []string{g.title, withoutParens(g.title)}
-		if g.kind == KindRule && len(g.list) == 1 && g.list[0].MBRHeading != "" {
-			keys = append(keys, g.list[0].MBRHeading)
-		}
-
-		for _, k := range keys {
-			if _, ok := links[rulings.NormTitle(k)]; !ok {
-				links[rulings.NormTitle(k)] = id
-			}
-		}
-	}
+	out, links, records := entryIDs(groups)
 
 	kindOf := map[string]string{}
 	for _, e := range out {
@@ -146,6 +121,14 @@ func FromRulings(list []rulings.Ruling, cards Cards) ([]Entry, error) {
 	// A card name searches all the entries of the card and shows the card
 	// on a hover. A rule keeps the link to its entry.
 	link := func(page string) string {
+		if rid, ok := strings.CutPrefix(page, rulings.RecordPrefix); ok {
+			if id, ok := records[strings.ToLower(rid)]; ok {
+				return "#" + id
+			}
+
+			return ""
+		}
+
 		id, ok := links[rulings.NormTitle(page)]
 		if ok && kindOf[id] != KindCardFAQ && kindOf[id] != KindCommentary {
 			return "#" + id
@@ -181,6 +164,47 @@ func FromRulings(list []rulings.Ruling, cards Cards) ([]Entry, error) {
 	}
 
 	return out, nil
+}
+
+// entryIDs makes an entry with a unique ID for each group. It also returns
+// the entry ID of each title that a link finds, and of each ruling ID.
+func entryIDs(groups []*glossaryRuling) (out []Entry, links, records map[string]string) {
+	ids := map[string]bool{}
+	links = map[string]string{}
+	// records are the entries of the rulings, for a source that cites a
+	// Codex record.
+	records = map[string]string{}
+	out = make([]Entry, len(groups))
+
+	for i, g := range groups {
+		id := slug(g.title)
+		for n := 2; ids[id]; n++ {
+			id = fmt.Sprintf("%s-%d", slug(g.title), n)
+		}
+
+		ids[id] = true
+
+		for j := range g.list {
+			records[g.list[j].ID] = id
+		}
+
+		out[i] = Entry{ID: id, Title: g.title, Kind: g.kind, AltIDs: g.altIDs(id, ids)}
+
+		// A link goes to the first entry of a title: the rule, not the FAQ
+		// of the same name. "Assault" finds "Assault (X)".
+		keys := []string{g.title, withoutParens(g.title)}
+		if g.kind == KindRule && len(g.list) == 1 && g.list[0].MBRHeading != "" {
+			keys = append(keys, g.list[0].MBRHeading)
+		}
+
+		for _, k := range keys {
+			if _, ok := links[rulings.NormTitle(k)]; !ok {
+				links[rulings.NormTitle(k)] = id
+			}
+		}
+	}
+
+	return out, links, records
 }
 
 // altIDs are the other IDs that open the entry of g with the ID id: its
@@ -541,6 +565,12 @@ func RulingHTML(kind string, c rulings.Content, cards Cards) (template.HTML, err
 	}
 
 	link := func(page string) string {
+		// A cited Codex record shows its text: the manager links it in the
+		// sources.
+		if strings.HasPrefix(page, rulings.RecordPrefix) {
+			return ""
+		}
+
 		if id := cards.id(page); id != "" {
 			return cardHref + id
 		}

@@ -1125,8 +1125,9 @@
 })();
 
 // The source field of the ruling forms: each source is a chip with a remove
-// button, and "Add a source" builds one from a Codex record, a rule of the
-// rulebook, a card, an Archon Arcana page, a link or a text. The field stays
+// button, and "Add a source" builds one from a Codex record, an Archon
+// Arcana page, a link or a text. A Codex record is a [[record:<id>|<text>]]
+// link, which each reader turns into its own link. The field stays
 // in the form, hidden, with the sources as RulesSource wikitext split by •,
 // which the server reads as typed.
 (() => {
@@ -1168,12 +1169,17 @@
       .replace(/'{2,}/g, "");
 
   const kinds = [
-    { id: "record", label: "Codex record", field: "Search the rulings" },
-    { id: "rule", label: "Rulebook rule", field: "Search the rules" },
+    { id: "record", label: "Codex record", field: "Search the records" },
     { id: "page", label: "Archon Arcana page", field: "Page title" },
     { id: "link", label: "Link", field: "Address (https://…)" },
     { id: "text", label: "Text", field: "Text" },
   ];
+
+  // record is the source that cites a Codex record, as rulings.RecordSource
+  // writes it.
+  const record = (id, text) =>
+    `[[record:${id}|${text.replace(/\[/g, "(").replace(/\]/g, ")").replace(/\|/g, "/").replace(/•/g, " ").trim()}]]`;
+  const recordLink = /^\[\[record:[0-9a-f-]{36}\|([^\]]*)\]\]$/i;
 
   let seq = 0;
 
@@ -1288,7 +1294,7 @@
       main.input.value = "";
       title.input.value = "";
       title.box.hidden = k.id !== "link";
-      ok.hidden = k.id === "record" || k.id === "rule";
+      ok.hidden = k.id === "record";
       list.hidden = true;
       list.replaceChildren();
       main.input.focus();
@@ -1331,9 +1337,12 @@
     // link, an external link or text.
     const edit = (i) => {
       const w = sources[i];
-      const pageLink = w.match(/^\[\[([^\]|]*)(?:\|[^\]]*)?\]\]$/);
+      const rec = w.match(recordLink);
+      const pageLink = !rec && w.match(/^\[\[([^\]|]*)(?:\|[^\]]*)?\]\]$/);
       const extLink = w.match(/^\[(https?:\/\/\S+?)(?:\s+([^\]]*))?\]$/);
-      const k = kinds.find((x) => x.id === (pageLink ? "page" : extLink ? "link" : "text"));
+      const k = kinds.find(
+        (x) => x.id === (rec ? "record" : pageLink ? "page" : extLink ? "link" : "text"),
+      );
       kind = k;
       panel.hidden = false;
       add.hidden = true;
@@ -1341,7 +1350,8 @@
       pick(k);
       editing = i;
       ok.textContent = "Save";
-      if (pageLink) main.input.value = pageLink[1];
+      if (rec) main.input.value = rec[1];
+      else if (pageLink) main.input.value = pageLink[1];
       else if (extLink) {
         main.input.value = extLink[1];
         title.input.value = extLink[2] || "";
@@ -1383,7 +1393,7 @@
           cite.className = "small";
           cite.textContent = "Source: " + plain(m.source);
           b.append(head, text, cite);
-          b.addEventListener("click", () => push(m.source));
+          b.addEventListener("click", () => push(record(m.id, plain(m.source))));
           const li = document.createElement("li");
           li.append(b);
           return li;
@@ -1400,7 +1410,7 @@
 
     main.input.addEventListener("input", () => {
       main.input.setCustomValidity("");
-      if (kind.id !== "record" && kind.id !== "rule") return;
+      if (kind.id !== "record") return;
       clearTimeout(timer);
       const q = main.input.value.trim();
       if (q.length < 2) {
@@ -1411,7 +1421,6 @@
         const mine = ++searchSeq;
         const url = new URL(field.dataset.find, location.href);
         url.searchParams.set("q", q);
-        if (kind.id === "rule") url.searchParams.set("kind", "rule");
         if (field.dataset.findNot) url.searchParams.set("not", field.dataset.findNot);
         try {
           const res = await fetch(url, { credentials: "same-origin" });
@@ -1427,7 +1436,7 @@
     panel.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && e.target.tagName === "INPUT") {
         e.preventDefault();
-        if (kind.id !== "record" && kind.id !== "rule") build();
+        if (kind.id !== "record") build();
       } else if (e.key === "Escape") {
         e.preventDefault();
         open(false);

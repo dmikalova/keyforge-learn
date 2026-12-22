@@ -909,11 +909,7 @@ const CardNamesPath = "/api/card-names"
 // CardPageName is the Archon Arcana page name of a card, as RulesPages
 // names it: the title, with "(Evil Twin)" for an evil twin.
 func CardPageName(id, title string) string {
-	if strings.HasSuffix(id, "-eviltwin") {
-		return title + " (Evil Twin)"
-	}
-
-	return title
+	return rulings.CardPageName(id, title)
 }
 
 // cardField is the text of the cards field of the edit form: the page
@@ -1087,6 +1083,9 @@ func sourceItems(wiki string, names Names) []SourceItem {
 
 	for _, r := range refs {
 		switch {
+		case strings.HasPrefix(r.Page, rulings.RecordPrefix):
+			id := strings.TrimPrefix(r.Page, rulings.RecordPrefix)
+			out = append(out, SourceItem{Text: r.Text, URL: RulingURL(id)})
 		case r.Page != "":
 			if rec, ok := names.record(r.Page); ok {
 				out = append(
