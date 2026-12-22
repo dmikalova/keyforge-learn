@@ -936,3 +936,52 @@ func TestListByMyReview(t *testing.T) {
 		t.Fatalf("approvers %+v, %v", list, err)
 	}
 }
+
+func TestDiscardEnding(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+
+	if _, err := s.Import(ctx, []Imported{
+		imported("aa-faq:1", "No."), imported("aa-faq:2", "Yes."),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := s.List(ctx, Filter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ids := map[string]string{}
+	for i := range list {
+		ids[list[i].ImportKey] = list[i].ID
+	}
+
+	j1 := Reviewer{ID: "j1", Name: "Judge One", Judge: true}
+	j2 := Reviewer{ID: "j2", Name: "Judge Two", Judge: true}
+
+	if err := s.ProposeEnd(ctx, ids["aa-faq:1"], 1, j1, Ending{
+		Change: ChangeDuplicate, Original: ids["aa-faq:2"],
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Discard(ctx, ids["aa-faq:1"], 2, j2); !errors.Is(err, ErrNotYourStep) {
+		t.Errorf("discard of another judge: %v", err)
+	}
+
+	if err := s.Discard(ctx, ids["aa-faq:1"], 2, j1); err != nil {
+		t.Fatal(err)
+	}
+
+	ru, _, err := s.Get(ctx, ids["aa-faq:1"])
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if ru.Status != StatusPublished || ru.Latest.Number != 3 ||
+		ru.Latest.Change != ChangeMetadata || ru.Latest.Answer != "No." ||
+		ru.Latest.DuplicateOf != "" {
+		t.Errorf("after the discard: status %s, revision %+v", ru.Status, ru.Latest)
+	}
+}

@@ -841,6 +841,10 @@ func (s *Store) Discard(ctx context.Context, id string, revision int, rv Reviewe
 			return ErrNotYourStep
 		}
 
+		if Ends(latest.Change) {
+			return reopen(ctx, tx, id, latest, rv)
+		}
+
 		// A review request keeps the published text, so its close keeps it too.
 		back, note := latest, "Closed the review request with no change."
 		if latest.Change != ChangeFlag {
@@ -886,7 +890,78 @@ func Discardable(status, change string) bool {
 	}
 
 	return (status == StatusDraft || status == StatusInReview) &&
-		(change == ChangeWording || change == ChangeMetadata)
+		(change == ChangeWording || change == ChangeMetadata || Ends(change))
+}
+
+// Ends reports whether a change proposes to end a ruling.
+func Ends(change string) bool {
+	return change == ChangeWithdraw || change == ChangeDelete || change == ChangeDuplicate
+}
+
+// reopen ends a proposal to end a ruling. A new revision takes the content
+// of the revision before the proposal, and the ruling gets back its status.
+func reopen(ctx context.Context, tx pgx.Tx, id string, latest Revision, rv Reviewer) error {
+	var published bool
+
+	prev, err := scanRevision(tx.QueryRow(ctx,
+		`SELECT `+revisionColumns+`,
+		   (v.author_id IS NULL AND (r.import_key LIKE 'aa-%' OR r.import_key LIKE 'kfc-%'))
+		   OR EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews w
+		              WHERE w.ruling_id = v.ruling_id AND w.revision = v.number
+		                AND w.role = 'editor' AND w.verdict = 'approve')
+		 FROM keyforge_learn.ruling_revisions v
+		 JOIN keyforge_learn.rulings r ON r.id = v.ruling_id
+		 WHERE v.ruling_id = $1 AND v.number < $2 ORDER BY v.number DESC LIMIT 1`,
+		id, latest.Number), nil, &published)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotValid
+	}
+
+	if err != nil {
+		return fmt.Errorf("read the revision before the proposal: %w", err)
+	}
+
+	// The published revision was live before the proposal, so the ruling
+	// is published again. An open edit or proposal goes back to the review.
+	status := StatusDraft
+
+	switch {
+	case published:
+		status = StatusPublished
+	case prev.Change == ChangeFlag || strings.TrimSpace(prev.Answer) == "":
+		status = StatusIdea
+	}
+
+	n := latest.Number + 1
+
+	err = addRevision(
+		ctx,
+		tx,
+		id,
+		n,
+		ChangeMetadata,
+		"Withdrew the proposal to close it.",
+		prev.Content,
+	)
+	if err != nil {
+		return err
+	}
+
+	if err := setAuthor(ctx, tx, id, n, rv); err != nil {
+		return err
+	}
+
+	_, err = tx.Exec(
+		ctx,
+		`UPDATE keyforge_learn.rulings SET status = $2, updated_at = now() WHERE id = $1`,
+		id,
+		status,
+	)
+	if err != nil {
+		return fmt.Errorf("update the ruling: %w", err)
+	}
+
+	return nil
 }
 
 // newestImport returns the newest revision from Archon Arcana, and the note

@@ -130,6 +130,8 @@ templ rulingTools(r RulingView, from string, openers bool) {
 							if r.Item.Latest.Change == rulings.ChangeFlag {
 								<input type="hidden" name="change" value={ rulings.ChangeFlag }/>
 								<button type="submit" class="button" title="Close the review request and keep the published text">Close with no change</button>
+							} else if rulings.Ends(r.Item.Latest.Change) {
+								<button type="submit" class="button" title="Keep the record as it was before the proposal">Withdraw the proposal to close it</button>
 							} else {
 								<button type="submit" class="button" title="End the proposed change and keep the Archon Arcana text">Discard this change</button>
 							}
