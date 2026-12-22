@@ -138,16 +138,6 @@ func run() error {
 		store = server.NotifyChanges(rs, pub.Kick)
 		docs = rs
 		agent = rs
-
-		if seeded, err := rs.SeedDocument(
-			ctx,
-			rulings.DocTimingChart,
-			rulings.TimingChartSeed,
-		); err != nil {
-			log.Error("seed the timing chart", "error", err)
-		} else if seeded {
-			log.Info("seeded the timing chart")
-		}
 	} else {
 		log.Warn("no database URL: the rulings review is off")
 	}

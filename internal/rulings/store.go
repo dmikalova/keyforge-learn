@@ -271,6 +271,15 @@ func findImported(
 	return id, status, false, err
 }
 
+// Seeded reports whether an import key is a seed: a sheet row, a rulebook
+// rule without an Archon Arcana page, or a quick answer. A seed comes only
+// from the manual seed run, and never changes an existing ruling.
+func Seeded(key string) bool {
+	page, _, _ := strings.Cut(key, ":")
+
+	return page == PageSheet || page == KeyKfcRule || page == KeyKfcQuick
+}
+
 func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error) {
 	id, status, seeded, err := findImported(ctx, tx, im)
 	if seeded {
@@ -326,9 +335,8 @@ func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error
 		return 0, fmt.Errorf("update the origin: %w", err)
 	}
 
-	// A sheet row only seeds its draft. The review owns the text after that,
-	// and Overwrite can give an untouched draft the words of its source.
-	if strings.HasPrefix(im.ImportKey, PageSheet+":") {
+	// A seed only makes a missing ruling. The review owns the text after that.
+	if Seeded(im.ImportKey) {
 		return importSame, nil
 	}
 

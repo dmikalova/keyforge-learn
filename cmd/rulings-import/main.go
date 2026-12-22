@@ -1,11 +1,15 @@
 // Command rulings-import writes the Archon Arcana rulings to the rulings
-// tables of keyforge-learn. It reads the FAQ and Card Commentary pages from
-// keyforge-data sources/rulings and the card titles from the dataset. A
+// tables of keyforge-learn. It reads the FAQ, FFG, Card Commentary and
+// glossary pages of Archon Arcana and the card titles from the dataset. A
 // second run adds a revision only for a ruling whose content changed.
 //
-//	LEARN_DATABASE_URL=postgres://... go run ./cmd/rulings-import
+//	LEARN_DATABASE_URL=postgres://... go run ./cmd/rulings-import -write
 //
-// Without -write it only prints what it found.
+// Without -write it only prints what it found. -seed also makes the missing
+// seeds: the drafts of the unofficial rulings sheet, the rulebook rules
+// without a page, the quick answers and the Comprehensive Timing Chart. A
+// seed never changes a ruling or a document that exists. Run it by hand on
+// an empty database only.
 package main
 
 import (
@@ -47,6 +51,8 @@ func run(args []string, out io.Writer) error {
 		"the sources/rulings folder of keyforge-data")
 	dataset := fs.String("dataset", cards.DefaultURL, "the pointer file of the card dataset")
 	write := fs.Bool("write", false, "write to LEARN_DATABASE_URL")
+	seed := fs.Bool("seed", false, "also make the missing seeds: sheet, rulebook rules, "+
+		"quick answers and the timing chart")
 	files := fs.Bool("files", false,
 		"read the Archon Arcana pages from -sources, not from the live wiki; never with -write")
 
@@ -111,33 +117,25 @@ func run(args []string, out io.Writer) error {
 		all = append(all, ims...)
 	}
 
-	sheet, err := os.ReadFile(*sources + "/unofficial-rulings.tsv")
-	if err != nil {
-		return fmt.Errorf("read the unofficial rulings sheet: %w", err)
+	if *seed {
+		proposals, err := sheetSeeds(*sources, m, out)
+		if err != nil {
+			return err
+		}
+
+		all = append(all, proposals...)
 	}
-
-	bpp, err := os.ReadFile(*sources + "/" + rulings.BPPFile)
-	if err != nil {
-		return fmt.Errorf("read the Bad Penny Press issues: %w", err)
-	}
-
-	proposals, sst, err := rulings.FromSheet(
-		bytes.NewReader(sheet),
-		m,
-		rulings.ParseBPP(string(bpp)),
-	)
-	if err != nil {
-		return err
-	}
-
-	_, _ = fmt.Fprintf(out, "%s: %d rows, %d drafts, %d on AA already, %d without text\n",
-		rulings.PageSheet, sst.Rows, len(proposals), sst.Uploaded, sst.Empty)
-
-	all = append(all, proposals...)
 
 	gl, glPages, err := glossaryImports(*sources, all, out)
 	if err != nil {
 		return err
+	}
+
+	if !*seed {
+		gl = slices.DeleteFunc(
+			gl,
+			func(im rulings.Imported) bool { return rulings.Seeded(im.ImportKey) },
+		)
 	}
 
 	all = append(all, gl...)
@@ -147,7 +145,34 @@ func run(args []string, out io.Writer) error {
 		return nil
 	}
 
-	return writeAll(ctx, pages, glPages, all, out)
+	return writeAll(ctx, pages, glPages, all, *seed, out)
+}
+
+// sheetSeeds reads the unofficial rulings sheet into draft seeds.
+func sheetSeeds(sources string, m *rulings.Matcher, out io.Writer) ([]rulings.Imported, error) {
+	sheet, err := os.ReadFile(sources + "/unofficial-rulings.tsv")
+	if err != nil {
+		return nil, fmt.Errorf("read the unofficial rulings sheet: %w", err)
+	}
+
+	bpp, err := os.ReadFile(sources + "/" + rulings.BPPFile)
+	if err != nil {
+		return nil, fmt.Errorf("read the Bad Penny Press issues: %w", err)
+	}
+
+	proposals, sst, err := rulings.FromSheet(
+		bytes.NewReader(sheet),
+		m,
+		rulings.ParseBPP(string(bpp)),
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	_, _ = fmt.Fprintf(out, "%s: %d rows, %d drafts, %d on AA already, %d without text\n",
+		rulings.PageSheet, sst.Rows, len(proposals), sst.Uploaded, sst.Empty)
+
+	return proposals, nil
 }
 
 // readPage reads the source of an Archon Arcana page: the live page, or
@@ -177,6 +202,7 @@ func writeAll(
 	pages map[string]string,
 	glPages []rulings.GlossaryPage,
 	all []rulings.Imported,
+	seed bool,
 	out io.Writer,
 ) error {
 	url := os.Getenv("LEARN_DATABASE_URL")
@@ -228,6 +254,19 @@ func writeAll(
 
 	_, _ = fmt.Fprintf(out, "added %d, changed %d, unchanged %d\n", st.Added, st.Changed, st.Same)
 	printHeld(out, held)
+
+	if !seed {
+		return nil
+	}
+
+	seeded, err := s.SeedDocument(ctx, rulings.DocTimingChart, rulings.TimingChartSeed)
+	if err != nil {
+		return err
+	}
+
+	if seeded {
+		_, _ = fmt.Fprintln(out, "seeded the Comprehensive Timing Chart")
+	}
 
 	return nil
 }

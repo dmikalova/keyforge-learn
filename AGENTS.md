@@ -90,23 +90,29 @@ stub in `accountStubs` for a new live URL of a page.
   database instead and empty its rulings tables, so never point it at a
   database with data.
 - **Import the rulings with `cmd/rulings-import`.** It reads the live
-  Archon Arcana rulings pages, and the sheet and glossary from
-  `../keyforge-data/sources/rulings`. `-files` reads the rulings pages from
-  that folder too, for a dry run only: an old copy moves the import keys
-  back and undoes newer Archon Arcana edits. Without `-write` it only counts. With
-  `-write` it writes to `LEARN_DATABASE_URL`. A second run adds a revision
-  only for a changed ruling. A sheet row only seeds its draft once: the
-  import never changes a sheet draft after that. Archon Arcana is the source of truth: a changed
-  block publishes at once, also over an edit in the review. The import moves
-  the import keys first, so a block that Archon Arcana added or removed does
-  not shift them. A new block that looks like an open proposal is held
-  back. The import prints it with the export page, where a reviewer imports
-  it and closes the proposal into it.
-- **Overwrite untouched drafts with `cmd/ruling-overwrite`.** It reads a JSON
-  file of `rulings` (`ruling`, `base`, `question`, `answer`, `source`,
-  `note`) and writes each as a revision without an author. It skips a
-  ruling with a revision by a person, a review, or a revision newer than
-  `base`. Without `-write` it only checks the file.
+  Archon Arcana rulings and glossary pages. `-files` reads the rulings pages
+  from `../keyforge-data/sources/rulings`, for a dry run only: an old copy
+  moves the import keys back and undoes newer Archon Arcana edits. Without
+  `-write` it only counts. With `-write` it writes to `LEARN_DATABASE_URL`.
+  A second run adds a revision only for a changed ruling. Archon Arcana is
+  the source of truth: a changed block publishes at once, also over an edit
+  in the review. The import moves the import keys first, so a block that
+  Archon Arcana added or removed does not shift them. A new block that looks
+  like an open proposal is held back. The import prints it with the export
+  page, where a reviewer imports it and closes the proposal into it.
+- **Nothing seeds the database automatically.** The database and Archon
+  Arcana are the seed now. `rulings-import -seed` is a manual run for an
+  empty database: it makes the missing sheet drafts, rulebook rules without
+  a page (`kfc-rule`), quick answers (`kfc-quick`) and the timing chart. A
+  seed never changes a ruling or a document that exists (`rulings.Seeded`).
+- **Make a bulk edit with `cmd/ruling-overwrite`.** It reads a JSON file of
+  `rulings` (`ruling`, `base`, `question`, `answer`, `source`, `note`,
+  `edited`, `replace`) and saves each as an edit of the author of
+  `-author-id` and `-author-name`. It skips a ruling with a revision newer
+  than `base`, and a ruling that a person edited or reviewed unless
+  `edited` is true. Each edit is a new revision, or with `replace` takes the
+  place of the author's own unreviewed edit. Without `-write` it only checks
+  the file.
 - **A merge as an edit keeps the question.** The text of the duplicate goes
   to the original. An empty question or answer of the duplicate keeps the
   one of the original. The cards and the sources merge when their
@@ -117,8 +123,9 @@ stub in `accountStubs` for a new live URL of a page.
   Archon Arcana gets the export of `/documents/comprehensive-timing-chart/export` on Codex.
   A judge or an editor suggests an edit. Only `codex-editor-timing`
   publishes or rejects one. An agentic revision is only for
-  `codex-judge-agentic` until that role sends it to the reviewers. The server
-  writes the seed (`internal/rulings/seed/`) into an empty document at start.
+  `codex-judge-agentic` until that role sends it to the reviewers.
+  `rulings-import -seed` writes the seed (`internal/rulings/seed/`) into an
+  empty document.
 - **Keep agentic ruling proposals in `agentic_proposals`.** No other
   ruling query reads that table, so the list, the queue, Discord and the bot
   never see them. They show in the proposal queue for the `codex-judge-agentic`

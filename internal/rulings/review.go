@@ -567,6 +567,9 @@ type Wording struct {
 	// Kind, if not "", is the new kind of a proposal that Archon Arcana does
 	// not have yet.
 	Kind string
+	// NewRevision keeps the reviewer's own unreviewed edit and adds a new
+	// revision after it, so a bulk edit keeps the note of that edit.
+	NewRevision bool
 }
 
 // apply returns the content with the edit.
@@ -659,9 +662,12 @@ func (s *Store) Revise(
 			return err
 		}
 
-		merge, err := mergesInto(ctx, tx, id, latest, rv)
-		if err != nil {
-			return err
+		merge := false
+		if !w.NewRevision {
+			merge, err = mergesInto(ctx, tx, id, latest, rv)
+			if err != nil {
+				return err
+			}
 		}
 
 		if merge {
