@@ -15,7 +15,7 @@ templ agenticSection(a AgenticView) {
 		</p>
 		@notices(a.Error, a.Done)
 		if !a.Promoter {
-			<p class="review-notice" role="status">You can discard proposals. A promotion needs the judge or the editor role.</p>
+			<p class="review-notice" role="status">You can discard proposals. A promotion needs the judge role.</p>
 		}
 		if len(a.Batches) == 0 {
 			<p class="small">No open agentic proposals. Import a review with <code>cmd/agentic-import</code>.</p>

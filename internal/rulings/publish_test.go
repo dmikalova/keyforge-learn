@@ -5,27 +5,31 @@ import (
 	"testing"
 )
 
-// TestTwoPeoplePublish checks that an editor who wrote a ruling and approved
-// it as a judge publishes it after one more judge approval.
-func TestTwoPeoplePublish(t *testing.T) {
+// TestTwoJudgesPublish checks that a judge who wrote a ruling and approved
+// it publishes it with one more judge approval: no other step follows.
+func TestTwoJudgesPublish(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
-	both := Reviewer{ID: "b1", Name: "Both", Judge: true, Editor: true}
+	author := Reviewer{ID: "b1", Name: "Author", Judge: true}
 	j2 := Reviewer{ID: "j2", Name: "Judge Two", Judge: true}
 
-	id, err := s.Create(ctx, Proposed{Kind: KindCommentary, Answer: "Bumpsy loses 1."}, both)
+	id, err := s.Create(ctx, Proposed{Kind: KindCommentary, Answer: "Bumpsy loses 1."}, author)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	for _, rv := range []Reviewer{both, j2} {
-		if _, err := s.AddReview(ctx, id, 1, rv, VerdictApprove, ""); err != nil {
-			t.Fatal(err)
-		}
+	if st, err := s.AddReview(ctx, id, 1, author, VerdictApprove, ""); err != nil ||
+		st != StatusDraft {
+		t.Fatalf("first approval: %q, %v", st, err)
 	}
 
-	r, revs, err := s.Get(ctx, id)
-	if err != nil || r.Status != StatusInReview {
+	if st, err := s.AddReview(ctx, id, 1, j2, VerdictApprove, ""); err != nil ||
+		st != StatusPublished {
+		t.Fatalf("second approval: %q, %v", st, err)
+	}
+
+	r, _, err := s.Get(ctx, id)
+	if err != nil || r.Status != StatusPublished {
 		t.Fatalf("after the judges %+v, %v", r, err)
 	}
 
@@ -34,12 +38,7 @@ func TestTwoPeoplePublish(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if st := StepFor(r, reviews, both); st.Role != RoleEditor || st.Done {
-		t.Fatalf("step of the editor who judged %+v (%d revisions)", st, len(revs))
-	}
-
-	status, err := s.AddReview(ctx, id, 1, both, VerdictApprove, "")
-	if err != nil || status != StatusPublished {
-		t.Fatalf("publish: %q, %v", status, err)
+	if st := StepFor(r, reviews, author); st.Role != "" {
+		t.Fatalf("a published ruling waits for %+v", st)
 	}
 }

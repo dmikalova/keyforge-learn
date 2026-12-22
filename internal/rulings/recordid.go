@@ -1,6 +1,7 @@
 package rulings
 
 import (
+	"strconv"
 	"strings"
 )
 
@@ -116,3 +117,15 @@ const aaLinked = `(r.import_key ~ '^(` + KeyFAQ + `|` + KeyCommentary + `|` + Ke
 // sheet row is a draft.
 const importedRevision = `(r.import_key IS NOT NULL AND r.import_key NOT LIKE '` +
 	PageSheet + `:%')`
+
+// approvedRevision is the SQL test that the review published the revision
+// rev (a ruling_revisions row): JudgeApprovals judge approvals, or an
+// editor approval from before the judges published.
+func approvedRevision(rev string) string {
+	return `((SELECT count(*) FROM keyforge_learn.ruling_reviews w
+	          WHERE w.ruling_id = ` + rev + `.ruling_id AND w.revision = ` + rev + `.number
+	            AND w.role = 'judge' AND w.verdict = 'approve') >= ` + strconv.Itoa(JudgeApprovals) + `
+	  OR EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews w
+	             WHERE w.ruling_id = ` + rev + `.ruling_id AND w.revision = ` + rev + `.number
+	               AND w.role = 'editor' AND w.verdict = 'approve'))`
+}

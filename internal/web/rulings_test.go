@@ -109,22 +109,24 @@ func renderToString(t *testing.T, c interface {
 	return b.String()
 }
 
-func TestRulingDetailEditorStep(t *testing.T) {
+func TestRulingDetailLastJudgeStep(t *testing.T) {
 	item := NewRulingItem(rulings.Ruling{
-		ID: "r1", Kind: rulings.KindCommentary, Status: rulings.StatusInReview, Revisions: 1,
+		ID: "r1", Kind: rulings.KindCommentary, Status: rulings.StatusDraft, Revisions: 1,
 		First:  rulings.ChangeNew,
 		Latest: rulings.Revision{Number: 1, Change: rulings.ChangeNew},
 	}, Names{})
 	v := RulingView{
 		Item: item, Editable: true, Endable: true,
-		Step:     rulings.Step{Role: rulings.RoleEditor, Approvals: 2},
-		Progress: rulings.Progress{Approvers: []string{"Ann", "Bo"}},
+		Step:     rulings.Step{Role: rulings.RoleJudge, Approvals: 1},
+		Progress: rulings.Progress{Approvers: []string{"Ann"}},
 	}
 	out := renderToString(t, rulingDetail(v, "ruling"))
 
 	for _, want := range []string{
-		"<h2>Editor review</h2>",
-		"Judge approvals: 2 of 2: ✅ Ann ✅ Bo",
+		"<h2>Judge review</h2>",
+		"Judge approvals: 1 of 2: ✅ Ann",
+		"It publishes the ruling.",
+		">Publish new community commentary</button>",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q", want)
@@ -210,7 +212,7 @@ func TestCodexSideNav(t *testing.T) {
 		return out
 	}
 
-	all := Tabs{Review: true, Propose: true, DocSuggest: true}
+	all := Tabs{Review: true, Propose: true, Export: true, DocSuggest: true}
 	viewer := Tabs{}
 
 	got := strings.Join(labels(codexSideNav(all, NavOverview).Links), ", ")
@@ -237,7 +239,7 @@ func TestCodexSideNav(t *testing.T) {
 	}
 
 	got = strings.Join(labels(codexSideNav(viewer, "").Links), ", ")
-	for _, hidden := range []string{"Review queue", "New proposal", "Edit"} {
+	for _, hidden := range []string{"Review queue", "New proposal", "Edit", "Export to Archon Arcana"} {
 		if strings.Contains(got, hidden) {
 			t.Errorf("a viewer sees %q: %s", hidden, got)
 		}
@@ -270,7 +272,10 @@ func TestCodexSideNav(t *testing.T) {
 func TestCodexSideNavExportBadges(t *testing.T) {
 	t.Parallel()
 
-	n := codexSideNav(Tabs{Exports: map[string]int{rulings.PageFAQ: 3, rulings.PageFFG: 0}}, "")
+	n := codexSideNav(
+		Tabs{Export: true, Exports: map[string]int{rulings.PageFAQ: 3, rulings.PageFFG: 0}},
+		"",
+	)
 
 	badges := map[string]string{}
 

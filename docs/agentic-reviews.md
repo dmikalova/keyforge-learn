@@ -24,7 +24,7 @@ That role promotes each proposal to the reviewers or discards it.
 
 5. Open the proposal queue on Codex. Promote or discard each proposal.
 
-A promotion needs the judge or the editor role too. The promotion writes the
+A promotion needs the judge role too. The promotion writes the
 proposal as a normal proposal of the promoter. The note starts with
 "Agentic proposal (batch):".
 

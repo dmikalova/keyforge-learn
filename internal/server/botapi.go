@@ -33,7 +33,7 @@ type Assessment struct {
 	ID     string `json:"id"`
 	Kind   string `json:"kind"`
 	Status string `json:"status"`
-	// Step is "judge" or "editor".
+	// Step is "judge".
 	Step      string   `json:"step"`
 	Approvals int      `json:"approvals"`
 	Needed    int      `json:"needed"`
@@ -67,7 +67,7 @@ type Assessment struct {
 // BotReaction is a verdict that holds because of a Discord reaction.
 type BotReaction struct {
 	DiscordID string `json:"discord_id"`
-	// Role is "judge" or "editor", and Verdict "approve" or "changes".
+	// Role is "judge", and Verdict "approve" or "changes".
 	Role    string `json:"role"`
 	Verdict string `json:"verdict"`
 }
@@ -88,7 +88,7 @@ type BotVerdict struct {
 	DiscordID string `json:"discord_id"`
 	// Verdict is "approve" or "changes".
 	Verdict string `json:"verdict"`
-	// Role is the role of the reaction: "judge" or "editor".
+	// Role is the role of the reaction: "judge".
 	Role string `json:"role"`
 	// Retract takes back the verdict, as a removed reaction does.
 	Retract bool `json:"retract,omitempty"`
@@ -103,14 +103,14 @@ const (
 )
 
 // botVerdict records or takes back a verdict from a Discord reaction as the login user of
-// the Discord account. The reaction names the role: a judge approval of an
-// editor who is also a judge counts as a judge approval only.
+// the Discord account. The reaction names the role: only a judge gives a
+// verdict.
 func (s *Server) botVerdict(w http.ResponseWriter, r *http.Request) {
 	var in BotVerdict
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBotBody)).Decode(&in); err != nil ||
 		in.DiscordID == "" ||
 		(in.Verdict != rulings.VerdictApprove && in.Verdict != rulings.VerdictChanges) ||
-		(in.Role != rulings.RoleJudge && in.Role != rulings.RoleEditor) {
+		in.Role != rulings.RoleJudge {
 		http.Error(w, "the verdict is not valid", http.StatusBadRequest)
 
 		return
@@ -143,12 +143,11 @@ func (s *Server) botVerdict(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rv := rulings.Reviewer{
-		ID:     u.ID,
-		Name:   cmp.Or(u.Username, u.Name),
-		Judge:  in.Role == rulings.RoleJudge && u.HasRole(client.RoleCodexJudge),
-		Editor: in.Role == rulings.RoleEditor && u.HasRole(client.RoleCodexEditor),
+		ID:    u.ID,
+		Name:  cmp.Or(u.Username, u.Name),
+		Judge: u.HasRole(client.RoleCodexJudge),
 	}
-	if !rv.Judge && !rv.Editor {
+	if !rv.Judge {
 		refuse(VerdictNoRole)
 
 		return
@@ -328,7 +327,7 @@ type assessmentAnswer struct {
 	// Closed is the status of each open ruling of the bot that no longer
 	// waits, such as "published".
 	Closed map[string]string `json:"closed"`
-	// Followers are the Discord accounts of the judges and the editors. The
+	// Followers are the Discord accounts of the judges. The
 	// bot adds them to each post, so that the posts show in their lists.
 	Followers []string `json:"followers"`
 }

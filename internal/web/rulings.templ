@@ -153,9 +153,9 @@ templ rulingDetail(r RulingView, from string) {
 		if r.Step.Mine != "" {
 			@retractForm(r, from)
 		} else if r.Step.Role != "" {
-			@stepLine(r.Step.Role, r.Step.Approvals)
+			@stepLine(r.Step.Approvals)
 			@verdictForm(r, r.Step.Role, from)
-		} else if r.Step.Changes && r.Editable && (r.Viewer.Judge || r.Viewer.Editor) {
+		} else if r.Step.Changes && r.Editable && r.Viewer.Judge {
 			@dismissForm(r.Item, from)
 		} else {
 			<p class="small muted">{ waitText(r) }</p>

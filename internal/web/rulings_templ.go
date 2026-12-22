@@ -827,7 +827,7 @@ func rulingDetail(r RulingView, from string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else if r.Step.Role != "" {
-			templ_7745c5c3_Err = stepLine(r.Step.Role, r.Step.Approvals).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = stepLine(r.Step.Approvals).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -835,7 +835,7 @@ func rulingDetail(r RulingView, from string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-		} else if r.Step.Changes && r.Editable && (r.Viewer.Judge || r.Viewer.Editor) {
+		} else if r.Step.Changes && r.Editable && r.Viewer.Judge {
 			templ_7745c5c3_Err = dismissForm(r.Item, from).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

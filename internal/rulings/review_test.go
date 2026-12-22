@@ -17,8 +17,7 @@ func draft(key string) Imported {
 
 func TestStepRole(t *testing.T) {
 	judge := Reviewer{ID: "j", Judge: true}
-	editor := Reviewer{ID: "e", Editor: true}
-	both := Reviewer{ID: "b", Judge: true, Editor: true}
+	other := Reviewer{ID: "e"}
 
 	cases := []struct {
 		status string
@@ -26,11 +25,8 @@ func TestStepRole(t *testing.T) {
 		want   string
 	}{
 		{StatusDraft, judge, RoleJudge},
-		{StatusDraft, editor, ""},
-		{StatusInReview, editor, RoleEditor},
-		{StatusInReview, judge, ""},
-		{StatusInReview, both, RoleEditor},
-		{StatusPublished, both, ""},
+		{StatusDraft, other, ""},
+		{StatusPublished, judge, ""},
 	}
 
 	for _, tc := range cases {
@@ -53,7 +49,7 @@ func TestReviewFlow(t *testing.T) {
 
 	j1 := Reviewer{ID: "j1", Name: "Judge One", Judge: true}
 	j2 := Reviewer{ID: "j2", Name: "Judge Two", Judge: true}
-	ed := Reviewer{ID: "e1", Name: "Editor", Editor: true}
+	j3 := Reviewer{ID: "j3", Name: "Judge Three", Judge: true}
 
 	next := func(rv Reviewer) Queued {
 		t.Helper()
@@ -66,8 +62,8 @@ func TestReviewFlow(t *testing.T) {
 		return q
 	}
 
-	if _, err := s.Next(ctx, ed); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("an editor got a draft: %v", err)
+	if _, err := s.Next(ctx, Reviewer{ID: "e1"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a reviewer who is not a judge got a draft: %v", err)
 	}
 
 	if w, err := s.Waiting(ctx); err != nil || len(w) != 2 || w[0].Ruling.ImportKey != "sheet:2" ||
@@ -144,24 +140,14 @@ func TestReviewFlow(t *testing.T) {
 		VerdictApprove,
 		"Good.",
 	); err != nil ||
-		st != StatusInReview {
-		t.Fatalf("second approval: %s, %v", st, err)
-	}
-
-	if q := next(ed); q.Ruling.ID != id || q.Role != RoleEditor || q.Waiting != 1 {
-		t.Fatalf("editor next %+v", q)
-	}
-
-	if st, err := s.AddReview(
-		ctx,
-		id,
-		1,
-		ed,
-		VerdictApprove,
-		"",
-	); err != nil ||
 		st != StatusPublished {
-		t.Fatalf("editor approval: %s, %v", st, err)
+		t.Fatalf("the second approval does not publish: %s, %v", st, err)
+	}
+
+	if pub, err := s.Published(ctx); err != nil || !slices.ContainsFunc(pub, func(r Ruling) bool {
+		return r.ID == id
+	}) {
+		t.Fatalf("the published list has no ruling with 2 judge approvals: %v", err)
 	}
 
 	// A "changes" verdict takes the ruling out of every queue.
@@ -182,7 +168,7 @@ func TestReviewFlow(t *testing.T) {
 
 	// A dismissal of the changes puts the ruling back in the queues. The
 	// judge who asked for changes has given a verdict already.
-	if err := s.DismissChanges(ctx, other, 2, ed); !errors.Is(err, ErrStale) {
+	if err := s.DismissChanges(ctx, other, 2, j3); !errors.Is(err, ErrStale) {
 		t.Fatalf("a dismissal of an old revision: %v", err)
 	}
 
@@ -190,11 +176,11 @@ func TestReviewFlow(t *testing.T) {
 		t.Fatalf("a dismissal without a role: %v", err)
 	}
 
-	if err := s.DismissChanges(ctx, other, 1, ed); err != nil {
+	if err := s.DismissChanges(ctx, other, 1, j3); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := s.DismissChanges(ctx, other, 1, ed); !errors.Is(err, ErrNotYourStep) {
+	if err := s.DismissChanges(ctx, other, 1, j3); !errors.Is(err, ErrNotYourStep) {
 		t.Fatalf("a second dismissal: %v", err)
 	}
 
@@ -207,14 +193,14 @@ func TestReviewFlow(t *testing.T) {
 	}
 
 	dis, err := s.Reviews(ctx, other)
-	if err != nil || len(dis) != 1 || dis[0].DismissedName != "Editor" ||
+	if err != nil || len(dis) != 1 || dis[0].DismissedName != "Judge Three" ||
 		dis[0].DismissedAt == nil {
 		t.Fatalf("dismissed reviews %+v, %v", dis, err)
 	}
 
 	revs, err := s.Reviews(ctx, id)
-	if err != nil || len(revs) != 3 || revs[0].Role != RoleEditor || revs[1].Note != "Good." ||
-		revs[1].ReviewerName != "Judge Two" {
+	if err != nil || len(revs) != 2 || revs[0].Note != "Good." ||
+		revs[0].ReviewerName != "Judge Two" {
 		t.Fatalf("reviews %+v, %v", revs, err)
 	}
 }
@@ -436,7 +422,7 @@ func TestReviseImported(t *testing.T) {
 	}
 
 	id := list[0].ID
-	ed := Reviewer{ID: "e1", Name: "Editor", Editor: true}
+	ed := Reviewer{ID: "e1", Name: "Editor", Judge: true}
 
 	if err := s.Revise(
 		ctx,
@@ -448,7 +434,7 @@ func TestReviseImported(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The second edit of the editor replaces the first: nobody reviewed it.
+	// The second edit of the author replaces the first: nobody reviewed it.
 	if err := s.Revise(
 		ctx,
 		id,
@@ -476,7 +462,7 @@ func TestReviseImported(t *testing.T) {
 		t.Fatalf("waiting %+v, %v", w, err)
 	}
 
-	// Only the author of the edit or an editor discards it.
+	// Only the author of the edit discards it.
 	if err := s.Discard(
 		ctx,
 		id,
@@ -558,7 +544,6 @@ func TestRetract(t *testing.T) {
 
 	j1 := Reviewer{ID: "j1", Name: "Judge One", Judge: true}
 	j2 := Reviewer{ID: "j2", Name: "Judge Two", Judge: true}
-	ed := Reviewer{ID: "e1", Name: "Editor", Editor: true}
 
 	q, err := s.Next(ctx, j1)
 	if err != nil {
@@ -567,10 +552,8 @@ func TestRetract(t *testing.T) {
 
 	id := q.Ruling.ID
 
-	for _, rv := range []Reviewer{j1, j2} {
-		if _, err := s.AddReview(ctx, id, 1, rv, VerdictApprove, ""); err != nil {
-			t.Fatal(err)
-		}
+	if _, err := s.AddReview(ctx, id, 1, j1, VerdictApprove, ""); err != nil {
+		t.Fatal(err)
 	}
 
 	if _, err := s.Retract(ctx, id, 1, j1, VerdictChanges, ""); !errors.Is(err, ErrNotYourStep) {
@@ -583,7 +566,7 @@ func TestRetract(t *testing.T) {
 
 	if st, err := s.Retract(ctx, id, 1, j1, VerdictApprove, RoleJudge); err != nil ||
 		st != StatusDraft {
-		t.Fatalf("retract of the second approval: %s, %v", st, err)
+		t.Fatalf("retract of the approval: %s, %v", st, err)
 	}
 
 	if _, err := s.Retract(ctx, id, 1, j1, "", ""); !errors.Is(err, ErrNotYourStep) {
@@ -591,12 +574,13 @@ func TestRetract(t *testing.T) {
 	}
 
 	if st, err := s.AddReview(ctx, id, 1, j1, VerdictApprove, ""); err != nil ||
-		st != StatusInReview {
+		st != StatusDraft {
 		t.Fatalf("approval after the retract: %s, %v", st, err)
 	}
 
-	if _, err := s.AddReview(ctx, id, 1, ed, VerdictApprove, ""); err != nil {
-		t.Fatal(err)
+	if st, err := s.AddReview(ctx, id, 1, j2, VerdictApprove, ""); err != nil ||
+		st != StatusPublished {
+		t.Fatalf("the second approval: %s, %v", st, err)
 	}
 
 	if _, err := s.Retract(ctx, id, 1, j2, "", ""); !errors.Is(err, ErrNotYourStep) {
@@ -742,14 +726,13 @@ func TestProposeEnd(t *testing.T) {
 
 	j1 := Reviewer{ID: "j1", Name: "Judge One", Judge: true}
 	j2 := Reviewer{ID: "j2", Name: "Judge Two", Judge: true}
-	ed := Reviewer{ID: "e1", Name: "Editor", Editor: true}
 
 	publish := func(id string, rev int) string {
 		t.Helper()
 
 		var status string
 
-		for _, rv := range []Reviewer{j1, j2, ed} {
+		for _, rv := range []Reviewer{j1, j2} {
 			st, err := s.AddReview(ctx, id, rev, rv, VerdictApprove, "")
 			if err != nil {
 				t.Fatalf("approve %s as %s: %v", id, rv.ID, err)

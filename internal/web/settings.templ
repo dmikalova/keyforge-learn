@@ -45,7 +45,7 @@ templ settingsDiscord(s SettingsView) {
 		<h2>Discord posts</h2>
 		switch {
 			case !s.Reviewer:
-				<p class="small">The bot posts the drafts for the judges and the editors. You get no posts with your roles.</p>
+				<p class="small">The bot posts the drafts for the judges. You get no posts with your roles.</p>
 			case !s.Discord:
 				<p class="small">
 					The bot can add you to each assessments post, so that the posts show in your Discord channel list. Add Discord as a sign-in on your <a href={ templ.SafeURL(client.DefaultLoginURL + "/account") }>account page</a> first.

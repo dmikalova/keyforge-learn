@@ -27,11 +27,11 @@ to turn the feed on. Without it, as in local work, the feed is off.
 The file holds each ruling that is published now, with its published
 revision. A ruling with an edit or a withdrawal in the review keeps its last
 published revision in the file. The published revision is the newest
-revision that an Archon Arcana import wrote or that an editor approved.
+revision that an Archon Arcana import wrote or that 2 judges approved.
 
 The file does not hold:
 
-- Drafts that no editor approved.
+- Drafts without 2 judge approvals.
 - Withdrawn rulings, and rulings that Archon Arcana marks as archived.
 - Deleted rulings, and duplicates.
 

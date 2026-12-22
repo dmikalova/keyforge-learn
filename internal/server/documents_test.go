@@ -245,7 +245,7 @@ func TestDocumentPages(t *testing.T) {
 		{
 			"export",
 			"/manage/documents/comprehensive-timing-chart/export",
-			judge,
+			token(t, priv, client.RoleCodexEditor),
 			http.StatusOK,
 			"does not exist on Archon Arcana yet",
 			"",

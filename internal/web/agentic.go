@@ -29,7 +29,7 @@ type AgenticView struct {
 	Error   string
 	Done    string
 	// Promoter says whether the reader may promote: a promotion writes a
-	// proposal as the reader, which needs the judge or the editor role.
+	// proposal as the reader, which needs the judge role.
 	Promoter bool
 }
 
@@ -39,7 +39,7 @@ var AgenticErrors = map[string]string{
 	"stale":   "The ruling changed after the agent read it. Discard the proposal, or ask for a new one.",
 	"same":    "The proposal does not change the ruling.",
 	"step":    "The ruling does not take this change now, for example because it waits for review.",
-	"role":    "A promotion needs the judge or the editor role.",
+	"role":    "A promotion needs the judge role.",
 	"failed":  "The decision could not be saved. Try again.",
 }
 

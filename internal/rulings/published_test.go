@@ -30,7 +30,6 @@ func TestPublished(t *testing.T) {
 
 	j1 := Reviewer{ID: "j1", Name: "Judge One", Judge: true}
 	j2 := Reviewer{ID: "j2", Name: "Judge Two", Judge: true}
-	ed := Reviewer{ID: "e1", Name: "Editor", Editor: true}
 
 	// An edit in the review keeps the imported text published.
 	if err := s.Revise(
@@ -49,15 +48,15 @@ func TestPublished(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, rv := range []Reviewer{j1, j2, ed} {
+	for _, rv := range []Reviewer{j1, j2} {
 		if _, err := s.AddReview(ctx, one, 2, rv, VerdictApprove, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	// A proposal is published once an editor approves it.
+	// A proposal is published once two judges approve it.
 	sheet := byKey["sheet:2"].ID
-	for _, rv := range []Reviewer{j1, j2, ed} {
+	for _, rv := range []Reviewer{j1, j2} {
 		if _, err := s.AddReview(ctx, sheet, 1, rv, VerdictApprove, ""); err != nil {
 			t.Fatal(err)
 		}

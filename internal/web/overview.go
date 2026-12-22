@@ -59,7 +59,7 @@ var CodexRoles = []RoleInfo{
 	},
 	{
 		client.RoleCodexEditor, "Editor",
-		"Does all that a judge does, and publishes a ruling after its judge approvals.",
+		"Sees the export pages: what waits to sync to Archon Arcana.",
 	},
 }
 

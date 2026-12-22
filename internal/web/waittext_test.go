@@ -6,19 +6,6 @@ import (
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
-func TestInReviewWaitsForAnEditor(t *testing.T) {
-	t.Parallel()
-
-	item := RulingItem{Status: rulings.StatusInReview}
-	judge := RulingView{Viewer: rulings.Reviewer{ID: "j1", Judge: true}, Item: item}
-
-	if got := waitText(
-		judge,
-	); got != "It has its judge approvals and waits for an editor to publish it." {
-		t.Errorf("judge: %q", got)
-	}
-}
-
 func TestOpenNote(t *testing.T) {
 	t.Parallel()
 
@@ -57,20 +44,23 @@ func TestDoneTextNamesTheDeletedRuling(t *testing.T) {
 func TestApproveLabel(t *testing.T) {
 	t.Parallel()
 
-	for _, tc := range []struct{ role, change, proposal, want string }{
-		{rulings.RoleJudge, rulings.ChangeWithdraw, "edit", "Approve withdrawal"},
-		{rulings.RoleJudge, rulings.ChangeDelete, "edit", "Approve deletion"},
-		{rulings.RoleJudge, rulings.ChangeWording, "edit", "Approve edit"},
-		{rulings.RoleJudge, rulings.ChangeNew, "new", "Approve new community commentary"},
-		{rulings.RoleEditor, rulings.ChangeWording, "edit", "Publish edit"},
-		{rulings.RoleEditor, rulings.ChangeWithdraw, "edit", "Publish withdrawal"},
+	for _, tc := range []struct {
+		approvals              int
+		change, proposal, want string
+	}{
+		{0, rulings.ChangeWithdraw, "edit", "Approve withdrawal"},
+		{0, rulings.ChangeDelete, "edit", "Approve deletion"},
+		{0, rulings.ChangeWording, "edit", "Approve edit"},
+		{0, rulings.ChangeNew, "new", "Approve new community commentary"},
+		{1, rulings.ChangeWording, "edit", "Publish edit"},
+		{1, rulings.ChangeWithdraw, "edit", "Publish withdrawal"},
 	} {
 		r := RulingItem{
 			Kind: rulings.KindCommentary, Proposal: tc.proposal,
 			Latest: RevisionItem{Change: tc.change},
 		}
-		if got := approveLabel(r, tc.role); got != tc.want {
-			t.Errorf("%s %s: %q", tc.role, tc.change, got)
+		if got := approveLabel(r, tc.approvals); got != tc.want {
+			t.Errorf("%d %s: %q", tc.approvals, tc.change, got)
 		}
 	}
 }

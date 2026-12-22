@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -30,6 +31,16 @@ type exportCounts struct {
 	// gen counts the calls of exportsChanged, so a count that started
 	// before one does not keep its version.
 	gen int
+}
+
+// exportCountsFor returns the export counts for a reader who sees the
+// export pages, and nil for any other.
+func (s *Server) exportCountsFor(r *http.Request) map[string]int {
+	if !canExport(r) {
+		return nil
+	}
+
+	return s.exportCounts(r.Context())
 }
 
 // exportCounts returns the kept counts by export key, and starts a new count

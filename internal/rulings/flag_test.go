@@ -69,7 +69,7 @@ func TestFlag(t *testing.T) {
 		t.Fatalf("after the write-up %+v, %v", r, err)
 	}
 
-	// The author or an editor closes a request with no change.
+	// The author closes a request with no change.
 	if err := s.Flag(ctx, second, 1, j, "Check it."); err != nil {
 		t.Fatal(err)
 	}

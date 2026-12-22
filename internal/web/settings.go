@@ -9,7 +9,7 @@ const SettingsPath = ManagePath + "/settings"
 type SettingsView struct {
 	Tabs Tabs
 	Done string
-	// Reviewer is true for a judge or an editor, who can get the Discord
+	// Reviewer is true for a judge, who can get the Discord
 	// posts. Discord is true when the reader signs in with Discord, and
 	// Follow when the bot adds the reader to each assessments post.
 	Reviewer, Discord, Follow bool

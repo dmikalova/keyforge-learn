@@ -93,7 +93,8 @@ func TestBotVerdict(t *testing.T) {
 		"d-both": {ID: "u-b", Name: "Both", Roles: []string{
 			client.RoleCodexJudge, client.RoleCodexEditor,
 		}},
-		"d-none": {ID: "u-n", Name: "Player"},
+		"d-editor": {ID: "u-e", Name: "Editor", Roles: []string{client.RoleCodexEditor}},
+		"d-none":   {ID: "u-n", Name: "Player"},
 	}
 	h := New(Options{
 		Content: c, PreviewImages: blankImage, Rulings: store, BotSecret: "s3cret",
@@ -126,12 +127,14 @@ func TestBotVerdict(t *testing.T) {
 		code       int
 		out        string
 	}{
-		{"judge approval", verdict("d-judge", "approve", "judge", 1), 200, rulings.StatusInReview},
-		{"changes without a note", verdict("d-both", "changes", "editor", 1), 200,
-			rulings.StatusInReview},
+		{"judge approval", verdict("d-judge", "approve", "judge", 1), 200, rulings.StatusDraft},
+		{"changes without a note", verdict("d-both", "changes", "judge", 1), 200,
+			rulings.StatusDraft},
 		{"no account", verdict("d-x", "approve", "judge", 1), 409, VerdictNoAccount},
 		{"no role", verdict("d-none", "approve", "judge", 1), 409, VerdictNoRole},
-		{"judge as an editor", verdict("d-judge", "approve", "editor", 1), 409, VerdictNoRole},
+		{"an editor reaction", verdict("d-both", "approve", "editor", 1), 400, ""},
+		{"an editor who is not a judge", verdict("d-editor", "approve", "judge", 1), 409,
+			VerdictNoRole},
 		{"stale", verdict("d-judge", "approve", "judge", 2), 409, VerdictStale},
 		{"bad verdict", verdict("d-judge", "skip", "judge", 1), 400, ""},
 		{"bad role", verdict("d-judge", "approve", "admin", 1), 400, ""},
@@ -147,8 +150,7 @@ func TestBotVerdict(t *testing.T) {
 		}
 	}
 
-	// An editor reaction of a user with both roles counts as the editor
-	// verdict only.
+	// Only the judge reactions are verdicts.
 	if len(verdicts) != 2 || verdicts[0] != rulingID+" 1 approve  u-j" ||
 		verdicts[1] != rulingID+" 1 changes  u-b" {
 		t.Errorf("verdicts %q", verdicts)

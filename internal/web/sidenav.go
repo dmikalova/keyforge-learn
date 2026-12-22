@@ -102,14 +102,14 @@ func codexSideNav(t Tabs, current string) layout.SideNav {
 	settings := link(SettingsPath, "Settings", NavSettings)
 	settings.Icon = "gear"
 
+	links := []layout.NavLink{link(OverviewPath, "Manager overview", NavOverview), records, timing}
+	if t.Export {
+		links = append(links, export)
+	}
+
 	return layout.SideNav{
 		Label: "Codex pages",
-		Links: []layout.NavLink{
-			link(OverviewPath, "Manager overview", NavOverview),
-			records,
-			timing,
-			export,
-		},
+		Links: links,
 		Groups: [][]layout.NavLink{{
 			{Href: "https://keyforging.com/mrb", Label: "Master Rulebook", External: true},
 			{

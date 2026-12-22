@@ -41,7 +41,7 @@ func agenticSection(a AgenticView) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if !a.Promoter {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<p class=\"review-notice\" role=\"status\">You can discard proposals. A promotion needs the judge or the editor role.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<p class=\"review-notice\" role=\"status\">You can discard proposals. A promotion needs the judge role.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

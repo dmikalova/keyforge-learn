@@ -49,7 +49,7 @@ func TestDiscordReactions(t *testing.T) {
 	}
 
 	st, err := s.Statuses(ctx, []string{id, "not-an-id", "00000000-0000-4000-8000-000000000000"})
-	if err != nil || len(st) != 1 || st[id] != StatusInReview {
+	if err != nil || len(st) != 1 || st[id] != StatusPublished {
 		t.Errorf("statuses %v, %v", st, err)
 	}
 

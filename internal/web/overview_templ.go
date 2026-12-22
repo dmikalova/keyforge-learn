@@ -191,14 +191,14 @@ func OverviewPage(v PageView, o OverviewView) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</div><h2>The workflow of a ruling</h2><ol class=\"overview-steps\"><li><strong>Propose.</strong> A proposer, a judge or an editor starts a <a href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</div><h2>The workflow of a ruling</h2><ol class=\"overview-steps\"><li><strong>Propose.</strong> A proposer or a judge starts a <a href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var13 string
 				templ_7745c5c3_Var13, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(NewRulingPath)).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `overview.templ`, Line: 32, Col: 112}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `overview.templ`, Line: 32, Col: 101}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var13)
 				if templ_7745c5c3_Err != nil {
@@ -230,14 +230,14 @@ func OverviewPage(v PageView, o OverviewView) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, " judge approvals of its newest revision. A new revision needs new approvals. A request for changes takes the draft out of the queue until somebody writes a new revision.</li><li><strong>Publish.</strong> With its approvals, the draft is in review. An editor publishes it. The author and a judge who approved it can also be the editor, so 2 people can publish a ruling.</li><li><strong>Change it later.</strong> To change a published ruling, write a new revision. The published text stays live until the new revision is published. The review can also withdraw a ruling, delete it, or merge it into another ruling as a duplicate.</li></ol><p class=\"small\">Keep the FAQ of the master rulebook word for word: Codex takes no wording change for it. The rulings import reads Archon Arcana, and a ruling that changed there publishes at once.</p><h2>Discord</h2><p>The bot posts each draft that waits for review in the <code>assessments</code> forum of each Discord server that an admin turned on. A judge or an editor can give a verdict with a reaction on the post. The reaction counts as the verdict of the keyforge.cards account that signs in with that Discord account. In <a href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, " judge approvals of its newest revision. A new revision needs new approvals. A request for changes takes the draft out of the queue until somebody writes a new revision.</li><li><strong>Publish.</strong> The last judge approval publishes the draft.</li><li><strong>Change it later.</strong> To change a published ruling, write a new revision. The published text stays live until the new revision is published. The review can also withdraw a ruling, delete it, or merge it into another ruling as a duplicate.</li></ol><p class=\"small\">Keep the FAQ of the master rulebook word for word: Codex takes no wording change for it. The rulings import reads Archon Arcana, and a ruling that changed there publishes at once.</p><h2>Discord</h2><p>The bot posts each draft that waits for review in the <code>assessments</code> forum of each Discord server that an admin turned on. A judge can give a verdict with a reaction on the post. The reaction counts as the verdict of the keyforge.cards account that signs in with that Discord account. In <a href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var16 string
 				templ_7745c5c3_Var16, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(SettingsPath)).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `overview.templ`, Line: 52, Col: 353}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `overview.templ`, Line: 52, Col: 340}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var16)
 				if templ_7745c5c3_Err != nil {
@@ -256,7 +256,7 @@ func OverviewPage(v PageView, o OverviewView) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\">timing chart</a> is one document, not a list of rulings. A judge or an editor suggests an edit of the whole text. A timing chart editor publishes or rejects each suggestion. The published text goes to learn.keyforge.cards and, through its export, to Archon Arcana.</p><h2>Agentic proposals</h2><p>An agent can write proposals, such as wording fixes after a rulebook update. They wait in their own part of the proposal queue, and only an agentic reviewer sees them. A promoted proposal becomes a normal proposal under the name of the person who promoted it, and goes through the same workflow.</p><h2>Archon Arcana</h2><p>The <a href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\">timing chart</a> is one document, not a list of rulings. A judge suggests an edit of the whole text. A timing chart editor publishes or rejects each suggestion. The published text goes to learn.keyforge.cards and, through its export, to Archon Arcana.</p><h2>Agentic proposals</h2><p>An agent can write proposals, such as wording fixes after a rulebook update. They wait in their own part of the proposal queue, and only an agentic reviewer sees them. A promoted proposal becomes a normal proposal under the name of the person who promoted it, and goes through the same workflow.</p><h2>Archon Arcana</h2><p>The <a href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

@@ -183,7 +183,7 @@ func settingsDiscord(s SettingsView) templ.Component {
 		}
 		switch {
 		case !s.Reviewer:
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<p class=\"small\">The bot posts the drafts for the judges and the editors. You get no posts with your roles.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<p class=\"small\">The bot posts the drafts for the judges. You get no posts with your roles.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

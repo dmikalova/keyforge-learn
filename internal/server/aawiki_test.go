@@ -259,7 +259,7 @@ func TestTimingChartExport(t *testing.T) {
 
 	_, h, priv := docHandler(t, fakeDocs{doc: testDoc(), added: &added, decided: &decided})
 
-	rec := getAs(h, "/manage/export/timing-chart", token(t, priv, client.RoleCodexJudge))
+	rec := getAs(h, "/manage/export/timing-chart", token(t, priv, client.RoleCodexEditor))
 	if rec.Code != http.StatusOK || !bytes.Contains(rec.Body.Bytes(), []byte("box-number")) ||
 		!bytes.Contains(rec.Body.Bytes(), []byte("does not exist on Archon Arcana")) {
 		t.Fatalf("timing chart export: %d", rec.Code)

@@ -22,10 +22,7 @@ func (s *Store) Published(ctx context.Context) ([]Ruling, error) {
 		JOIN LATERAL (
 			SELECT * FROM keyforge_learn.ruling_revisions x
 			WHERE x.ruling_id = r.id
-			  AND ((x.author_id IS NULL AND `+importedRevision+`)
-			    OR EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews w
-			               WHERE w.ruling_id = r.id AND w.revision = x.number
-			                 AND w.role = 'editor' AND w.verdict = 'approve'))
+			  AND ((x.author_id IS NULL AND `+importedRevision+`) OR `+approvedRevision("x")+`)
 			ORDER BY x.number DESC LIMIT 1) v ON true
 		WHERE r.status IN ('published', 'idea', 'draft', 'in_review')
 		  AND v.change NOT IN ('withdraw', 'delete', 'duplicate')

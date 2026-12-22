@@ -396,7 +396,7 @@ func (f fakeRulings) AddReview(
 			[]string{id, strconv.Itoa(revision), verdict, note, rv.ID}, " "))
 	}
 
-	return rulings.StatusInReview, nil
+	return rulings.StatusDraft, nil
 }
 
 func (f fakeRulings) Waiting(context.Context) ([]rulings.Queued, error) {
@@ -691,15 +691,22 @@ func TestReviewAccess(t *testing.T) {
 		{
 			"export without a source",
 			"/manage/export/aa-ffg",
-			token(t, priv, client.RoleCodexJudge),
+			token(t, priv, client.RoleCodexEditor),
 			http.StatusOK,
 			"No import saved this page yet",
 		},
 		{
 			"export of no page",
 			"/manage/export/nope",
-			token(t, priv, client.RoleCodexJudge),
+			token(t, priv, client.RoleCodexEditor),
 			http.StatusNotFound,
+			"",
+		},
+		{
+			"export for a judge",
+			"/manage/export/aa-faq",
+			token(t, priv, client.RoleCodexJudge),
+			http.StatusForbidden,
 			"",
 		},
 		{
@@ -807,15 +814,8 @@ func TestReviewQueue(t *testing.T) {
 		t.Fatalf("queue page %d:\n%s", rec.Code, body)
 	}
 
-	if rec := getAs(
-		h,
-		"/manage/queue",
-		editor,
-	); !bytes.Contains(
-		rec.Body.Bytes(),
-		[]byte("No ruling waits for you"),
-	) {
-		t.Errorf("an editor got a draft")
+	if rec := getAs(h, "/manage/queue", editor); rec.Code != http.StatusForbidden {
+		t.Errorf("an editor opened the queue: %d", rec.Code)
 	}
 
 	path := "/manage/queue/" + rulingID
@@ -827,16 +827,16 @@ func TestReviewQueue(t *testing.T) {
 		location string
 	}{
 		{"approve", url.Values{"verdict": {"approve"}, "revision": {"1"}}, "same-origin",
-			http.StatusSeeOther, "/manage/queue?done=in_review&last=" + rulingID},
+			http.StatusSeeOther, "/manage/queue?done=draft&last=" + rulingID},
 		{
 			"changes without a note",
 			url.Values{"verdict": {"changes"}, "revision": {"1"}},
 			"same-origin",
 			http.StatusSeeOther,
-			"/manage/queue?done=in_review&last=" + rulingID,
+			"/manage/queue?done=draft&last=" + rulingID,
 		},
 		{"changes", url.Values{"verdict": {"changes"}, "revision": {"1"}, "note": {" Name it. "}},
-			"same-origin", http.StatusSeeOther, "/manage/queue?done=in_review&last=" + rulingID},
+			"same-origin", http.StatusSeeOther, "/manage/queue?done=draft&last=" + rulingID},
 		{"stale", url.Values{"verdict": {"skip"}, "revision": {"2"}}, "same-origin",
 			http.StatusSeeOther, "/manage/queue?error=stale"},
 		{"bad verdict", url.Values{"verdict": {"publish"}, "revision": {"1"}}, "same-origin",
@@ -859,11 +859,11 @@ func TestReviewQueue(t *testing.T) {
 
 	if rec := getAs(
 		h,
-		"/manage/queue?done=in_review&last="+rulingID,
+		"/manage/queue?done=published&last="+rulingID,
 		judge,
 	); !bytes.Contains(
 		rec.Body.Bytes(),
-		[]byte("waits for an editor"),
+		[]byte("The ruling is published."),
 	) || !bytes.Contains(rec.Body.Bytes(), []byte(`href="/manage/review/`+rulingID+`"`)) {
 		t.Error("the queue shows no result of the verdict")
 	}
@@ -926,9 +926,9 @@ func TestRulingPageReview(t *testing.T) {
 		t.Error("the edit form is closed after an error")
 	}
 
-	// An editor has no step on a draft, but can still propose a change.
+	// An editor reads the ruling, with no step and no change forms.
 	body = getAs(h, page, editor).Body.String()
-	if strings.Contains(body, `name="verdict"`) || !strings.Contains(body, "Edit draft") {
+	if strings.Contains(body, `name="verdict"`) || strings.Contains(body, "Edit draft") {
 		t.Error("the editor page shows the wrong forms")
 	}
 
@@ -939,7 +939,7 @@ func TestRulingPageReview(t *testing.T) {
 	}{
 		{"verdict from the page", "/manage/queue/" + rulingID,
 			url.Values{"verdict": {"approve"}, "revision": {"1"}, "from": {"ruling"}},
-			page + "?done=in_review"},
+			page + "?done=draft"},
 		{"later", "/manage/queue/" + rulingID,
 			url.Values{"verdict": {"skip"}, "revision": {"1"}},
 			"/manage/queue?done=later&last=" + rulingID},

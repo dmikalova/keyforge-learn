@@ -37,15 +37,17 @@ type Documents interface {
 	) error
 }
 
-// The login roles of the documents. A judge or an editor suggests an edit;
-// only a timing chart editor publishes one.
+// The login roles of the documents. A judge suggests an edit; only a
+// timing chart editor publishes one.
 var (
 	docSuggestRoles = []string{
-		client.RoleCodexJudge, client.RoleCodexEditor,
-		client.RoleCodexEditorTiming, client.RoleCodexJudgeAgentic,
+		client.RoleCodexJudge, client.RoleCodexEditorTiming, client.RoleCodexJudgeAgentic,
 	}
 	docViewRoles = append(slices.Clone(viewRoles),
 		client.RoleCodexEditorTiming, client.RoleCodexJudgeAgentic)
+	// docExportRoles open the export of a document: an editor, and a timing
+	// chart editor, who saves it.
+	docExportRoles = append(slices.Clone(exportRoles), client.RoleCodexEditorTiming)
 )
 
 // docState is the published text of a document, rendered for its page and
@@ -222,8 +224,8 @@ func (s *Server) documentRoutes(mux *http.ServeMux) {
 		mux.Handle("GET "+base, view(s.docReview))
 		mux.Handle("GET "+base+"/edit", guard(s.docEdit, docSuggestRoles))
 		mux.Handle("POST "+base+"/edit", post(s.docSuggest, docSuggestRoles))
-		mux.Handle("GET "+base+"/export", view(s.docExport))
-		mux.Handle("POST "+base+"/export/save", post(s.docExportSave, docViewRoles))
+		mux.Handle("GET "+base+"/export", guard(s.docExport, docExportRoles))
+		mux.Handle("POST "+base+"/export/save", post(s.docExportSave, docExportRoles))
 		mux.Handle("GET "+base+"/{n}", view(s.docRevision))
 		mux.Handle("POST "+base+"/{n}/decide", post(s.docDecide, docViewRoles))
 	}
@@ -707,7 +709,7 @@ func (s *Server) timingChartRoutes(mux *http.ServeMux) {
 
 	path := web.ExportPath + "/" + rulings.TimingChartPage.Key
 	guard := func(h http.HandlerFunc) http.Handler {
-		return s.auth.Middleware(s.backToForm(s.auth.RequireRole(h, docViewRoles...)))
+		return s.auth.Middleware(s.backToForm(s.auth.RequireRole(h, docExportRoles...)))
 	}
 
 	mux.Handle("GET "+path, guard(s.timingChartExport))

@@ -55,7 +55,7 @@ type QueueView struct {
 	// Last is the ID of the ruling of the last verdict, or "".
 	Last string
 	Tabs Tabs
-	// Reviewer is true for a judge or an editor, who gets the next ruling.
+	// Reviewer is true for a judge, who gets the next ruling.
 	Reviewer bool
 	// Agentic holds the agentic proposals for the agentic role, or nil.
 	Agentic *AgenticView
@@ -77,14 +77,13 @@ var QueueErrors = map[string]string{
 // QueueDone are the messages of a verdict that worked.
 var QueueDone = map[string]string{
 	rulings.StatusDraft:     "Saved.",
-	rulings.StatusInReview:  "Saved. The ruling has its judge approvals and waits for an editor.",
 	rulings.StatusPublished: "Saved. The ruling is published.",
 	"later":                 "Saved. The ruling moved to the back of your queue.",
 	"edited":                "Saved. Your edit is a new revision, and it needs new judge approvals.",
 	"created":               "Saved. The ruling is a draft and waits for the judges.",
 	"deleted":               "Deleted the ruling.",
 	"retracted":             "Saved. Your verdict is taken back, and you can review the ruling again.",
-	"ended":                 "Saved. The proposal is a new revision, and it needs judge approvals and an editor.",
+	"ended":                 "Saved. The proposal is a new revision, and it needs judge approvals.",
 	"dismissed":             "Saved. The request for changes is dismissed, and the ruling waits for the review again.",
 	"discarded":             "Saved. The proposed change is discarded, and the ruling has the Archon Arcana text again.",
 	"flagged":               "Saved. The ruling is a proposal now. Its published text stays until an edit is published.",
@@ -123,11 +122,12 @@ func hasQuestion(r RulingItem) bool {
 		(r.Status == rulings.StatusIdea && r.Kind != rulings.KindCommentary)
 }
 
-// approveLabel is the text of the approve button: an editor publishes the
-// revision, or the end that it proposes.
-func approveLabel(r RulingItem, role string) string {
+// approveLabel is the text of the approve button: the last judge approval
+// publishes the revision, or the end that it proposes. approvals is the
+// number of judge approvals before this one.
+func approveLabel(r RulingItem, approvals int) string {
 	verb := "Approve"
-	if role == rulings.RoleEditor {
+	if approvals+1 >= rulings.JudgeApprovals {
 		verb = "Publish"
 	}
 

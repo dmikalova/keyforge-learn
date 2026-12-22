@@ -9,7 +9,7 @@ import (
 func TestOverwrite(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
-	me := Reviewer{ID: "me", Name: "Me", Judge: true, Editor: true}
+	me := Reviewer{ID: "me", Name: "Me", Judge: true}
 
 	_, err := s.Import(
 		ctx,

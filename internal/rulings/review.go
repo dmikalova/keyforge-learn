@@ -12,7 +12,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// The roles and the verdicts of a review.
+// The roles and the verdicts of a review. RoleEditor is only in the
+// history: an editor approval published a revision before the second judge
+// approval did.
 const (
 	RoleJudge  = "judge"
 	RoleEditor = "editor"
@@ -22,7 +24,7 @@ const (
 	VerdictSkip    = "skip"
 )
 
-// JudgeApprovals is the number of judge approvals that a draft needs.
+// JudgeApprovals is the number of judge approvals that publish a draft.
 const JudgeApprovals = 2
 
 var (
@@ -36,8 +38,8 @@ var (
 
 // Reviewer is the person who gives a verdict, with their login roles.
 type Reviewer struct {
-	ID, Name      string
-	Judge, Editor bool
+	ID, Name string
+	Judge    bool
 }
 
 // Review is one verdict on one revision.
@@ -50,7 +52,7 @@ type Review struct {
 	Note         string
 	CreatedAt    time.Time
 	// DismissedName and DismissedAt are set for a "changes" verdict that a
-	// judge or an editor dismissed.
+	// judge dismissed.
 	DismissedName string
 	DismissedAt   *time.Time
 }
@@ -58,8 +60,7 @@ type Review struct {
 // Queued is the next ruling for a reviewer and the step it waits for.
 type Queued struct {
 	Ruling Ruling
-	// Role is the step: RoleJudge for a draft, RoleEditor for a ruling in
-	// review.
+	// Role is the step: RoleJudge for a draft.
 	Role string
 	// Approvals is the number of judge approvals of the newest revision.
 	Approvals int
@@ -67,9 +68,8 @@ type Queued struct {
 	Waiting int
 }
 
-// queueQuery picks the rulings that wait for a reviewer, the step furthest
-// down the process first, then the oldest. $1 is the reviewer ID, $2 and $3
-// are true for a judge and an editor. A ruling with a "changes" verdict on
+// queueQuery picks the drafts that wait for a judge, the oldest first. $1 is
+// the reviewer ID. A ruling with a "changes" verdict on
 // its newest revision waits for a new revision. An edit of a ruling on
 // Archon Arcana comes before a new proposal: an edit is quicker to review.
 // A ruling that the reviewer put off with a skip goes to the back of their
@@ -79,7 +79,6 @@ const queueQuery = `WITH q AS (
 		(SELECT count(*) FROM keyforge_learn.ruling_reviews a
 		 WHERE a.ruling_id = r.id AND a.revision = v.number
 		   AND a.role = 'judge' AND a.verdict = 'approve') AS approvals,
-		CASE WHEN r.status = 'in_review' THEN 0 ELSE 1 END AS stage,
 		(SELECT s.created_at FROM keyforge_learn.ruling_reviews s
 		 WHERE s.ruling_id = r.id AND s.revision = v.number
 		   AND s.reviewer_id = $1 AND s.verdict = 'skip') AS skipped,
@@ -88,29 +87,31 @@ const queueQuery = `WITH q AS (
 	FROM keyforge_learn.rulings r
 	JOIN LATERAL (SELECT number, author_id FROM keyforge_learn.ruling_revisions x
 	              WHERE x.ruling_id = r.id ORDER BY x.number DESC LIMIT 1) v ON true
-	WHERE ((r.status = 'in_review' AND $3) OR (r.status = 'draft' AND $2))
+	WHERE r.status = 'draft'
 	  AND NOT EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews d
 	                  WHERE d.ruling_id = r.id AND d.revision = v.number
-	                    AND ((d.reviewer_id = $1 AND d.verdict <> 'skip'
-	                          AND d.role = CASE WHEN r.status = 'in_review'
-	                                            THEN 'editor' ELSE 'judge' END)
+	                    AND ((d.reviewer_id = $1 AND d.verdict <> 'skip' AND d.role = 'judge')
 	                         OR (d.verdict = 'changes' AND d.dismissed_at IS NULL)))
 )
 SELECT q.id, q.approvals, count(*) OVER () FROM q
 JOIN keyforge_learn.rulings r ON r.id = q.id
-ORDER BY q.skipped NULLS FIRST, q.stage, q.proposal, q.approvals DESC, r.created_at,
+ORDER BY q.skipped NULLS FIRST, q.proposal, q.approvals DESC, r.created_at,
 	substring(r.import_key from ':([0-9]+)$')::int
 LIMIT 1`
 
 // Next returns the ruling that the reviewer should look at next, or
-// ErrNotFound for an empty queue.
+// ErrNotFound for an empty queue. Only a judge has a queue.
 func (s *Store) Next(ctx context.Context, rv Reviewer) (Queued, error) {
 	var (
 		q  Queued
 		id string
 	)
 
-	err := s.db.QueryRow(ctx, queueQuery, rv.ID, rv.Judge, rv.Editor).
+	if !rv.Judge {
+		return Queued{}, ErrNotFound
+	}
+
+	err := s.db.QueryRow(ctx, queueQuery, rv.ID).
 		Scan(&id, &q.Approvals, &q.Waiting)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Queued{}, ErrNotFound
@@ -126,18 +127,15 @@ func (s *Store) Next(ctx context.Context, rv Reviewer) (Queued, error) {
 	}
 
 	q.Ruling, q.Role = r, RoleJudge
-	if r.Status == StatusInReview {
-		q.Role = RoleEditor
-	}
 
 	return q, nil
 }
 
 // AddReview records a verdict on the newest revision of a ruling. A skip
 // can change to another verdict later; the other verdicts stay until the
-// reviewer takes them back. The same verdict again changes nothing. Enough
-// judge approvals move a draft to in_review, and an editor approval
-// publishes it. It returns the new status.
+// reviewer takes them back. The same verdict again changes nothing. The
+// last judge approval (JudgeApprovals) publishes the revision, or the end
+// that it proposes. It returns the new status.
 func (s *Store) AddReview(
 	ctx context.Context,
 	id string,
@@ -226,7 +224,7 @@ func addReview(
 	next := status
 
 	if verdict == VerdictApprove {
-		next, err = afterApproval(ctx, tx, id, revision, role)
+		next, err = afterApproval(ctx, tx, id, revision)
 		if err != nil {
 			return "", err
 		}
@@ -244,8 +242,7 @@ func addReview(
 
 // sameVerdict reports whether the reviewer already gave this verdict on the
 // revision in a role that they have. A repeated reaction then changes nothing
-// and is not refused. step is the role of the current step of the reviewer:
-// a judge approval does not count as the approval of the editor step.
+// and is not refused. step is the role of the current step of the reviewer.
 func sameVerdict(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -276,7 +273,7 @@ func sameVerdict(
 			continue
 		}
 
-		if (role == RoleJudge && rv.Judge) || (role == RoleEditor && rv.Editor) {
+		if role == RoleJudge && rv.Judge {
 			return true, nil
 		}
 	}
@@ -285,42 +282,18 @@ func sameVerdict(
 }
 
 // stepRole is the role in which a reviewer acts on a ruling, or "" if the
-// ruling does not wait for them. Any editor publishes, also one who wrote
-// the revision or approved it as a judge: two people can publish a ruling.
+// ruling does not wait for them.
 func stepRole(status string, rv Reviewer) string {
-	switch {
-	case status == StatusDraft && rv.Judge:
+	if status == StatusDraft && rv.Judge {
 		return RoleJudge
-	case status == StatusInReview && rv.Editor:
-		return RoleEditor
 	}
 
 	return ""
 }
 
-func afterApproval(
-	ctx context.Context,
-	tx pgx.Tx,
-	id string,
-	revision int,
-	role string,
-) (string, error) {
-	if role == RoleEditor {
-		var change string
-
-		err := tx.QueryRow(
-			ctx,
-			`SELECT change FROM keyforge_learn.ruling_revisions WHERE ruling_id = $1 AND number = $2`,
-			id,
-			revision,
-		).Scan(&change)
-		if err != nil {
-			return "", fmt.Errorf("read the change: %w", err)
-		}
-
-		return endStatus(change), nil
-	}
-
+// afterApproval is the status after a judge approval: the end status of
+// the change after the last approval, or still a draft.
+func afterApproval(ctx context.Context, tx pgx.Tx, id string, revision int) (string, error) {
 	var n int
 
 	err := tx.QueryRow(ctx,
@@ -331,11 +304,20 @@ func afterApproval(
 		return "", fmt.Errorf("count the approvals: %w", err)
 	}
 
-	if n >= JudgeApprovals {
-		return StatusInReview, nil
+	if n < JudgeApprovals {
+		return StatusDraft, nil
 	}
 
-	return StatusDraft, nil
+	var change string
+
+	err = tx.QueryRow(ctx,
+		`SELECT change FROM keyforge_learn.ruling_revisions WHERE ruling_id = $1 AND number = $2`,
+		id, revision).Scan(&change)
+	if err != nil {
+		return "", fmt.Errorf("read the change: %w", err)
+	}
+
+	return endStatus(change), nil
 }
 
 // Reviews returns the verdicts on a ruling, the newest first.
@@ -378,12 +360,11 @@ const waitingQuery = `SELECT r.id,
 FROM keyforge_learn.rulings r
 JOIN LATERAL (SELECT number FROM keyforge_learn.ruling_revisions x
               WHERE x.ruling_id = r.id ORDER BY x.number DESC LIMIT 1) v ON true
-WHERE r.status IN ('draft', 'in_review')
+WHERE r.status = 'draft'
   AND NOT EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews d
                   WHERE d.ruling_id = r.id AND d.revision = v.number
                     AND d.verdict = 'changes' AND d.dismissed_at IS NULL)
-ORDER BY CASE WHEN r.status = 'in_review' THEN 0 ELSE 1 END,
-	(SELECT f.change = 'new' FROM keyforge_learn.ruling_revisions f
+ORDER BY (SELECT f.change = 'new' FROM keyforge_learn.ruling_revisions f
 	 WHERE f.ruling_id = r.id AND f.number = 1),
 	approvals DESC, r.created_at,
 	substring(r.import_key from ':([0-9]+)$')::int`
@@ -424,12 +405,7 @@ func (s *Store) Waiting(ctx context.Context) ([]Queued, error) {
 			continue
 		}
 
-		q := Queued{Ruling: r, Role: RoleJudge, Approvals: x.n, Waiting: len(ids)}
-		if r.Status == StatusInReview {
-			q.Role = RoleEditor
-		}
-
-		out = append(out, q)
+		out = append(out, Queued{Ruling: r, Role: RoleJudge, Approvals: x.n, Waiting: len(ids)})
 	}
 
 	return out, nil
@@ -469,8 +445,8 @@ func byIDs[T any](
 
 // Step is what a ruling waits for from one reviewer.
 type Step struct {
-	// Role is RoleJudge or RoleEditor, or "" if the ruling does not wait
-	// for the reviewer.
+	// Role is RoleJudge, or "" if the ruling does not wait for the
+	// reviewer.
 	Role string
 	// Approvals is the number of judge approvals of the newest revision.
 	Approvals int
@@ -489,7 +465,8 @@ type Progress struct {
 	Approvers []string
 	// Asks are the open asks for changes, without dismissed asks.
 	Asks []Ask
-	// Publisher is the editor who published the revision, or "".
+	// Publisher is the editor who published the revision before the judges
+	// published, or "".
 	Publisher string
 }
 
@@ -540,7 +517,6 @@ func StepFor(r Ruling, reviews []Review, rv Reviewer) Step {
 			st.Approvals++
 		}
 
-		// A judge approval does not do the editor step of the same person.
 		if v.ReviewerID == rv.ID && v.Verdict != VerdictSkip && (role == "" || v.Role == role) {
 			done = true
 			st.Mine = v.Verdict
@@ -804,7 +780,7 @@ func mergesInto(
 
 // Discard ends an open edit of a ruling from Archon Arcana: a new revision
 // brings back the text of the newest import, and the ruling is published
-// again. The author of the edit or an editor can discard it.
+// again. Only the author of the edit can discard it.
 func (s *Store) Discard(ctx context.Context, id string, revision int, rv Reviewer) error {
 	if !IsUUID(id) {
 		return ErrNotFound
@@ -837,7 +813,7 @@ func (s *Store) Discard(ctx context.Context, id string, revision int, rv Reviewe
 			return ErrNotValid
 		}
 
-		if latest.AuthorID != rv.ID && !rv.Editor {
+		if latest.AuthorID != rv.ID {
 			return ErrNotYourStep
 		}
 
@@ -905,10 +881,7 @@ func reopen(ctx context.Context, tx pgx.Tx, id string, latest Revision, rv Revie
 
 	prev, err := scanRevision(tx.QueryRow(ctx,
 		`SELECT `+revisionColumns+`,
-		   (v.author_id IS NULL AND `+importedRevision+`)
-		   OR EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews w
-		              WHERE w.ruling_id = v.ruling_id AND w.revision = v.number
-		                AND w.role = 'editor' AND w.verdict = 'approve')
+		   (v.author_id IS NULL AND `+importedRevision+`) OR `+approvedRevision("v")+`
 		 FROM keyforge_learn.ruling_revisions v
 		 JOIN keyforge_learn.rulings r ON r.id = v.ruling_id
 		 WHERE v.ruling_id = $1 AND v.number < $2 ORDER BY v.number DESC LIMIT 1`,
@@ -994,7 +967,7 @@ func (s *Store) Flag(ctx context.Context, id string, base int, rv Reviewer, note
 		return ErrNotValid
 	}
 
-	if !rv.Judge && !rv.Editor {
+	if !rv.Judge {
 		return ErrNotYourStep
 	}
 
@@ -1110,7 +1083,7 @@ var ErrNotValid = errors.New("the proposal is not valid")
 // an answer is an idea that needs a write-up. It returns the ID.
 func (s *Store) Create(ctx context.Context, p Proposed, rv Reviewer) (string, error) {
 	authority, ok := kindAuthority(p.Kind)
-	if !ok || (p.Answer == "" && p.Question == "" && p.Note == "") || (!rv.Judge && !rv.Editor) {
+	if !ok || (p.Answer == "" && p.Question == "" && p.Note == "") || (!rv.Judge) {
 		return "", ErrNotValid
 	}
 
@@ -1160,7 +1133,7 @@ func (s *Store) DismissChanges(ctx context.Context, id string, revision int, rv 
 		return ErrNotFound
 	}
 
-	if !rv.Judge && !rv.Editor {
+	if !rv.Judge {
 		return ErrNotYourStep
 	}
 
@@ -1246,7 +1219,7 @@ func (s *Store) Retract(
 			return ErrStale
 		}
 
-		if status != StatusDraft && status != StatusInReview {
+		if status != StatusDraft {
 			return ErrNotYourStep
 		}
 
@@ -1264,7 +1237,7 @@ func (s *Store) Retract(
 			return ErrNotYourStep
 		}
 
-		next, err = afterApproval(ctx, tx, id, revision, RoleJudge)
+		next, err = afterApproval(ctx, tx, id, revision)
 		if err != nil {
 			return err
 		}
@@ -1282,7 +1255,7 @@ func (s *Store) Retract(
 	return next, err
 }
 
-// endStatus is the status of a ruling after an editor publishes a revision
+// endStatus is the status of a ruling after the judges publish a revision
 // with the change.
 func endStatus(change string) string {
 	switch change {
@@ -1334,7 +1307,7 @@ func (s *Store) ProposeEnd(ctx context.Context, id string, base int, rv Reviewer
 		return ErrNotFound
 	}
 
-	if !rv.Judge && !rv.Editor {
+	if !rv.Judge {
 		return ErrNotYourStep
 	}
 

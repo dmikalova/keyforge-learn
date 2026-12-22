@@ -40,12 +40,13 @@ templ notices(err, done string) {
 	}
 }
 
-templ stepLine(role string, approvals int) {
-	if role != rulings.RoleEditor {
-		<p class="queue-step">
-			Your approval as a judge is approval { itoa(approvals + 1) } of { itoa(rulings.JudgeApprovals) }.
-		</p>
-	}
+templ stepLine(approvals int) {
+	<p class="queue-step">
+		Your approval as a judge is approval { itoa(approvals + 1) } of { itoa(rulings.JudgeApprovals) }.
+		if approvals+1 >= rulings.JudgeApprovals {
+			It publishes the ruling.
+		}
+	</p>
 }
 
 templ diffText(parts []rulings.DiffPart) {
@@ -62,7 +63,7 @@ templ diffText(parts []rulings.DiffPart) {
 }
 
 // verdictForm records a verdict on the newest revision. role is the step of
-// the reviewer: the approval of an editor publishes. from is the page to
+// the reviewer: the last judge approval publishes. from is the page to
 // come back to: "queue" or "ruling". The buttons of the change forms of the
 // ruling follow the verdict buttons in the same row.
 templ verdictForm(r RulingView, role, from string) {
@@ -74,7 +75,7 @@ templ verdictForm(r RulingView, role, from string) {
 			<textarea name="note" rows="3" placeholder="Optional. Say what to change, or why it is good."></textarea>
 		</label>
 		<div class="queue-actions" data-reveal-group>
-			<button type="submit" class="button primary" name="verdict" value="approve">{ approveLabel(r.Item, role) }</button>
+			<button type="submit" class="button primary" name="verdict" value="approve">{ approveLabel(r.Item, r.Step.Approvals) }</button>
 			<button type="submit" class="button" name="verdict" value="changes">Ask for changes</button>
 			<button type="submit" class="button" name="verdict" value="skip" title="Move this ruling to the back of your queue">Later</button>
 			@toolOpeners(r)
@@ -177,7 +178,7 @@ templ flagForm(r RulingItem, from string) {
 templ endForm(r RulingItem, from string) {
 	<form id="end-form" class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/end") } hidden>
 		<h2>Withdraw or delete</h2>
-		<p class="small muted">The proposal becomes a new revision. It needs { itoa(rulings.JudgeApprovals) } judge approvals and an editor, like an edit.</p>
+		<p class="small muted">The proposal becomes a new revision. It needs { itoa(rulings.JudgeApprovals) } judge approvals, like an edit.</p>
 		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
 		<input type="hidden" name="from" value={ from }/>
 		if canWithdraw(r) {
@@ -213,7 +214,7 @@ templ duplicateForm(r RulingView, from string) {
 			if r.Mergeable {
 				This proposal was never published, so it closes at once.
 			} else {
-				It closes when { itoa(rulings.JudgeApprovals) } judges and an editor approve.
+				It closes when { itoa(rulings.JudgeApprovals) } judges approve.
 			}
 			"Merge as an edit" also proposes the text of this ruling as an edit of the original, which needs its own review.
 		</p>
@@ -410,7 +411,7 @@ templ mergeForm(r RulingView, x RulingItem, from string) {
 			<button type="submit" class="button" name="edit" value="">Close { r.Item.RecordName() } as a duplicate of { x.RecordName() }</button>
 		}
 		if !r.Mergeable {
-			<p class="small muted">Each is a proposal: { r.Item.RecordName() } closes when an editor publishes it.</p>
+			<p class="small muted">Each is a proposal: { r.Item.RecordName() } closes when { itoa(rulings.JudgeApprovals) } judges approve it.</p>
 		}
 	</form>
 }

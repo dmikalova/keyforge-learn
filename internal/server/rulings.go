@@ -76,12 +76,18 @@ type Rulings interface {
 }
 
 // The login roles of the rulings pages. A viewer reads the review, a
-// proposer also proposes new rulings and changes, and a judge or an editor
-// also gives verdicts.
+// proposer also proposes new rulings and changes, and a judge also gives
+// verdicts. An editor reads the review and the export pages.
 var (
-	reviewRoles  = []string{client.RoleCodexJudge, client.RoleCodexEditor}
+	reviewRoles  = []string{client.RoleCodexJudge}
 	proposeRoles = append(slices.Clone(reviewRoles), client.RoleCodexProposer)
-	viewRoles    = append(slices.Clone(proposeRoles), client.RoleCodexViewer)
+	viewRoles    = append(
+		slices.Clone(proposeRoles),
+		client.RoleCodexViewer,
+		client.RoleCodexEditor,
+	)
+	// exportRoles open the export pages: what waits to sync to Archon Arcana.
+	exportRoles = []string{client.RoleCodexEditor}
 	// queueRoles open the proposal queue: the reviewers get the next ruling,
 	// and the agentic role the agentic proposals.
 	queueRoles = append(slices.Clone(reviewRoles), client.RoleCodexJudgeAgentic)
@@ -91,6 +97,10 @@ var (
 // whether the user proposes rulings and changes.
 func canReview(r *http.Request) bool {
 	return client.UserFrom(r.Context()).HasRole(reviewRoles...)
+}
+
+func canExport(r *http.Request) bool {
+	return client.UserFrom(r.Context()).HasRole(exportRoles...)
 }
 
 func canPropose(r *http.Request) bool {
@@ -112,13 +122,14 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	view := func(h http.HandlerFunc) http.Handler { return guard(h, viewRoles) }
 	propose := func(h http.HandlerFunc) http.Handler { return sameSite(guard(h, proposeRoles)) }
 	review := func(h http.HandlerFunc) http.Handler { return sameSite(guard(h, reviewRoles)) }
+	export := func(h http.HandlerFunc) http.Handler { return guard(h, exportRoles) }
 
 	mux.Handle("GET "+web.ReviewPath, view(s.reviewList))
 	mux.Handle("GET "+web.ListPath, view(s.reviewList))
 	mux.Handle("GET "+web.ReviewPath+"/{id}", view(s.reviewRuling))
 	mux.Handle("GET "+web.FindPath, view(s.findRulings))
-	mux.Handle("GET "+web.ExportPath+"/"+rulings.PageGlossary, view(s.reviewGlossaryExport))
-	mux.Handle("GET "+web.ExportPath+"/{page}", view(s.reviewExport))
+	mux.Handle("GET "+web.ExportPath+"/"+rulings.PageGlossary, export(s.reviewGlossaryExport))
+	mux.Handle("GET "+web.ExportPath+"/{page}", export(s.reviewExport))
 	mux.Handle("GET "+web.QueuePath, guard(s.reviewQueue, queueRoles))
 	mux.Handle("GET "+web.NewRulingPath, guard(s.newRuling, proposeRoles))
 	mux.Handle("POST "+web.NewRulingPath, propose(s.createRuling))
@@ -127,10 +138,10 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("POST "+web.ReviewPath+"/{id}/flag", propose(s.reviewFlag))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/delete", propose(s.reviewDeleteOwn))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/end", propose(s.reviewEnd))
-	mux.Handle("POST "+web.ExportPath+"/{page}/take", review(s.exportTake))
+	mux.Handle("POST "+web.ExportPath+"/{page}/take", sameSite(export(s.exportTake)))
 	mux.Handle("POST "+web.ExportPath+"/"+rulings.PageGlossary+"/save",
-		sameSite(view(s.glossarySave)))
-	mux.Handle("POST "+web.ExportPath+"/{page}/save", sameSite(view(s.exportSave)))
+		sameSite(export(s.glossarySave)))
+	mux.Handle("POST "+web.ExportPath+"/{page}/save", sameSite(export(s.exportSave)))
 	mux.Handle("POST "+web.SettingsPath+"/discord", review(s.discordFollow))
 	mux.Handle("GET "+web.OverviewPath, s.auth.Middleware(http.HandlerFunc(s.codexHome)))
 	mux.Handle("POST "+web.QueuePath+"/{id}", review(s.reviewVerdict))
@@ -160,9 +171,10 @@ func (s *Server) tabs(r *http.Request, current string) web.Tabs {
 		Admin:      u != nil && u.Admin,
 		Review:     canReview(r),
 		Propose:    canPropose(r),
+		Export:     canExport(r),
 		Agentic:    u.HasRole(client.RoleCodexJudgeAgentic),
 		DocSuggest: docRights(r).Suggest,
-		Exports:    s.exportCounts(r.Context()),
+		Exports:    s.exportCountsFor(r),
 	}
 }
 
@@ -282,10 +294,9 @@ func reviewer(r *http.Request) rulings.Reviewer {
 	u := client.UserFrom(r.Context())
 
 	return rulings.Reviewer{
-		ID:     u.ID,
-		Name:   cmp.Or(u.Username, u.Name),
-		Judge:  u.HasRole(client.RoleCodexJudge),
-		Editor: u.HasRole(client.RoleCodexEditor),
+		ID:    u.ID,
+		Name:  cmp.Or(u.Username, u.Name),
+		Judge: u.HasRole(client.RoleCodexJudge),
 	}
 }
 
@@ -406,7 +417,7 @@ func (s *Server) rulingView(
 		Discardable: (ru.First == rulings.ChangeImport || ru.Latest.Change == rulings.ChangeFlag ||
 			rulings.Ends(ru.Latest.Change)) &&
 			rulings.Discardable(ru.Status, ru.Latest.Change) &&
-			(ru.Latest.AuthorID == reviewer(r).ID || reviewer(r).Editor),
+			ru.Latest.AuthorID == reviewer(r).ID,
 	}
 
 	if !canPropose(r) {
@@ -1129,7 +1140,7 @@ func (s *Server) reviewExport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	e := web.ExportView{Page: p, Tabs: s.tabs(r, web.TabExport), Take: canReview(r)}
+	e := web.ExportView{Page: p, Tabs: s.tabs(r, web.TabExport), Take: canExport(r)}
 
 	source, at, err := s.rulings.Page(ctx, p.Key)
 	if errors.Is(err, rulings.ErrNoPage) {

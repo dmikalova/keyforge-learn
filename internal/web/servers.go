@@ -31,9 +31,9 @@ func NewServerItem(s rulings.Server) ServerItem {
 type Tabs struct {
 	Current string
 	Admin   bool
-	// Review shows the queue to a judge or an editor, and Propose the new
-	// proposal form to them and to a proposer.
-	Review, Propose bool
+	// Review shows the queue to a judge, and Propose the new proposal form
+	// to a judge and a proposer. Export shows the export pages to an editor.
+	Review, Propose, Export bool
 	// Agentic shows the agentic proposals to the agentic role.
 	Agentic bool
 	// DocSuggest shows the edit of the Comprehensive Timing Chart to a role

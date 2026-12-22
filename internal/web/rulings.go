@@ -382,18 +382,18 @@ func (r RulingItem) Label() string {
 // EndNotice says what a proposal to end the ruling does, or what its end
 // did. It is "" for any other ruling.
 func (r RulingItem) EndNotice() string {
-	waiting := r.Status == rulings.StatusDraft || r.Status == rulings.StatusInReview
+	waiting := r.Status == rulings.StatusDraft
 
 	switch {
 	case waiting && r.Latest.Change == rulings.ChangeWithdraw:
-		return "This revision proposes to withdraw the ruling. When an editor publishes it, " +
+		return "This revision proposes to withdraw the ruling. When the judges approve it, " +
 			"the export marks it as archived on Archon Arcana."
 	case waiting && r.Latest.Change == rulings.ChangeDelete:
-		return "This revision proposes to delete the ruling. When an editor publishes it, " +
+		return "This revision proposes to delete the ruling. When the judges approve it, " +
 			"the lists hide it and the export removes it from Archon Arcana."
 	case waiting && r.Latest.Change == rulings.ChangeDuplicate:
 		return "This revision proposes to merge the ruling into the original ruling as a " +
-			"duplicate. When an editor publishes it, the ruling shows in the history of the " +
+			"duplicate. When the judges approve it, the ruling shows in the history of the " +
 			"original, and the export removes it from Archon Arcana."
 	case r.Status == rulings.StatusDeleted:
 		return "The review deleted this ruling. The lists hide it, and the export removes it " +
@@ -541,8 +541,6 @@ func waitText(r RulingView) string {
 		return "It is a proposal. Edit the draft with its full wording to make it a draft for the judges."
 	case rulings.StatusDraft:
 		return "It waits for judge approvals."
-	case rulings.StatusInReview:
-		return "It has its judge approvals and waits for an editor to publish it."
 	case rulings.StatusWithdrawn:
 		return "It is withdrawn."
 	case rulings.StatusDeleted:
@@ -592,8 +590,6 @@ func reviewHeading(s rulings.Step) string {
 	switch s.Role {
 	case rulings.RoleJudge:
 		return "Judge review"
-	case rulings.RoleEditor:
-		return "Editor review"
 	case "":
 		return "Your review"
 	}
@@ -1313,8 +1309,6 @@ func statusMeaning(s string) string {
 		return "It waits for " + itoa(
 			rulings.JudgeApprovals,
 		) + " judge approvals of its newest revision."
-	case rulings.StatusInReview:
-		return "It has its judge approvals and waits for an editor to publish it."
 	case rulings.StatusPublished:
 		return "The ruling is live. Edit the draft to start a new revision."
 	case rulings.StatusWithdrawn:

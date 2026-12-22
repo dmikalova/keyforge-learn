@@ -98,7 +98,7 @@ func run(args []string, out io.Writer) error {
 	}
 	defer s.Close()
 
-	rv := rulings.Reviewer{ID: *authorID, Name: *authorName, Judge: true, Editor: true}
+	rv := rulings.Reviewer{ID: *authorID, Name: *authorName, Judge: true}
 
 	return writeAll(ctx, s, f.Rulings, rv, out)
 }

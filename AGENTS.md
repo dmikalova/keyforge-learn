@@ -41,8 +41,13 @@ stub in `accountStubs` for a new live URL of a page.
 ## Rules
 
 - **A ruling keeps its history.** Add a row to `ruling_revisions` for each
-  change. Never update or delete a revision. The review pages need the
-  `codex-judge` or `codex-editor` role of the login service.
+  change. Never update or delete a revision. The verdicts need the
+  `codex-judge` role of the login service.
+- **The editor role opens only the export pages.** `codex-editor` reads the
+  records and opens the "Export to Archon Arcana" pages (`exportRoles`).
+  It gives no verdict. Only an admin saves to Archon Arcana
+  (`canSaveRulings`). An admin or `codex-editor-timing` saves a document
+  export (`canSaveDoc`).
 - **Codex is a second host of this service.** The root of
   `codex.keyforge.cards` is the public glossary. The rulings manager is
   under `/manage`: the overview is `/manage`, and the list of all rulings
@@ -68,9 +73,10 @@ stub in `accountStubs` for a new live URL of a page.
   0007). A failed check goes back to the form with `error=roles`, so
   learn.js keeps the draft.
 - **A verdict is on one revision.** `ruling_reviews` keeps each verdict
-  with its revision number and role. A draft needs 2 judge approvals of
-  its newest revision, then any editor publishes it, also the author or a
-  judge who approved it. So 2 people can publish a ruling. A "changes"
+  with its revision number and role. The second judge approval of the
+  newest revision publishes it (`JudgeApprovals`). The author can be one
+  of the judges. Old revisions keep their `editor` approvals: an editor
+  published them before the judges did. A "changes"
   verdict takes the ruling out of the queue until a new revision. Only a
   skip can change to another verdict.
 - **A proposal comes before the draft.** Status `idea` ("Proposal") is a new
@@ -148,7 +154,7 @@ stub in `accountStubs` for a new live URL of a page.
   Chart (`rulings.DocTimingChart`) is Markdown in `document_revisions`, with
   the decisions in `document_decisions`. Learn is its source of truth:
   Archon Arcana gets the export of `/documents/comprehensive-timing-chart/export` on Codex.
-  A judge or an editor suggests an edit. Only `codex-editor-timing`
+  A judge suggests an edit. Only `codex-editor-timing`
   publishes or rejects one. An agentic revision is only for
   `codex-judge-agentic` until that role sends it to the reviewers.
   `rulings-import -seed` writes the seed (`internal/rulings/seed/`) into an
