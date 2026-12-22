@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	kfui "github.com/dmikalova/keyforge-ui"
+
 	"github.com/dmikalova/keyforge-learn/internal/content"
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
@@ -33,6 +35,20 @@ func TestSourceItems(t *testing.T) {
 		{Text: "Rulebook"},
 		{Text: "Reverse Time FAQ", URL: RulingURL(id)},
 		{Text: "Crucible Cast 4 ↗", URL: rulings.WikiURL("Crucible_Cast") + "#Episode_4"},
+	}
+
+	if !slices.Equal(got, want) {
+		t.Errorf("sourceItems = %+v", got)
+	}
+}
+
+func TestSourceItemsCard(t *testing.T) {
+	t.Parallel()
+
+	got := sourceItems("[[Punch]]•[[Crucible_Cast#Punch|Cast]]", Names{Cards: testSnapshot()})
+	want := []SourceItem{
+		{Text: "Punch", URL: "/?q=Punch", Peek: kfui.PeekURL("punch")},
+		{Text: "Cast ↗", URL: rulings.WikiURL("Crucible_Cast") + "#Punch"},
 	}
 
 	if !slices.Equal(got, want) {

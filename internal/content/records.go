@@ -48,6 +48,14 @@ func Records(list []rulings.Ruling) map[string]Record {
 		}
 	}
 
+	for alias, title := range rulings.PageAliases {
+		if rec, ok := out[rulings.NormTitle(title)]; ok {
+			if _, taken := out[rulings.NormTitle(alias)]; !taken {
+				out[rulings.NormTitle(alias)] = rec
+			}
+		}
+	}
+
 	return out
 }
 
@@ -78,10 +86,12 @@ func compareBool(a, b bool) int {
 	return -1
 }
 
-// EntryKind is the glossary kind of a ruling of the kind: a FAQ or an FFG
-// ruling with a card is a card FAQ.
+// EntryKind is the glossary kind of a ruling of the kind: a FAQ with a
+// card is a card FAQ.
 func EntryKind(kind string, card bool) string {
 	switch kind {
+	case rulings.KindRuling:
+		return KindFFG
 	case rulings.KindRule:
 		return KindRule
 	case rulings.KindTiming:

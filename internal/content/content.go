@@ -32,7 +32,9 @@ const (
 	KindQuick   = "Getting started"
 	KindFAQ     = "MRB General FAQ"
 	KindCardFAQ = "MRB Card FAQ"
-	KindTiming  = "Timing Chart"
+	// KindFFG is an official FFG ruling outside the rulebook.
+	KindFFG    = "FFG Ruling"
+	KindTiming = "Timing Chart"
 	// KindErrata is an official errata of the rulebook.
 	KindErrata = "MRB Errata"
 )

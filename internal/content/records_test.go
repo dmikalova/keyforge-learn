@@ -43,7 +43,7 @@ func TestEntryTitleAndKind(t *testing.T) {
 		{rulings.KindTiming, "", rulings.TimingChart, KindTiming},
 		{rulings.KindCommentary, "Quadracorder", "Quadracorder", KindCommentary},
 		{rulings.KindFAQ, "Anger", "Anger", KindCardFAQ},
-		{rulings.KindRuling, "", "How does it work?", KindFAQ},
+		{rulings.KindRuling, "", "How does it work?", KindFFG},
 	} {
 		if got := EntryTitle(tc.kind, c, tc.card); got != tc.title {
 			t.Errorf("EntryTitle(%s) = %q", tc.kind, got)
@@ -180,5 +180,27 @@ func TestGalleryOrder(t *testing.T) {
 	}
 	if !slices.Equal(list, want) {
 		t.Errorf("order = %v", list)
+	}
+}
+
+func TestRecordsPageAliases(t *testing.T) {
+	t.Parallel()
+
+	rule := ruling(
+		rulings.KindRule,
+		"mrb-glossary:Constant Abilities",
+		"Constant Abilities",
+		"Always on.",
+	)
+	rule.ID = "c1"
+
+	got := Records([]rulings.Ruling{rule})
+
+	if r := got[rulings.NormTitle("Constant ability")]; r.ID != "c1" {
+		t.Errorf("the redirect Constant ability = %+v, want c1", r)
+	}
+
+	if _, ok := got[rulings.NormTitle("Control")]; ok {
+		t.Error("an alias of a missing record has a record")
 	}
 }

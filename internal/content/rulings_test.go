@@ -105,7 +105,7 @@ func TestFromRulings(t *testing.T) {
 		"MRB Glossary|exhausted|Exhausted|exhaust-exhausted",
 		"MRB General FAQ|can-i-play-mimicry|Can I play Mimicry?|alpha",
 		"MRB General FAQ|does-tolas-trigger|Does Tolas trigger?|timing",
-		"MRB Card FAQ|tolas|Tolas|",
+		"FFG Ruling|tolas|Tolas|",
 		"Community Commentary|tolas-2|Tolas|",
 		"Timing Chart|timing-chart|Timing Chart|",
 	}
@@ -123,7 +123,7 @@ func TestFromRulings(t *testing.T) {
 		"can-i-play-mimicry": `<a href="#alpha">Alpha</a>`,
 		"exhausted":          `<a href="/?q=Ready+and+Exhausted">`,
 		"does-tolas-trigger": `<a href="/?q=Tolas" data-mk-peek="https://gallery.keyforge.cards/peek/tolas" data-mk-peek-touch="tap">Tolas</a>`,
-		"tolas":              "<em>FFG ruling</em>",
+		"tolas":              "<p>The owner.</p>",
 		"tolas-2": `<em>Source: <a href="#alpha">Alpha</a> • ` +
 			`<a href="https://www.archonarcana.com/wiki/Crucible_Cast#Episode_4">Crucible Cast 4 ↗</a></em>`,
 	} {

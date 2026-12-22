@@ -172,6 +172,7 @@ func KindCounts(entries []content.Entry) []KindCount {
 		content.KindErrata,
 		content.KindFAQ,
 		content.KindCardFAQ,
+		content.KindFFG,
 		content.KindCommentary,
 		content.KindTiming,
 	}

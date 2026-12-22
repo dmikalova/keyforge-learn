@@ -1661,28 +1661,58 @@
 
   const base = "https://storage.googleapis.com/mklv-keyforge-cards-public/images/art/rulings/";
 
+  // current is the thumbnail that the dialog shows.
+  let current = null;
+
+  const isImage = (a) => !a.pathname.endsWith(".pdf");
+
+  const show = (a) => {
+    const d = document.getElementById("source-view");
+    if (!d) return false;
+    const img = d.querySelector("img");
+    const name = a.querySelector("img").alt;
+    img.src = a.href;
+    img.alt = name;
+    d.querySelector("h2").textContent = name || "Source";
+    d.querySelector(".mk-dialog-body a").href = a.href;
+    current = a;
+    return true;
+  };
+
+  // siblings are the image thumbnails of the same record, in page order.
+  const siblings = (a) => {
+    const box = a.closest("details, .ruling-sources, article") || document;
+    return [...box.querySelectorAll(`a img[src^="${base}"]`)]
+      .map((i) => i.closest("a"))
+      .filter(isImage);
+  };
+
   document.addEventListener(
     "click",
     (e) => {
       const a = e.target instanceof Element ? e.target.closest("a") : null;
       if (!a || !a.querySelector(`img[src^="${base}"]`)) return;
-      if (a.pathname.endsWith(".pdf")) {
+      if (!isImage(a)) {
         a.target = "_blank";
         a.rel = "noopener";
         return;
       }
-      const d = document.getElementById("source-view");
-      if (!d) return;
-      const img = d.querySelector("img");
-      const name = a.querySelector("img").alt;
-      img.src = a.href;
-      img.alt = name;
-      d.querySelector("h2").textContent = name || "Source";
-      d.querySelector(".mk-dialog-body a").href = a.href;
-      a.dataset.mkOpen = "source-view";
+      if (show(a)) a.dataset.mkOpen = "source-view";
     },
     true,
   );
+
+  // ← and → step through the images of the record while the dialog is
+  // open. mklv-ui leaves the keys alone while a dialog is open.
+  document.addEventListener("keydown", (e) => {
+    const d = document.getElementById("source-view");
+    if (!d?.open || !current || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    const list = siblings(current);
+    const i = list.indexOf(current);
+    if (list.length < 2 || i < 0) return;
+    e.preventDefault();
+    show(list[(i + (e.key === "ArrowRight" ? 1 : list.length - 1)) % list.length]);
+  });
 })();
 
 // The manager keys: n shows the next ruling of the review queue. In the

@@ -128,6 +128,18 @@ func AAPageOf(e MBREntry, pages map[string]string) string {
 	return pages[NormTitle(e.Title)]
 }
 
+// PageAliases are Archon Arcana redirect pages that sources link, by the
+// glossary title that the redirect leads to. The AA API gives the
+// redirects (action=query&redirects=1).
+var PageAliases = map[string]string{
+	"Action ability":   `"Action:" Ability`,
+	"Cannot vs Must":   "Cannot",
+	"Constant ability": "Constant Abilities",
+	"Control":          "Control and Ownership",
+	"Play (step)":      "Playing Cards",
+	"Play: (ability)":  `"Play" Abilities`,
+}
+
 // mbrSections are the Archon Arcana pages of the rulebook sections outside
 // the glossary that a glossary entry points to, by the normalized title.
 var mbrSections = map[string]string{

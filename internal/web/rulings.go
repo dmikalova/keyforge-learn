@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/diffview"
 
 	"github.com/dmikalova/keyforge-learn/internal/cards"
@@ -862,6 +863,20 @@ type EntryRef struct {
 	ID, Title string
 }
 
+// cardID is the ID of a card title, or "". A link with a section, such as
+// a page of a rule, is not a card.
+func (n Names) cardID(title string) string {
+	if n.Cards == nil || strings.Contains(title, "#") {
+		return ""
+	}
+
+	if ids := n.Cards.IDsByTitle(strings.ReplaceAll(title, "_", " ")); len(ids) > 0 {
+		return ids[0]
+	}
+
+	return ""
+}
+
 func (n Names) record(title string) (content.Record, bool) {
 	if n.Record == nil {
 		return content.Record{}, false
@@ -1091,6 +1106,8 @@ type SourceItem struct {
 	// PDF.
 	Thumb string
 	PDF   bool
+	// Peek is the card view of a card source, for a hover.
+	Peek string
 }
 
 // sourceItems are the sources of RulesSource wikitext. A page link to a
@@ -1113,6 +1130,12 @@ func sourceItems(wiki string, names Names) []SourceItem {
 		case strings.HasPrefix(r.Page, rulings.RecordPrefix):
 			id := strings.TrimPrefix(r.Page, rulings.RecordPrefix)
 			out = append(out, SourceItem{Text: r.Text, URL: RulingURL(id)})
+		case r.Page != "" && names.cardID(r.Page) != "":
+			id := names.cardID(r.Page)
+			out = append(
+				out,
+				SourceItem{Text: r.Text, URL: content.SearchHref(r.Page), Peek: kfui.PeekURL(id)},
+			)
 		case r.Page != "":
 			if rec, ok := names.record(r.Page); ok {
 				out = append(

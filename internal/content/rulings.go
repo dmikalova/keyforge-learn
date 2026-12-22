@@ -130,7 +130,8 @@ func FromRulings(list []rulings.Ruling, cards Cards) ([]Entry, error) {
 		}
 
 		id, ok := links[rulings.NormTitle(page)]
-		if ok && kindOf[id] != KindCardFAQ && kindOf[id] != KindCommentary {
+		if ok && kindOf[id] != KindCardFAQ && kindOf[id] != KindFFG &&
+			kindOf[id] != KindCommentary {
 			return "#" + id
 		}
 
@@ -229,7 +230,7 @@ func (g *glossaryRuling) altIDs(id string, ids map[string]bool) []string {
 
 // kindOrder is the order of the kinds on the glossary page.
 var kindOrder = []string{
-	KindQuick, KindRule, KindErrata, KindFAQ, KindCardFAQ, KindCommentary, KindTiming,
+	KindQuick, KindRule, KindErrata, KindFAQ, KindCardFAQ, KindFFG, KindCommentary, KindTiming,
 }
 
 // groupRulings puts the rulings into glossary entries, in page order.
@@ -296,6 +297,8 @@ func groupRulings(list []rulings.Ruling, cardTitle func(id string) string) []*gl
 			} else {
 				add("commentary:"+c, c, KindCommentary, rulings.NormTitle(c), r)
 			}
+		case rulings.KindRuling:
+			addFFG(r, q, firstCard(r), add)
 		default:
 			addFAQ(r, q, firstCard(r), add)
 		}
@@ -311,7 +314,24 @@ func groupRulings(list []rulings.Ruling, cardTitle func(id string) string) []*gl
 	return out
 }
 
-// addFAQ adds a FAQ or an FFG ruling under its rulebook heading. A ruling
+// addFFG adds an FFG ruling under its rulebook heading or its first card,
+// or alone. The FFG rulings of one card share an entry.
+func addFFG(
+	r rulings.Ruling,
+	q, card string,
+	add func(key, title, kind, sortKey string, r rulings.Ruling) *glossaryRuling,
+) {
+	heading := cmp.Or(r.MBRHeading, card)
+	if heading == "" {
+		add("", q, KindFFG, rulings.NormTitle(q), r)
+
+		return
+	}
+
+	add("ffg:"+heading, heading, KindFFG, rulings.NormTitle(heading), r)
+}
+
+// addFAQ adds a FAQ under its rulebook heading. A ruling
 // that the rulebook does not have goes under its first card, or alone.
 func addFAQ(
 	r rulings.Ruling,
@@ -405,10 +425,6 @@ func groupMarkdown(g *glossaryRuling, link func(string) string) string {
 		}
 
 		b.WriteString(glossaryMarkdown(r.Latest.Answer, link))
-
-		if r.Kind == rulings.KindRuling {
-			b.WriteString("\n*FFG ruling*\n")
-		}
 
 		b.WriteString(sourceLine(r.Latest.AASource, link))
 	}

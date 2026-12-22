@@ -275,6 +275,8 @@ templ revisionBody(rev RevisionItem) {
 					}
 					if src.Thumb != "" {
 						@sourceThumb(src)
+					} else if src.Peek != "" {
+						<a href={ templ.SafeURL(src.URL) } data-mk-peek={ src.Peek } data-mk-peek-touch="tap">{ src.Text }</a>
 					} else if src.URL != "" {
 						<a href={ templ.SafeURL(src.URL) }>{ src.Text }</a>
 					} else {

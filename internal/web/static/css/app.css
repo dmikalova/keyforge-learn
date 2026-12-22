@@ -768,6 +768,10 @@ ol.steps li::before {
   --kind: color-mix(in srgb, var(--error) 50%, var(--tertiary));
 }
 
+.tag-ffg-ruling {
+  --kind: color-mix(in srgb, var(--tertiary) 55%, var(--primary));
+}
+
 .tag-timing-chart {
   --kind: var(--tertiary);
 }
