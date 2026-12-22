@@ -1,6 +1,7 @@
 package content
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -94,4 +95,41 @@ func TestRulingHTMLLinksAndSetRefs(t *testing.T) {
 	if strings.Contains(s, "CotA") {
 		t.Errorf("set number kept: %s", s)
 	}
+}
+
+func TestFromRulingsDropsSetRefsFromTitles(t *testing.T) {
+	t.Parallel()
+
+	list := []rulings.Ruling{
+		ruling(rulings.KindRule, "aa-glossary:Play", "Play", "Play a card."),
+		ruling(
+			rulings.KindFAQ,
+			"aa-faq:1",
+			"Can I play Mimicry (CoTA 328) as Eureka! (AoA 128)?",
+			"Yes.",
+		),
+	}
+
+	entries, err := FromRulings(list, Cards{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, e := range entries {
+		if e.Kind != KindFAQ {
+			continue
+		}
+
+		if e.Title != "Can I play Mimicry as Eureka!?" {
+			t.Errorf("title = %q", e.Title)
+		}
+
+		if !slices.Contains(e.AltIDs, "can-i-play-mimicry-cota-328-as-eureka-aoa-128") {
+			t.Errorf("alt IDs = %v, id %s", e.AltIDs, e.ID)
+		}
+
+		return
+	}
+
+	t.Error("no FAQ entry")
 }

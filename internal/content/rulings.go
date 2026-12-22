@@ -34,6 +34,9 @@ type glossaryRuling struct {
 	title, kind string
 	// alt is the ID of the entry in the rulebook glossary, if it differs.
 	alt string
+	// oldID is the ID of the title with its card numbers, so that a link
+	// from before they were dropped still opens the entry.
+	oldID string
 	// aliases are extra search words, such as the rulebook heading of a
 	// question.
 	aliases string
@@ -108,11 +111,7 @@ func FromRulings(list []rulings.Ruling, cards Cards) ([]Entry, error) {
 		}
 
 		ids[id] = true
-		out[i] = Entry{ID: id, Title: g.title, Kind: g.kind}
-
-		if g.alt != "" && g.alt != id {
-			out[i].AltIDs = []string{g.alt}
-		}
+		out[i] = Entry{ID: id, Title: g.title, Kind: g.kind, AltIDs: g.altIDs(id, ids)}
 
 		// A link goes to the first entry of a title: the rule, not the FAQ
 		// of the same name. "Assault" finds "Assault (X)".
@@ -173,6 +172,22 @@ func FromRulings(list []rulings.Ruling, cards Cards) ([]Entry, error) {
 	return out, nil
 }
 
+// altIDs are the other IDs that open the entry of g with the ID id: its
+// rulebook ID, and the ID of its title with card numbers if no entry has it.
+func (g *glossaryRuling) altIDs(id string, ids map[string]bool) []string {
+	var out []string
+
+	if g.alt != "" && g.alt != id {
+		out = append(out, g.alt)
+	}
+
+	if g.oldID != "" && g.oldID != id && !ids[g.oldID] {
+		out = append(out, g.oldID)
+	}
+
+	return out
+}
+
 // kindOrder is the order of the kinds on the glossary page.
 var kindOrder = []string{KindQuick, KindRule, KindFAQ, KindCardFAQ, KindTiming, KindCommentary}
 
@@ -182,6 +197,9 @@ func groupRulings(list []rulings.Ruling, cardTitle func(id string) string) []*gl
 
 	byKey := map[string]*glossaryRuling{}
 
+	// raw is the question of the ruling with its card numbers, q without.
+	var raw, q string
+
 	add := func(key, title, kind, sortKey string, r rulings.Ruling) *glossaryRuling {
 		if g, ok := byKey[key]; ok && key != "" {
 			g.list = append(g.list, r)
@@ -190,6 +208,10 @@ func groupRulings(list []rulings.Ruling, cardTitle func(id string) string) []*gl
 		}
 
 		g := &glossaryRuling{title: title, kind: kind, list: []rulings.Ruling{r}, sort: sortKey}
+		if title == q && raw != q {
+			g.oldID = slug(raw)
+		}
+
 		out = append(out, g)
 
 		if key != "" {
@@ -211,7 +233,8 @@ func groupRulings(list []rulings.Ruling, cardTitle func(id string) string) []*gl
 
 	for i := range list {
 		r := list[i]
-		q := cmp.Or(rulings.Plain(r.Latest.Question), shortText(rulings.Plain(r.Latest.Answer)))
+		raw = cmp.Or(rulings.Plain(r.Latest.Question), shortText(rulings.Plain(r.Latest.Answer)))
+		q = strings.TrimSpace(rulings.WithoutSetRefs(raw))
 
 		switch r.Kind {
 		case rulings.KindQuick:
