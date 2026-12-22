@@ -306,7 +306,7 @@ main {
 }
 
 .chapters a.done .num.key::before {
-  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/key-yellow-forged.webp");
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/key-yellow-forged.04ad82d6aa.webp");
 }
 
 /* A chapter number sits on an Æmber gem. The last chapter is a key, which
@@ -337,37 +337,37 @@ main {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember.webp")
+  background: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember.9a884d149a.webp")
     center / contain no-repeat;
 }
 
 .num.key::before {
-  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/key-yellow-unforged.webp");
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/key-yellow-unforged.259e77ff41.webp");
 }
 
 /* On the home page, chapters 1 to 6 each have their own Æmber gem. */
 .chapters li:nth-child(1) .num::before {
-  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-1.webp");
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-1.5f83367521.webp");
 }
 
 .chapters li:nth-child(2) .num::before {
-  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-2.webp");
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-2.68a286baa3.webp");
 }
 
 .chapters li:nth-child(3) .num::before {
-  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-3.webp");
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-3.409b8d2f11.webp");
 }
 
 .chapters li:nth-child(4) .num::before {
-  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-4.webp");
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-4.70894dfcc9.webp");
 }
 
 .chapters li:nth-child(5) .num::before {
-  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-5.webp");
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-5.3fe132f6d0.webp");
 }
 
 .chapters li:nth-child(6) .num::before {
-  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-6.webp");
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/aember-gem-6.07963812d8.webp");
 }
 
 /* Guide */
@@ -411,7 +411,7 @@ main {
 }
 
 .toc a.on .num.key::before {
-  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/key-yellow-forged.webp");
+  background-image: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/icons/token/key-yellow-forged.04ad82d6aa.webp");
 }
 
 @media (max-width: 860px) {
@@ -1124,8 +1124,8 @@ ol.steps li::before {
 .prose .table,
 .table {
   --cw: 72px;
-  --back: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/art/texture/worldscollide.webp");
-  --mark: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/art/logo/kf.webp");
+  --back: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/art/texture/worldscollide.d50f42b6e6.webp");
+  --mark: url("https://storage.googleapis.com/mklv-keyforge-cards-public/images/art/logo/kf.67bd28ab04.webp");
   margin: 1rem 0 1.75rem;
   padding: 0.75rem;
   border-radius: var(--radius);

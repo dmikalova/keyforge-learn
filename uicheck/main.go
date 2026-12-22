@@ -406,7 +406,7 @@ func (c *checker) progress() {
 	// Chapters 1 to 6 each have their own gem, grey until read.
 	got = c.eval(`[...document.querySelectorAll('.chapters .num')].map(n => {
 		const s = getComputedStyle(n, '::before');
-		const m = s.backgroundImage.match(/token\/([a-z0-9-]+)\.webp/);
+		const m = s.backgroundImage.match(/token\/([a-z0-9-]+)(?:\.[0-9a-f]{10})?\.webp/);
 		return (m ? m[1] : 'none') + (s.filter.includes('grayscale') ? ':grey' : ':lit');
 	}).join(' ')`)
 	c.expect("chapters 1 to 6 have gems 1 to 6, all grey",

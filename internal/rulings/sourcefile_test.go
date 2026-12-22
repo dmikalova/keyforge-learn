@@ -7,14 +7,14 @@ func TestFileSource(t *testing.T) {
 
 	f, ok := FileSource("Positron Bolt clarification.jpg")
 	if !ok || f.Name != "Positron Bolt clarification.jpg" || f.PDF ||
-		f.Thumb != sourceFileBase+"Positron_Bolt_clarification.webp" || f.Full != f.Thumb ||
+		f.Thumb != sourceFile("Positron_Bolt_clarification.webp") || f.Full != f.Thumb ||
 		f.AA != aaBase+"wiki/File:Positron_Bolt_clarification.jpg" {
 		t.Errorf("image: %+v %v", f, ok)
 	}
 
 	f, ok = FileSource("[[:File:FFG_Rulings_16_December_2020.pdf]]")
-	if !ok || !f.PDF || f.Full != sourceFileBase+"FFG_Rulings_16_December_2020.pdf" ||
-		f.Thumb != sourceFileBase+"FFG_Rulings_16_December_2020.webp" {
+	if !ok || !f.PDF || f.Full != sourceFile("FFG_Rulings_16_December_2020.pdf") ||
+		f.Thumb != sourceFile("FFG_Rulings_16_December_2020.webp") {
 		t.Errorf("PDF: %+v %v", f, ok)
 	}
 
@@ -47,8 +47,8 @@ func TestSourceMarkdown(t *testing.T) {
 		"[[Upgrades]]•Tentacus.jpg•other shot.png",
 		func(string) string { return "#up" },
 	)
-	want := "[Upgrades](#up) • [![Tentacus.jpg](" + sourceFileBase + "Tentacus.webp)](" +
-		sourceFileBase + "Tentacus.webp) • [other shot.png](" + aaBase + "wiki/File:Other_shot.png)"
+	want := "[Upgrades](#up) • [![Tentacus.jpg](" + sourceFile("Tentacus.webp") + ")](" +
+		sourceFile("Tentacus.webp") + ") • [other shot.png](" + aaBase + "wiki/File:Other_shot.png)"
 
 	if got != want {
 		t.Errorf("SourceMarkdown =\n%q\nwant\n%q", got, want)

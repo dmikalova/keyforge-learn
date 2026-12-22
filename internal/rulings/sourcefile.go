@@ -6,11 +6,13 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	kfui "github.com/dmikalova/keyforge-ui"
 )
 
-// sourceFileBase is the public bucket folder of the copies of the Archon
-// Arcana source files (keyforge-data assets/art/rulings).
-const sourceFileBase = "https://storage.googleapis.com/mklv-keyforge-cards-public/images/art/rulings/"
+// sourceFile is the hashed bucket address of a copy of an Archon Arcana
+// source file (keyforge-data assets/art/rulings, ADR 0016).
+func sourceFile(name string) string { return kfui.ArtURL("rulings/" + name) }
 
 // fileName is a source that is the name of a file, as Archon Arcana writes
 // a screenshot or a PDF in RulesSource.
@@ -84,11 +86,11 @@ func FileSource(part string) (SourceFile, bool) {
 
 	if sourceFiles[aa] {
 		f.PDF = strings.EqualFold(path.Ext(aa), ".pdf")
-		f.Thumb = sourceFileBase + strings.TrimSuffix(aa, path.Ext(aa)) + ".webp"
+		f.Thumb = sourceFile(strings.TrimSuffix(aa, path.Ext(aa)) + ".webp")
 		f.Full = f.Thumb
 
 		if f.PDF {
-			f.Full = sourceFileBase + aa
+			f.Full = sourceFile(aa)
 		}
 	}
 
