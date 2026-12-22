@@ -89,6 +89,43 @@ func SourceLinks(wiki string) []SourceLink {
 	return out
 }
 
+// SourceRef is one source of RulesSource wikitext: a link to an Archon
+// Arcana page, an external link or plain text.
+type SourceRef struct {
+	// Page is the title of a page link, such as Upgrades for [[Upgrades]].
+	Page string
+	URL  string
+	Text string
+}
+
+// SourceRefs are the sources of RulesSource wikitext, each as it is
+// written.
+func SourceRefs(wiki string) []SourceRef {
+	parts := splitSources(wiki)
+	out := make([]SourceRef, 0, len(parts))
+
+	for _, p := range parts {
+		if m := wikiLink.FindStringSubmatch(p); m != nil && m[0] == p {
+			page := strings.TrimSpace(m[1])
+			out = append(out, SourceRef{Page: page, Text: cmpOr(strings.TrimSpace(m[2]), page)})
+
+			continue
+		}
+
+		if m := extLink.FindStringSubmatch(p); m != nil && m[0] == p {
+			out = append(out, SourceRef{URL: m[1], Text: cmpOr(Plain(m[2]), m[1])})
+
+			continue
+		}
+
+		if t := Plain(p); t != "" {
+			out = append(out, SourceRef{Text: t})
+		}
+	}
+
+	return out
+}
+
 // MergeSources joins two RulesSource values: the sources of a, then each
 // source of b that a does not have. Two sources are the same if they link
 // the same URL, or have the same text.

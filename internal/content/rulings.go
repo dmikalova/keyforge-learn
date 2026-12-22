@@ -49,6 +49,9 @@ type Cards struct {
 	Card func(id string) (title, image string, ok bool)
 	// ID gives the ID of a card title, or "".
 	ID func(title string) string
+	// Record gives the link to the record of a glossary title, or "". A
+	// nil func links a title to a search.
+	Record func(title string) string
 }
 
 func (c Cards) title(id string) string {
@@ -316,7 +319,7 @@ func keyNumber(key string) int {
 // question and answer of a FAQ.
 func groupMarkdown(g *glossaryRuling, link func(string) string) string {
 	if g.kind == KindRule || g.kind == KindTiming || g.kind == KindQuick {
-		return rulings.Markdown(g.list[0].Latest.Answer, link)
+		return glossaryMarkdown(g.list[0].Latest.Answer, link)
 	}
 
 	var b strings.Builder
@@ -327,7 +330,7 @@ func groupMarkdown(g *glossaryRuling, link func(string) string) string {
 			b.WriteString("\n")
 		}
 
-		if q := strings.TrimSpace(rulings.Markdown(r.Latest.Question, link)); q != "" {
+		if q := strings.TrimSpace(glossaryMarkdown(r.Latest.Question, link)); q != "" {
 			for line := range strings.SplitSeq(q, "\n") {
 				b.WriteString("> " + line + "\n")
 			}
@@ -335,7 +338,7 @@ func groupMarkdown(g *glossaryRuling, link func(string) string) string {
 			b.WriteString("\n")
 		}
 
-		b.WriteString(rulings.Markdown(r.Latest.Answer, link))
+		b.WriteString(glossaryMarkdown(r.Latest.Answer, link))
 
 		if r.Kind == rulings.KindRuling {
 			b.WriteString("\n*FFG ruling*\n")
@@ -345,6 +348,13 @@ func groupMarkdown(g *glossaryRuling, link func(string) string) string {
 	}
 
 	return b.String()
+}
+
+// glossaryMarkdown is the Markdown of a question or an answer without the
+// card numbers, such as "(WC 297)", that the rulebook puts after a card name.
+// The Archon Arcana export keeps them.
+func glossaryMarkdown(wiki string, link func(string) string) string {
+	return rulings.WithoutSetRefs(rulings.Markdown(wiki, link))
 }
 
 // sourceLine is the source of a ruling under its answer, such as the rule
@@ -482,6 +492,12 @@ func RulingHTML(kind string, c rulings.Content, cards Cards) (template.HTML, err
 	link := func(page string) string {
 		if id := cards.id(page); id != "" {
 			return cardHref + id
+		}
+
+		if cards.Record != nil {
+			if href := cards.Record(page); href != "" {
+				return href
+			}
 		}
 
 		return SearchHref(page)

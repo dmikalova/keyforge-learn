@@ -1,0 +1,97 @@
+package content
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
+)
+
+func TestRecords(t *testing.T) {
+	t.Parallel()
+
+	rule := ruling(rulings.KindRule, "aa-glossary:Assault", "Assault (X)", "Deal X.")
+	rule.ID = "r1"
+	faq := ruling(rulings.KindFAQ, "aa-faq:1", "Assault (X)", "A question.")
+	faq.ID = "f1"
+	timing := ruling(rulings.KindTiming, "aa-glossary:Timing Chart", "", "Steps.")
+	timing.ID = "t1"
+
+	got := Records([]rulings.Ruling{faq, rule, timing})
+
+	for title, want := range map[string]string{"Assault (X)": "r1", "assault": "r1", "Timing Chart": "t1"} {
+		if r := got[rulings.NormTitle(title)]; r.ID != want {
+			t.Errorf("Records[%q] = %+v, want %s", title, r, want)
+		}
+	}
+
+	if r := got[rulings.NormTitle("Assault")]; r.Key != "aa-glossary:Assault" {
+		t.Errorf("key = %q", r.Key)
+	}
+}
+
+func TestEntryTitleAndKind(t *testing.T) {
+	t.Parallel()
+
+	c := rulings.Content{Question: "How does it work?", Answer: "Well."}
+
+	for _, tc := range []struct {
+		kind, card, title, entry string
+	}{
+		{rulings.KindRule, "", "How does it work?", KindRule},
+		{rulings.KindTiming, "", rulings.TimingChart, KindTiming},
+		{rulings.KindCommentary, "Quadracorder", "Quadracorder", KindCommentary},
+		{rulings.KindFAQ, "Anger", "Anger", KindCardFAQ},
+		{rulings.KindRuling, "", "How does it work?", KindFAQ},
+	} {
+		if got := EntryTitle(tc.kind, c, tc.card); got != tc.title {
+			t.Errorf("EntryTitle(%s) = %q", tc.kind, got)
+		}
+
+		if got := EntryKind(tc.kind, tc.card != ""); got != tc.entry {
+			t.Errorf("EntryKind(%s) = %q", tc.kind, got)
+		}
+	}
+}
+
+func TestRulingHTMLLinksAndSetRefs(t *testing.T) {
+	t.Parallel()
+
+	c := rulings.Content{
+		Question: "Does [[Anger]] (CotA 001) work?",
+		Answer:   "Yes, see [[Upgrades]] and [[Nowhere]].",
+		AASource: "[[Upgrades]]",
+	}
+	cards := Cards{
+		ID: func(t string) string {
+			if t == "Anger" {
+				return "anger"
+			}
+
+			return ""
+		},
+		Record: func(t string) string {
+			if t == "Upgrades" {
+				return "/manage/review/u1"
+			}
+
+			return ""
+		},
+	}
+
+	h, err := RulingHTML(rulings.KindCommentary, c, cards)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	s := string(h)
+	for _, want := range []string{`href="/manage/review/u1"`, `href="/?q=Nowhere"`, `peek/anger"`} {
+		if !strings.Contains(s, want) {
+			t.Errorf("no %s in %s", want, s)
+		}
+	}
+
+	if strings.Contains(s, "CotA") {
+		t.Errorf("set number kept: %s", s)
+	}
+}

@@ -354,7 +354,7 @@ func (s *Server) assessmentList(
 
 	for i := range list {
 		q := &list[i]
-		item := web.NewRulingItem(q.Ruling, snap)
+		item := web.NewRulingItem(q.Ruling, s.names(snap))
 		a := Assessment{
 			ID: q.Ruling.ID, Kind: q.Ruling.Kind, Status: q.Ruling.Status, Step: q.Role,
 			Approvals: q.Approvals, Needed: rulings.JudgeApprovals,

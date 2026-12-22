@@ -388,7 +388,7 @@ func (s *Server) rulingView(
 	q := r.URL.Query()
 	out := web.RulingView{
 		Viewer:   reviewer(r),
-		Item:     web.NewRulingItem(ru, snap),
+		Item:     web.NewRulingItem(ru, s.names(snap)),
 		Related:  related,
 		Step:     rulings.StepFor(ru, reviews, reviewer(r)),
 		Progress: rulings.ProgressOf(ru, reviews),
@@ -415,7 +415,7 @@ func (s *Server) rulingView(
 		return web.RulingView{}, err
 	}
 
-	out.History = web.NewHistory(ru, revs, reviews, dups, snap)
+	out.History = web.NewHistory(ru, revs, reviews, dups, s.names(snap))
 
 	return out, nil
 }
@@ -606,6 +606,31 @@ var errNoCard = errors.New("no card has the title")
 // Archon Arcana page form, such as "Old Egad (Evil Twin)". It finds the
 // cards the way the import reads RulesPages, and returns the titles that
 // name no card.
+// minTextCard is the shortest text that textCards looks for in the card
+// titles. A shorter text matches too many cards.
+const minTextCard = 3
+
+// textCards are the IDs of the cards whose title has the text t, case
+// ignored, so that the text search finds a ruling by the title of its card.
+func textCards(snap *cards.Snapshot, t string) []string {
+	t = strings.ToLower(strings.TrimSpace(t))
+	if snap == nil || len([]rune(t)) < minTextCard {
+		return nil
+	}
+
+	var out []string
+
+	for id, title := range snap.Titles() {
+		if strings.Contains(strings.ToLower(title), t) {
+			out = append(out, id)
+		}
+	}
+
+	slices.Sort(out)
+
+	return out
+}
+
 func (s *Server) cardsIn(field string) (rulings.Cards, []string) {
 	m := s.matcher()
 
@@ -735,14 +760,14 @@ func (s *Server) findRulings(w http.ResponseWriter, r *http.Request) {
 	list = slices.DeleteFunc(list, func(x rulings.Ruling) bool {
 		return x.ID == q.Get("not") || (q.Get("kind") != "" && x.Kind != q.Get("kind"))
 	})
-	snap := s.snapshot()
+	names := s.names(s.snapshot())
 	out := []web.Found{}
 
 	xs := rulings.Find(list, q.Get("q"), findLimit)
 	for i := range xs {
 		x := &xs[i]
 
-		out = append(out, web.NewFound(web.NewRulingItem(*x, snap)))
+		out = append(out, web.NewFound(web.NewRulingItem(*x, names)))
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -991,7 +1016,7 @@ func (s *Server) related(ctx context.Context, ru rulings.Ruling) ([]web.RulingIt
 	}
 
 	text := rulings.TextOf(ru.Latest.Content)
-	snap := s.snapshot()
+	names := s.names(s.snapshot())
 
 	var similar, others []web.RulingItem
 
@@ -1002,7 +1027,7 @@ func (s *Server) related(ctx context.Context, ru rulings.Ruling) ([]web.RulingIt
 			continue
 		}
 
-		item := web.NewRulingItem(*x, snap)
+		item := web.NewRulingItem(*x, names)
 		if p := rulings.Similarity(text, rulings.TextOf(x.Latest.Content)); p >= rulings.SimilarAt {
 			item.Similar = int(p * 100)
 			similar = append(similar, item)
@@ -1031,7 +1056,7 @@ func similarUnlinked(
 	list []rulings.Ruling,
 	kind string,
 	rd rulings.RuleData,
-	snap *cards.Snapshot,
+	names web.Names,
 ) []web.RulingItem {
 	var out []web.RulingItem
 
@@ -1045,7 +1070,7 @@ func similarUnlinked(
 			rd.Text,
 			rulings.TextOf(x.Latest.Content),
 		); p >= rulings.SimilarAt {
-			item := web.NewRulingItem(*x, snap)
+			item := web.NewRulingItem(*x, names)
 			item.Similar = int(p * 100)
 			out = append(out, item)
 		}
@@ -1061,7 +1086,7 @@ func similarUnlinked(
 func similarOpen(
 	list []rulings.Ruling,
 	rd rulings.RuleData,
-	snap *cards.Snapshot,
+	names web.Names,
 ) []web.RulingItem {
 	text := rd.Text
 
@@ -1075,7 +1100,7 @@ func similarOpen(
 		}
 
 		if p := rulings.Similarity(text, rulings.TextOf(x.Latest.Content)); p >= rulings.SimilarAt {
-			item := web.NewRulingItem(*x, snap)
+			item := web.NewRulingItem(*x, names)
 			item.Similar = int(p * 100)
 			out = append(out, item)
 		}
@@ -1409,8 +1434,8 @@ func (s *Server) addSimilar(ctx context.Context, kind string, blocks []web.Expor
 	for i := range blocks {
 		if blocks[i].State == rulings.BlockAANew {
 			rd, _ := rulings.LiveBlock(blocks[i].Live, 0)
-			blocks[i].Similar = similarOpen(open, rd, snap)
-			blocks[i].Linkable = similarUnlinked(open, kind, rd, snap)
+			blocks[i].Similar = similarOpen(open, rd, s.names(snap))
+			blocks[i].Linkable = similarUnlinked(open, kind, rd, s.names(snap))
 		}
 	}
 
@@ -1682,11 +1707,11 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		Tabs:      s.tabs(r, web.TabRulings),
 	}
 
-	f := rulings.Filter{
-		Kind: l.Kind, Status: l.Status, Text: l.Text, Unmatched: l.Unmatched, Reviews: l.Reviews,
-		NotOnAA: l.NotOnAA, Me: reviewer(r).ID,
-	}
 	snap := s.snapshot()
+	f := rulings.Filter{
+		Kind: l.Kind, Status: l.Status, Text: l.Text, TextCards: textCards(snap, l.Text),
+		Unmatched: l.Unmatched, Reviews: l.Reviews, NotOnAA: l.NotOnAA, Me: reviewer(r).ID,
+	}
 
 	// The card field holds card titles split by commas: a ruling on one of
 	// them matches.
@@ -1705,10 +1730,12 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		var list []rulings.Ruling
 
 		list, err = s.rulings.List(ctx, f)
+		names := s.names(snap)
+
 		for i := range list {
 			x := &list[i]
 
-			l.Items = append(l.Items, web.NewRulingItem(*x, snap))
+			l.Items = append(l.Items, web.NewRulingItem(*x, names))
 		}
 	}
 
@@ -1719,7 +1746,7 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	v := s.view(r, "All rulings", "All the KeyForge rulings of Codex.", "")
+	v := s.view(r, "Records", "All the KeyForge records of Codex.", "")
 	s.renderPrivate(w, r, web.ReviewPage(v, l))
 }
 

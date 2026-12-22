@@ -15,7 +15,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 	@page(v) {
 		@codexNav(l.Tabs, recordsNav(l.Status)) {
 			<div class="review">
-			<h1>All rulings</h1>
+			<h1>Records</h1>
 			@notices("", l.Done)
 			<form class="review-filters" method="get" action={ templ.SafeURL(ListPath) } data-auto-filter>
 				<label>
@@ -56,7 +56,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 				</label>
 				<label>
 					Text
-					<input name="q" type="search" value={ l.Text } placeholder="Words in the ruling" autocomplete="off"/>
+					<input name="q" type="search" value={ l.Text } placeholder="Title or words" autocomplete="off"/>
 				</label>
 				<label class="check">
 					<input name="unmatched" type="checkbox" value="1" checked?={ l.Unmatched }/>
@@ -72,7 +72,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 			if len(l.MissingCards) > 0 {
 				<p class="review-notice" role="status">No card has the title { strings.Join(l.MissingCards, ", ") }.</p>
 			}
-			<p class="small" role="status">{ itoa(len(l.Items)) } rulings match.</p>
+			<p class="small" role="status">{ itoa(len(l.Items)) } records match.</p>
 			<ol class="ruling-list" data-record-list>
 				for _, r := range l.Items {
 					<li>
@@ -233,14 +233,21 @@ templ cardImages(cs []CardRef) {
 }
 
 templ revisionBody(rev RevisionItem) {
-	if rev.Term {
-		<p class="ruling-q"><strong>{ rev.Question }</strong></p>
-	}
 	if rev.Body != "" {
-		<div class="ruling-body prose">
-			@templ.Raw(string(rev.Body))
+		// The record as its glossary entry shows it, in its own box apart
+		// from the notes and the status of the record.
+		<div class="entry entry-preview">
+			<div class="entry-head">
+				<span class="title">{ rev.EntryTitle }</span>
+				<span class={ "tag", kindClass(rev.EntryKind) }>{ rev.EntryKind }</span>
+			</div>
+			<div class="body prose">
+				@templ.Raw(string(rev.Body))
+				@cardImages(rev.Cards)
+			</div>
 		</div>
 	} else if rev.Term {
+		<p class="ruling-q"><strong>{ rev.Question }</strong></p>
 		<p class="ruling-a">{ rev.Answer }</p>
 	} else if rev.Question != "" {
 		<p class="ruling-q"><strong>Q:</strong> { rev.Question }</p>
@@ -258,9 +265,20 @@ templ revisionBody(rev RevisionItem) {
 			<dt>Date</dt>
 			<dd>{ rev.DateRaw }</dd>
 		}
-		if rev.AASource != "" && rev.Body == "" {
+		if len(rev.Sources) > 0 {
 			<dt>Source</dt>
-			<dd>{ rev.AASource }</dd>
+			<dd class="ruling-sources">
+				for i, src := range rev.Sources {
+					if i > 0 {
+						{ " • " }
+					}
+					if src.URL != "" {
+						<a href={ templ.SafeURL(src.URL) }>{ src.Text }</a>
+					} else {
+						{ src.Text }
+					}
+				}
+			</dd>
 		}
 		if rev.AAType != "" {
 			<dt>AA type</dt>
@@ -300,7 +318,9 @@ templ revisionBody(rev RevisionItem) {
 			}
 		</dd>
 	</dl>
-	@cardImages(rev.Cards)
+	if rev.Body == "" {
+		@cardImages(rev.Cards)
+	}
 }
 
 // GlossaryExportPage shows the source of each glossary page that differs

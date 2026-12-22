@@ -423,6 +423,8 @@ func (s *Server) current() *pages {
 // builtGlossary is one build of the glossary from the published rulings.
 type builtGlossary struct {
 	entries []content.Entry
+	// records are the records of the glossary titles (content.Records).
+	records map[string]content.Record
 	// sum is the hash of the rulings that it is built from.
 	sum [sha256.Size]byte
 }
@@ -482,8 +484,24 @@ func (s *Server) SetRulings(list []rulings.Ruling) {
 		return
 	}
 
-	s.built.Store(&builtGlossary{entries: entries, sum: sum})
+	s.built.Store(&builtGlossary{entries: entries, records: content.Records(list), sum: sum})
 	s.log.Info("built the glossary from the rulings", "entries", len(entries))
+}
+
+// names finds the cards of a ruling in snap, and the published records of
+// the glossary titles that its sources link.
+func (s *Server) names(snap *cards.Snapshot) web.Names {
+	n := web.Names{Cards: snap}
+
+	if g := s.built.Load(); g != nil && len(g.records) > 0 {
+		n.Record = func(title string) (content.Record, bool) {
+			rec, ok := g.records[rulings.NormTitle(title)]
+
+			return rec, ok
+		}
+	}
+
+	return n
 }
 
 // withRulebookTiming puts the timing chart of the rulebook in the place of

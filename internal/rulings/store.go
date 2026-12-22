@@ -78,8 +78,12 @@ type Filter struct {
 	Status string
 	// Cards are dataset card IDs. A ruling matches if it has one of them.
 	Cards []string
-	// Text matches the question or the answer, case ignored.
+	// Text matches the title or the text of a ruling, case ignored: the
+	// question, the answer, the AA pages and the rulebook heading.
 	Text string
+	// TextCards are the card IDs whose title has Text. A ruling with one of
+	// them matches Text too.
+	TextCards []string
 	// Unmatched picks only the rulings without a card.
 	Unmatched bool
 	// NotOnAA picks only the rulebook rules that have no Archon Arcana page.
@@ -665,7 +669,15 @@ func (s *Store) List(ctx context.Context, f Filter) ([]Ruling, error) {
 
 	if t := strings.TrimSpace(f.Text); t != "" {
 		p := arg("%" + likeEscape(t) + "%")
-		where = append(where, "(v.question ILIKE "+p+" OR v.answer ILIKE "+p+")")
+		match := "v.question ILIKE " + p + " OR v.answer ILIKE " + p +
+			" OR v.aa_pages ILIKE " + p + " OR coalesce(r.mbr_heading, '') ILIKE " + p
+
+		if len(f.TextCards) > 0 {
+			match += ` OR EXISTS (SELECT 1 FROM keyforge_learn.revision_cards c
+				WHERE c.revision_id = v.id AND c.card_id = ANY(` + arg(f.TextCards) + `))`
+		}
+
+		where = append(where, "("+match+")")
 	}
 
 	q := rulingQuery

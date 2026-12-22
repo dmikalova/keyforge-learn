@@ -1170,13 +1170,11 @@
   const kinds = [
     { id: "record", label: "Codex record", field: "Search the rulings" },
     { id: "rule", label: "Rulebook rule", field: "Search the rules" },
-    { id: "card", label: "Card", field: "Card title" },
     { id: "page", label: "Archon Arcana page", field: "Page title" },
     { id: "link", label: "Link", field: "Address (https://…)" },
     { id: "text", label: "Text", field: "Text" },
   ];
 
-  let cardNames = null;
   let seq = 0;
 
   const floatField = (id, label) => {
@@ -1257,8 +1255,6 @@
     const list = document.createElement("ul");
     list.className = "find-results";
     list.hidden = true;
-    const datalist = document.createElement("datalist");
-    datalist.id = id + "-cards";
 
     const actions = document.createElement("div");
     actions.className = "queue-actions";
@@ -1287,24 +1283,6 @@
       ok.hidden = k.id === "record" || k.id === "rule";
       list.hidden = true;
       list.replaceChildren();
-      if (k.id === "card") {
-        main.input.setAttribute("list", datalist.id);
-        cardNames ??= fetch(field.dataset.cardNames)
-          .then((r) => (r.ok ? r.json() : []))
-          .catch(() => []);
-        cardNames.then((names) => {
-          if (datalist.childElementCount > 0) return;
-          datalist.append(
-            ...names.map((n) => {
-              const o = document.createElement("option");
-              o.value = n;
-              return o;
-            }),
-          );
-        });
-      } else {
-        main.input.removeAttribute("list");
-      }
       main.input.focus();
     };
 
@@ -1339,7 +1317,6 @@
       const v = main.input.value.trim();
       if (!v) return main.input.focus();
       switch (kind.id) {
-        case "card":
         case "page":
           return push(`[[${v}]]`);
         case "link": {
@@ -1426,7 +1403,7 @@
     ok.addEventListener("click", build);
     cancel.addEventListener("click", () => open(false));
 
-    panel.append(kindBar, main.box, title.box, list, datalist, actions);
+    panel.append(kindBar, main.box, title.box, list, actions);
     root.append(chips, add, panel);
 
     // The label of the field names the add button, since the field hides.

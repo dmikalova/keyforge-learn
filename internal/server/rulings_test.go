@@ -644,14 +644,14 @@ func TestReviewAccess(t *testing.T) {
 			"/manage/review?kind=commentary",
 			token(t, priv, client.RoleCodexEditor),
 			http.StatusOK,
-			"0 rulings match",
+			"0 records match",
 		},
 		{
 			"rule not on archon arcana",
 			"/manage/review?notaa=1",
 			token(t, priv, client.RoleCodexEditor),
 			http.StatusOK,
-			"0 rulings match",
+			"0 records match",
 		},
 		{
 			"card missing",

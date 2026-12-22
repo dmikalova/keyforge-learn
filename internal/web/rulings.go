@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"html/template"
 	"net/url"
 	"slices"
@@ -753,6 +754,11 @@ type RevisionItem struct {
 	// Term is a glossary rule: the question is the name of the rule and
 	// the answer is its definition, not a question and an answer.
 	Term bool
+	// EntryTitle and EntryKind are the title and the kind of the glossary
+	// entry of the revision.
+	EntryTitle, EntryKind string
+	// Sources are the sources as they are saved.
+	Sources []SourceItem
 }
 
 // ReviewList is the list page of the review.
@@ -814,9 +820,25 @@ func (c RulingCounts) Total(kind string) int {
 	return n
 }
 
-// NewRulingItem makes the view of a ruling. snap names the cards; a nil
-// snap shows the card IDs.
-func NewRulingItem(r rulings.Ruling, snap *cards.Snapshot) RulingItem {
+// Names finds what a ruling names: the cards in the card dataset, and the
+// records of the glossary titles that its sources link.
+type Names struct {
+	// Cards is the card dataset. A nil Cards shows the card IDs.
+	Cards *cards.Snapshot
+	// Record gives the record of a glossary title. A nil Record finds none.
+	Record func(title string) (content.Record, bool)
+}
+
+func (n Names) record(title string) (content.Record, bool) {
+	if n.Record == nil {
+		return content.Record{}, false
+	}
+
+	return n.Record(title)
+}
+
+// NewRulingItem makes the view of a ruling.
+func NewRulingItem(r rulings.Ruling, names Names) RulingItem {
 	return RulingItem{
 		Approvers: r.Approvers,
 		ID:        r.ID,
@@ -826,7 +848,7 @@ func NewRulingItem(r rulings.Ruling, snap *cards.Snapshot) RulingItem {
 		ImportKey: r.ImportKey,
 		Revisions: r.Revisions,
 		Editors:   r.Editors,
-		Latest:    revItem(r.Latest, r.Kind, snap),
+		Latest:    revItem(r.Latest, r.Kind, names),
 		Origin:    newOriginItem(r.Origin, r.Latest.Answer),
 		Proposal:  r.Proposal(),
 		Base:      r.Base,
@@ -925,12 +947,12 @@ func NewHistory(
 	revs []rulings.Revision,
 	reviews []rulings.Review,
 	dups []rulings.Ruling,
-	snap *cards.Snapshot,
+	names Names,
 ) []HistoryEntry {
 	out := make([]HistoryEntry, 0, len(revs)+len(dups))
 
 	for i, v := range revs {
-		e := HistoryEntry{Rev: revItem(v, ru.Kind, snap), at: v.CreatedAt}
+		e := HistoryEntry{Rev: revItem(v, ru.Kind, names), at: v.CreatedAt}
 
 		if i+1 < len(revs) {
 			prev := revs[i+1]
@@ -956,7 +978,7 @@ func NewHistory(
 		d := &dups[i]
 
 		out = append(out, HistoryEntry{
-			Rev:       revItem(d.Latest, d.Kind, snap),
+			Rev:       revItem(d.Latest, d.Kind, names),
 			Duplicate: d.ID,
 			at:        d.UpdatedAt,
 		})
@@ -1017,8 +1039,17 @@ func termItem(it RevisionItem, kind string) RevisionItem {
 
 // revItem is the view of a revision of a ruling of the kind, with its text
 // rendered as the Codex glossary shows it.
-func revItem(v rulings.Revision, kind string, snap *cards.Snapshot) RevisionItem {
-	it := termItem(NewRevisionItem(v, snap), kind)
+func revItem(v rulings.Revision, kind string, names Names) RevisionItem {
+	it := termItem(NewRevisionItem(v, names.Cards), kind)
+
+	card := ""
+	if len(it.Cards) > 0 {
+		card = it.Cards[0].Title
+	}
+
+	it.EntryTitle = content.EntryTitle(kind, v.Content, card)
+	it.EntryKind = content.EntryKind(kind, card != "")
+	it.Sources = sourceItems(v.AASource, names)
 
 	// The term of a rule is the title of its entry, not a part of the body.
 	c := v.Content
@@ -1026,36 +1057,85 @@ func revItem(v rulings.Revision, kind string, snap *cards.Snapshot) RevisionItem
 		c.Question = ""
 	}
 
-	if h, err := content.RulingHTML(kind, c, glossaryCards(snap)); err == nil {
+	if h, err := content.RulingHTML(kind, c, glossaryCards(names)); err == nil {
 		it.Body = h
 	}
 
 	return it
 }
 
-// glossaryCards finds the cards of a ruling in the snapshot.
-func glossaryCards(snap *cards.Snapshot) content.Cards {
-	if snap == nil {
-		return content.Cards{}
+// SourceItem is one source of a revision as it is saved: the import key of
+// a record, a page of Archon Arcana, a URL or text.
+type SourceItem struct {
+	Text, URL string
+}
+
+// sourceItems are the sources of RulesSource wikitext. A page link to a
+// glossary title opens its record; another page opens Archon Arcana.
+func sourceItems(wiki string, names Names) []SourceItem {
+	refs := rulings.SourceRefs(wiki)
+	out := make([]SourceItem, 0, len(refs))
+
+	for _, r := range refs {
+		switch {
+		case r.Page != "":
+			if rec, ok := names.record(r.Page); ok {
+				out = append(
+					out,
+					SourceItem{Text: cmp.Or(rec.Key, "[["+r.Page+"]]"), URL: RulingURL(rec.ID)},
+				)
+			} else {
+				out = append(
+					out,
+					SourceItem{Text: "[[" + r.Page + "]]", URL: rulings.WikiURL(r.Page)},
+				)
+			}
+		case r.URL != "":
+			out = append(out, SourceItem{Text: r.URL, URL: r.URL})
+		default:
+			out = append(out, SourceItem{Text: r.Text})
+		}
 	}
 
-	return content.Cards{
-		Card: func(id string) (string, string, bool) {
-			c, ok := snap.Card(id)
-			if !ok {
-				return "", "", false
-			}
+	return out
+}
 
-			return c.Title, c.Image(""), true
-		},
-		ID: func(title string) string {
-			if ids := snap.IDsByTitle(title); len(ids) > 0 {
-				return ids[0]
+// glossaryCards finds the cards and the records that a ruling names.
+func glossaryCards(names Names) content.Cards {
+	var out content.Cards
+
+	if names.Record != nil {
+		out.Record = func(title string) string {
+			if rec, ok := names.Record(title); ok {
+				return RulingURL(rec.ID)
 			}
 
 			return ""
-		},
+		}
 	}
+
+	snap := names.Cards
+	if snap == nil {
+		return out
+	}
+
+	out.Card = func(id string) (string, string, bool) {
+		c, ok := snap.Card(id)
+		if !ok {
+			return "", "", false
+		}
+
+		return c.Title, c.Image(""), true
+	}
+	out.ID = func(title string) string {
+		if ids := snap.IDsByTitle(title); len(ids) > 0 {
+			return ids[0]
+		}
+
+		return ""
+	}
+
+	return out
 }
 
 func questionLabel(kind string) string {

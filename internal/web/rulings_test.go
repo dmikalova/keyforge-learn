@@ -20,7 +20,7 @@ func TestRulingItemEdit(t *testing.T) {
 		First: rulings.ChangeImport, Base: 1, BaseAnswer: "It steals 1 Æmber.",
 		Latest: rulings.Revision{Number: 2, Change: rulings.ChangeWording,
 			Content: rulings.Content{Answer: "It steals 2 Æmber."}},
-	}, nil)
+	}, Names{})
 
 	if r.Label() != "Edit Commentary" || !r.Changes() ||
 		!strings.Contains(r.Why(), "the Archon Arcana text (revision 1)") {
@@ -42,7 +42,7 @@ func TestRulingItemEdit(t *testing.T) {
 			Latest: rulings.Revision{Change: rulings.ChangeDuplicate, Note: "Same as this one.",
 				Content: rulings.Content{Answer: "It takes 2 Æmber."}},
 		},
-	}, nil)
+	}, Names{})
 
 	if len(h) != 3 || h[0].Duplicate != "d1" {
 		t.Fatalf("the duplicate is not first: %+v", h)
@@ -76,7 +76,7 @@ func TestRulingItemEdit(t *testing.T) {
 	n := NewRulingItem(rulings.Ruling{
 		Kind: rulings.KindRuling, Status: rulings.StatusDraft, Revisions: 1,
 		First: rulings.ChangeNew, Latest: rulings.Revision{Number: 1, Change: rulings.ChangeNew},
-	}, nil)
+	}, Names{})
 	if n.Label() != "New FFG Ruling" || n.Changes() {
 		t.Errorf("new item %q %v", n.Label(), n.Changes())
 	}
@@ -114,7 +114,7 @@ func TestRulingDetailEditorStep(t *testing.T) {
 		ID: "r1", Kind: rulings.KindCommentary, Status: rulings.StatusInReview, Revisions: 1,
 		First:  rulings.ChangeNew,
 		Latest: rulings.Revision{Number: 1, Change: rulings.ChangeNew},
-	}, nil)
+	}, Names{})
 	v := RulingView{
 		Item: item, Editable: true, Endable: true,
 		Step:     rulings.Step{Role: rulings.RoleEditor, Approvals: 2},

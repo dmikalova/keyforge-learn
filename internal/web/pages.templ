@@ -149,7 +149,7 @@ templ GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) {
 						<div class="body prose">
 							@templ.Raw(string(e.HTML))
 							@entryCards(e.Cards)
-							<p class="permalink"><a href={ templ.SafeURL("#" + e.ID) }>Link to this entry</a></p>
+							<p class="permalink"><a href={ templ.SafeURL("#" + e.ID) }>Link to this record 🔗</a></p>
 						</div>
 					</details>
 				}

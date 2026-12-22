@@ -777,6 +777,33 @@ ol.steps li::before {
   padding-top: 0.75rem;
 }
 
+/* A record shows its glossary entry in the same box, always open. */
+.entry-preview {
+  margin-block: 0.75rem;
+  border-color: var(--outline);
+}
+
+.entry-preview .entry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+}
+
+.entry-preview .title {
+  flex: 1;
+}
+
+.entry-preview .body > :first-child {
+  margin-top: 0;
+}
+
+.entry-preview .body {
+  padding-left: 1rem;
+}
+
 /* A link in an entry is a tap target of 24px or more (WCAG 2.5.8). The
    padding makes the box taller and does not move the lines. */
 .entry .body a {

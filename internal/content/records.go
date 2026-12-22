@@ -1,0 +1,87 @@
+package content
+
+import (
+	"cmp"
+
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
+)
+
+// Record is a ruling that a glossary title names.
+type Record struct {
+	ID, Key string
+}
+
+// Records maps each glossary title of the rulings, in rulings.NormTitle
+// form, to its ruling: a rule by its term, its term without "(X)" and its
+// rulebook heading, then the timing chart and the quick answers. The first
+// ruling of a title wins, as the links of the glossary do.
+func Records(list []rulings.Ruling) map[string]Record {
+	out := map[string]Record{}
+
+	add := func(title string, r *rulings.Ruling) {
+		k := rulings.NormTitle(title)
+		if _, ok := out[k]; k != "" && !ok {
+			out[k] = Record{ID: r.ID, Key: r.ImportKey}
+		}
+	}
+
+	for _, kind := range []string{rulings.KindRule, rulings.KindTiming, rulings.KindQuick} {
+		for i := range list {
+			r := &list[i]
+			if r.Kind != kind {
+				continue
+			}
+
+			q := rulings.Plain(r.Latest.Question)
+
+			switch kind {
+			case rulings.KindTiming:
+				add(rulings.TimingChart, r)
+			case rulings.KindRule:
+				add(q, r)
+				add(withoutParens(q), r)
+				add(r.MBRHeading, r)
+			default:
+				add(q, r)
+			}
+		}
+	}
+
+	return out
+}
+
+// EntryKind is the glossary kind of a ruling of the kind: a FAQ or an FFG
+// ruling with a card is a card FAQ.
+func EntryKind(kind string, card bool) string {
+	switch kind {
+	case rulings.KindRule:
+		return KindRule
+	case rulings.KindTiming:
+		return KindTiming
+	case rulings.KindQuick:
+		return KindQuick
+	case rulings.KindCommentary:
+		return KindCommentary
+	}
+
+	if card {
+		return KindCardFAQ
+	}
+
+	return KindFAQ
+}
+
+// EntryTitle is the title of the glossary entry of one ruling: the term of
+// a rule, the timing chart, the first card, or the start of the question.
+func EntryTitle(kind string, c rulings.Content, card string) string {
+	q := rulings.Plain(c.Question)
+
+	switch kind {
+	case rulings.KindRule, rulings.KindQuick:
+		return q
+	case rulings.KindTiming:
+		return rulings.TimingChart
+	}
+
+	return cmp.Or(card, shortText(q), shortText(rulings.Plain(c.Answer)))
+}
