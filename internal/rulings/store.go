@@ -33,6 +33,9 @@ type Ruling struct {
 	// MBRHeading and MBRSection place the ruling in the master rulebook.
 	MBRHeading string
 	MBRSection string
+	// EntryTitle is the title of the glossary entry of a commentary, or
+	// empty for the first card.
+	EntryTitle string
 	// First is the change of the first revision: ChangeNew for a proposal,
 	// ChangeImport for a ruling from Archon Arcana.
 	First string
@@ -131,6 +134,16 @@ type Store struct {
 // Open connects to Postgres. The transaction pooler does not keep prepared
 // statements, so the pool uses the simple protocol.
 func Open(ctx context.Context, url string) (*Store, error) {
+	return open(ctx, url, false)
+}
+
+// OpenReadOnly connects like Open, but each transaction is read-only, so a
+// dry run cannot write.
+func OpenReadOnly(ctx context.Context, url string) (*Store, error) {
+	return open(ctx, url, true)
+}
+
+func open(ctx context.Context, url string, readOnly bool) (*Store, error) {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return nil, errors.New("parse the database URL")
@@ -138,6 +151,15 @@ func Open(ctx context.Context, url string) (*Store, error) {
 
 	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
 	cfg.MaxConns = 4
+
+	// The Supabase pooler ignores the options of the URL, so set it per
+	// connection.
+	if readOnly {
+		cfg.AfterConnect = func(ctx context.Context, c *pgx.Conn) error {
+			_, err := c.Exec(ctx, "SET default_transaction_read_only = on")
+			return err
+		}
+	}
 
 	db, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
@@ -562,7 +584,7 @@ func lastImported(ctx context.Context, tx pgx.Tx, rulingID string) (Revision, er
 
 // rulingQuery reads each ruling with its newest revision.
 const rulingQuery = `SELECT r.id, r.kind, r.authority, r.status, coalesce(r.import_key, ''),
-	r.updated_at, r.origin_title, r.origin_url, r.origin_text,
+	r.updated_at, r.origin_title, r.origin_url, r.origin_text, r.entry_title,
 	(SELECT count(*) FROM keyforge_learn.ruling_revisions n WHERE n.ruling_id = r.id),
 	ARRAY(SELECT DISTINCT ` + authorName + `
 	      FROM keyforge_learn.ruling_revisions v
@@ -587,7 +609,8 @@ func scanRuling(row pgx.Row) (Ruling, error) {
 	v, err := scanRevision(row,
 		[]any{
 			&r.ID, &r.Kind, &r.Authority, &r.Status, &r.ImportKey, &r.UpdatedAt,
-			&r.Origin.Title, &r.Origin.URL, &r.Origin.Text, &r.Revisions, &r.Editors,
+			&r.Origin.Title, &r.Origin.URL, &r.Origin.Text, &r.EntryTitle, &r.Revisions,
+			&r.Editors,
 		},
 		&r.First, &r.Base, &r.BaseQuestion, &r.BaseAnswer, &r.Approvers)
 	if err != nil {

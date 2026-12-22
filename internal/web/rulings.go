@@ -856,7 +856,7 @@ func NewRulingItem(r rulings.Ruling, names Names) RulingItem {
 		ImportKey: r.ImportKey,
 		Revisions: r.Revisions,
 		Editors:   r.Editors,
-		Latest:    revItem(r.Latest, r.Kind, names),
+		Latest:    revItem(r.Latest, r.Kind, r.EntryTitle, names),
 		Origin:    newOriginItem(r.Origin, r.Latest.Answer),
 		Proposal:  r.Proposal(),
 		Base:      r.Base,
@@ -960,7 +960,7 @@ func NewHistory(
 	out := make([]HistoryEntry, 0, len(revs)+len(dups))
 
 	for i, v := range revs {
-		e := HistoryEntry{Rev: revItem(v, ru.Kind, names), at: v.CreatedAt}
+		e := HistoryEntry{Rev: revItem(v, ru.Kind, ru.EntryTitle, names), at: v.CreatedAt}
 
 		if i+1 < len(revs) {
 			prev := revs[i+1]
@@ -986,7 +986,7 @@ func NewHistory(
 		d := &dups[i]
 
 		out = append(out, HistoryEntry{
-			Rev:       revItem(d.Latest, d.Kind, names),
+			Rev:       revItem(d.Latest, d.Kind, d.EntryTitle, names),
 			Duplicate: d.ID,
 			at:        d.UpdatedAt,
 		})
@@ -1046,8 +1046,9 @@ func termItem(it RevisionItem, kind string) RevisionItem {
 }
 
 // revItem is the view of a revision of a ruling of the kind, with its text
-// rendered as the Codex glossary shows it.
-func revItem(v rulings.Revision, kind string, names Names) RevisionItem {
+// rendered as the Codex glossary shows it. title is the entry title of the
+// ruling, or empty.
+func revItem(v rulings.Revision, kind, title string, names Names) RevisionItem {
 	it := termItem(NewRevisionItem(v, names.Cards), kind)
 
 	card := ""
@@ -1055,7 +1056,7 @@ func revItem(v rulings.Revision, kind string, names Names) RevisionItem {
 		card = it.Cards[0].Title
 	}
 
-	it.EntryTitle = content.EntryTitle(kind, v.Content, card)
+	it.EntryTitle = content.EntryTitle(kind, v.Content, cmp.Or(title, card))
 	it.EntryKind = content.EntryKind(kind, card != "")
 	it.Sources = sourceItems(v.AASource, names)
 

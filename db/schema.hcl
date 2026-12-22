@@ -83,6 +83,15 @@ table "rulings" {
     default = ""
   }
 
+  // The title of the glossary entry of a commentary, such as "Most Powerful"
+  // for a commentary on that rule. Empty uses the first card. The import
+  // never changes it. Only learn uses it.
+  column "entry_title" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
   column "created_at" {
     type    = timestamptz
     null    = false

@@ -24,18 +24,19 @@ stub in `accountStubs` for a new live URL of a page.
 
 ## Package layout
 
-| Path                   | Role                                                      |
-| ---------------------- | --------------------------------------------------------- |
-| `cmd/keyforge-learn`   | The Cloud Run entrypoint: load the content, serve         |
-| `cmd/rulings-import`   | The import of the Archon Arcana rulings into Postgres     |
-| `cmd/ruling-overwrite` | New text for the drafts that no person edited or reviewed |
-| `internal/content`     | The guide chapters, the rulebook, the glossary, reference |
-| `internal/cards`       | The card dataset loader, for the card images              |
-| `internal/rulings`     | The rulings: the AA import, the card match and the store  |
-| `internal/server`      | The routes                                                |
-| `internal/web`         | templ pages, view models and the embedded static files    |
-| `db/schema.hcl`        | The Atlas schema of the rulings, which CI applies         |
-| `uicheck`              | The browser checks of `mage ui:check` (its own Go module) |
+| Path                    | Role                                                      |
+| ----------------------- | --------------------------------------------------------- |
+| `cmd/keyforge-learn`    | The Cloud Run entrypoint: load the content, serve         |
+| `cmd/rulings-import`    | The import of the Archon Arcana rulings into Postgres     |
+| `cmd/ruling-overwrite`  | New text for the drafts that no person edited or reviewed |
+| `cmd/commentary-titles` | The rule as the glossary title of a general commentary    |
+| `internal/content`      | The guide chapters, the rulebook, the glossary, reference |
+| `internal/cards`        | The card dataset loader, for the card images              |
+| `internal/rulings`      | The rulings: the AA import, the card match and the store  |
+| `internal/server`       | The routes                                                |
+| `internal/web`          | templ pages, view models and the embedded static files    |
+| `db/schema.hcl`         | The Atlas schema of the rulings, which CI applies         |
+| `uicheck`               | The browser checks of `mage ui:check` (its own Go module) |
 
 ## Rules
 
@@ -115,6 +116,12 @@ stub in `accountStubs` for a new live URL of a page.
   `edited` is true. Each edit is a new revision, or with `replace` takes the
   place of the author's own unreviewed edit. Without `-write` it only checks
   the file.
+- **Title a general commentary with `cmd/commentary-titles`.** A commentary
+  whose source cites one glossary rule, and whose text is not about one of
+  its cards, gets the rule as its glossary title (`rulings.entry_title`).
+  The command writes a Markdown preview with the reason for each record.
+  Without `-write` it connects read-only. The import never changes the
+  title.
 - **A merge as an edit keeps the question.** The text of the duplicate goes
   to the original. An empty question or answer of the duplicate keeps the
   one of the original. The cards and the sources merge when their

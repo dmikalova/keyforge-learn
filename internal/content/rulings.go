@@ -262,7 +262,7 @@ func groupRulings(list []rulings.Ruling, cardTitle func(id string) string) []*gl
 		case rulings.KindErrata:
 			add("", q, KindErrata, rulings.NormTitle(q), r)
 		case rulings.KindCommentary:
-			c := firstCard(r)
+			c := cmp.Or(r.EntryTitle, firstCard(r))
 			if c == "" {
 				add("", q, KindCommentary, rulings.NormTitle(q), r)
 			} else {
