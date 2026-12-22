@@ -1684,3 +1684,26 @@
     true,
   );
 })();
+
+// The manager keys: n shows the next ruling of the review queue. In the
+// queue it puts the shown ruling off, as the Later button does. e opens
+// the edit form. mklv-ui skips the keys while the reader types or a dialog
+// is open.
+document.addEventListener("DOMContentLoaded", () => {
+  "use strict";
+
+  const keys = globalThis.mklvUI?.keys;
+  if (!keys || !location.pathname.startsWith("/manage")) return;
+
+  keys.n = () => {
+    const later = document.querySelector('.queue-form button[value="skip"]');
+    if (location.pathname === "/manage/queue" && later) later.click();
+    else location.href = "/manage/queue";
+  };
+  keys.e = () => {
+    const edit = document.querySelector('button[data-reveal="edit-form"]');
+    if (!edit) return;
+    if (edit.getAttribute("aria-expanded") !== "true") edit.click();
+    document.querySelector("#edit-form textarea, #edit-form input:not([type=hidden])")?.focus();
+  };
+});

@@ -217,14 +217,14 @@ func OverviewPage(v PageView, o OverviewView) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\">proposal queue</a>. A draft needs ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\">review queue</a>. A draft needs ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var15 string
 				templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.JoinStringErrs(judgeApprovals)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `overview.templ`, Line: 38, Col: 151}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `overview.templ`, Line: 38, Col: 149}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var15))
 				if templ_7745c5c3_Err != nil {
@@ -256,7 +256,7 @@ func OverviewPage(v PageView, o OverviewView) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\">timing chart</a> is one document, not a list of rulings. A judge suggests an edit of the whole text. A timing chart editor publishes or rejects each suggestion. The published text goes to learn.keyforge.cards and, through its export, to Archon Arcana.</p><h2>Agentic proposals</h2><p>An agent can write proposals, such as wording fixes after a rulebook update. They wait in their own part of the proposal queue, and only an agentic reviewer sees them. A promoted proposal becomes a normal proposal under the name of the person who promoted it, and goes through the same workflow.</p><h2>Archon Arcana</h2><p>The <a href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\">timing chart</a> is one document, not a list of rulings. A judge suggests an edit of the whole text. A timing chart editor publishes or rejects each suggestion. The published text goes to learn.keyforge.cards and, through its export, to Archon Arcana.</p><h2>Agentic proposals</h2><p>An agent can write proposals, such as wording fixes after a rulebook update. They wait in their own part of the review queue, and only an agentic reviewer sees them. A promoted proposal becomes a normal proposal under the name of the person who promoted it, and goes through the same workflow.</p><h2>Archon Arcana</h2><p>The <a href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

@@ -69,3 +69,24 @@ func TestSameIgnoresFileLinks(t *testing.T) {
 		t.Errorf("the export does not link the file: %q", got)
 	}
 }
+
+func TestSourceMarkdownPageLinks(t *testing.T) {
+	t.Parallel()
+
+	link := func(page string) string {
+		if page == "Timing Chart" {
+			return "#timing-chart"
+		}
+
+		return ""
+	}
+	got := SourceMarkdown(
+		"[[Crucible_Cast#Episode_4|Crucible Cast 4]]•[[Timing_Chart#Forge|Forge]]",
+		link,
+	)
+	want := "[Crucible Cast 4 ↗](" + aaBase + "wiki/Crucible_Cast#Episode_4) • [Forge](#timing-chart)"
+
+	if got != want {
+		t.Errorf("SourceMarkdown =\n%q\nwant\n%q", got, want)
+	}
+}

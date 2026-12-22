@@ -83,6 +83,17 @@ func WikiURL(title string) string {
 	return aaBase + "wiki/" + url.PathEscape(strings.ReplaceAll(title, " ", "_"))
 }
 
+// PageURL is the address of a wiki link target, which can name a section,
+// such as "Crucible_Cast#Episode_4".
+func PageURL(target string) string {
+	page, section, ok := strings.Cut(target, "#")
+	if !ok {
+		return WikiURL(page)
+	}
+
+	return WikiURL(page) + "#" + url.PathEscape(strings.ReplaceAll(section, " ", "_"))
+}
+
 // RawURL is the address of the wikitext of the page. The wiki host lets a
 // script read it.
 func (p AAPage) RawURL() string { return p.URL() + "?action=raw" }

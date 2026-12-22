@@ -8,7 +8,7 @@ templ QueuePage(v PageView, q QueueView) {
 	@page(v) {
 		@codexNav(q.Tabs, NavQueue) {
 			<div class="review">
-			<h1>Proposal queue</h1>
+			<h1>Review queue</h1>
 			if q.Reviewer {
 				@notices(q.Error, q.Done)
 				if q.Done != "" && rulings.IsUUID(q.Last) {
@@ -19,6 +19,9 @@ templ QueuePage(v PageView, q QueueView) {
 				} else {
 					<p class="small muted">
 						{ waitingText(q.Waiting) } Rulings that are further along come first, then edits, then new proposals. Rulings that you put off come last.
+					</p>
+					<p class="queue-links">
+						<a class="button" href={ templ.SafeURL(RulingURL(q.Ruling.Item.ID)) }>Open the review page of this ruling</a>
 					</p>
 					@rulingDetail(q.Ruling, "queue")
 				}
@@ -77,7 +80,7 @@ templ verdictForm(r RulingView, role, from string) {
 		<div class="queue-actions" data-reveal-group>
 			<button type="submit" class="button primary" name="verdict" value="approve">{ approveLabel(r.Item, r.Step.Approvals) }</button>
 			<button type="submit" class="button" name="verdict" value="changes">Ask for changes</button>
-			<button type="submit" class="button" name="verdict" value="skip" title="Move this ruling to the back of your queue">Later</button>
+			<button type="submit" class="button" name="verdict" value="skip" title="Move this ruling to the back of your queue (n)" aria-keyshortcuts="n">Later</button>
 			@toolOpeners(r)
 		</div>
 	</form>
@@ -88,7 +91,7 @@ templ verdictForm(r RulingView, role, from string) {
 // after an error of it.
 templ toolOpeners(r RulingView) {
 	if r.Editable {
-		<button type="button" class="button" data-reveal="edit-form" aria-controls="edit-form" aria-expanded={ boolText(r.EditOpen) }>{ r.Item.EditLabel() }</button>
+		<button type="button" class="button" data-reveal="edit-form" aria-controls="edit-form" aria-expanded={ boolText(r.EditOpen) } title="Edit (e)" aria-keyshortcuts="e">{ r.Item.EditLabel() }</button>
 	}
 	if r.Flaggable {
 		<button type="button" class="button" data-reveal="flag-form" aria-controls="flag-form" aria-expanded="false">Bring up for review</button>

@@ -22,13 +22,17 @@ func TestSourceItems(t *testing.T) {
 	const id = "8b7ec25c-cce8-4fa7-a2f3-42411dfa09dc"
 
 	got := sourceItems("[[Upgrades]]•[[Elusive]]•[https://x.example/34 Issue #34]•Rulebook•"+
-		rulings.RecordSource(id, "Reverse Time FAQ"), names)
+		rulings.RecordSource(
+			id,
+			"Reverse Time FAQ",
+		)+"•[[Crucible_Cast#Episode_4|Crucible Cast 4]]", names)
 	want := []SourceItem{
 		{Text: "mrb-glossary:Upgrades", URL: RulingURL("u1")},
-		{Text: "[[Elusive]]", URL: rulings.WikiURL("Elusive")},
+		{Text: "Elusive ↗", URL: rulings.WikiURL("Elusive")},
 		{Text: "https://x.example/34", URL: "https://x.example/34"},
 		{Text: "Rulebook"},
 		{Text: "Reverse Time FAQ", URL: RulingURL(id)},
+		{Text: "Crucible Cast 4 ↗", URL: rulings.WikiURL("Crucible_Cast") + "#Episode_4"},
 	}
 
 	if !slices.Equal(got, want) {

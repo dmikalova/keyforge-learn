@@ -1113,7 +1113,7 @@ func sourceItems(wiki string, names Names) []SourceItem {
 			} else {
 				out = append(
 					out,
-					SourceItem{Text: "[[" + r.Page + "]]", URL: rulings.WikiURL(r.Page)},
+					SourceItem{Text: r.Text + " ↗", URL: rulings.PageURL(r.Page)},
 				)
 			}
 		case r.URL != "":

@@ -72,7 +72,7 @@ func TestAgenticPage(t *testing.T) {
 
 	for _, want := range []string{
 		`id="agentic"`, "rulebook v18.5", "ARCHON POWER", "Definition", "<ins>New", "Promote",
-		">Proposal queue<",
+		">Review queue<",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("queue %d lacks %q", rec.Code, want)

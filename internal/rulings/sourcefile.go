@@ -119,7 +119,9 @@ func FileLinks(wiki string) string {
 
 // SourceMarkdown writes RulesSource as Markdown, as Markdown does, but a
 // file with a copy becomes a thumbnail that links the full file, and a
-// file without a copy links its Archon Arcana page.
+// file without a copy links its Archon Arcana page. A link to a page that
+// has no Codex record links the Archon Arcana page, such as an episode of
+// Crucible Cast.
 func SourceMarkdown(wiki string, link func(page string) string) string {
 	parts := splitSources(wiki)
 	out := make([]string, 0, len(parts))
@@ -132,6 +134,8 @@ func SourceMarkdown(wiki string, link func(page string) string) string {
 			out = append(out, "[!["+f.Name+"]("+f.Thumb+")]("+f.Full+")")
 		case ok:
 			out = append(out, "["+f.Name+"]("+f.AA+")")
+		case pageLink(p):
+			out = append(out, sourcePageLink(p, link))
 		default:
 			if s := strings.TrimSpace(Markdown(p, link)); s != "" {
 				out = append(out, s)
@@ -140,4 +144,30 @@ func SourceMarkdown(wiki string, link func(page string) string) string {
 	}
 
 	return strings.Join(out, " • ")
+}
+
+// pageLink reports whether a source is one wiki link to a page.
+func pageLink(p string) bool {
+	m := wikiLink.FindStringSubmatch(p)
+
+	return m != nil && m[0] == p && !strings.HasPrefix(m[1], RecordPrefix)
+}
+
+// sourcePageLink writes a wiki link source as a Markdown link: to the Codex
+// target that link gives for the page, or else to Archon Arcana.
+func sourcePageLink(p string, link func(page string) string) string {
+	m := wikiLink.FindStringSubmatch(p)
+	target := strings.TrimSpace(m[1])
+	text := strings.TrimSpace(m[2])
+
+	page, _, _ := strings.Cut(target, "#")
+	if text == "" {
+		text = strings.ReplaceAll(target, "_", " ")
+	}
+
+	if to := link(strings.ReplaceAll(page, "_", " ")); to != "" {
+		return "[" + text + "](" + to + ")"
+	}
+
+	return "[" + text + " ↗](" + PageURL(target) + ")"
 }

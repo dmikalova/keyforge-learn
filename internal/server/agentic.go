@@ -19,7 +19,7 @@ type Agentics interface {
 }
 
 // agenticRoutes adds the forms of the agentic proposals for the agentic
-// role. The proposals show in the proposal queue.
+// role. The proposals show in the review queue.
 func (s *Server) agenticRoutes(mux *http.ServeMux) {
 	store := s.agentics
 	if store == nil {
@@ -38,7 +38,7 @@ func (s *Server) agenticRoutes(mux *http.ServeMux) {
 	mux.Handle("POST "+web.AgenticPath+"/{id}/discard", sameSite(guard(s.agenticDiscard)))
 }
 
-// agenticView is the agentic part of the proposal queue for the agentic
+// agenticView is the agentic part of the review queue for the agentic
 // role, or nil for another reader.
 func (s *Server) agenticView(r *http.Request) (*web.AgenticView, error) {
 	if s.agentics == nil || !client.UserFrom(r.Context()).HasRole(client.RoleCodexJudgeAgentic) {
@@ -68,7 +68,7 @@ func (s *Server) agenticDiscard(w http.ResponseWriter, r *http.Request, store Ag
 	s.agenticBack(w, r, "discarded", err)
 }
 
-// agenticBack sends the reader back to the proposal queue with the result.
+// agenticBack sends the reader back to the review queue with the result.
 func (s *Server) agenticBack(w http.ResponseWriter, r *http.Request, done string, err error) {
 	q := "?agentic_done=" + done
 

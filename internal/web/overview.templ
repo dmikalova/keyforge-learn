@@ -35,7 +35,7 @@ templ OverviewPage(v PageView, o OverviewView) {
 						<strong>Write the wording.</strong> Anyone who can propose writes the question and the answer. The first wording makes the proposal a draft. Each change of the wording is a new revision, and the history keeps all of them.
 					</li>
 					<li>
-						<strong>Approve.</strong> Judges review the drafts in the <a href={ templ.SafeURL(QueuePath) }>proposal queue</a>. A draft needs { judgeApprovals } judge approvals of its newest revision. A new revision needs new approvals. A request for changes takes the draft out of the queue until somebody writes a new revision.
+						<strong>Approve.</strong> Judges review the drafts in the <a href={ templ.SafeURL(QueuePath) }>review queue</a>. A draft needs { judgeApprovals } judge approvals of its newest revision. A new revision needs new approvals. A request for changes takes the draft out of the queue until somebody writes a new revision.
 					</li>
 					<li>
 						<strong>Publish.</strong> The last judge approval publishes the draft.
@@ -57,7 +57,7 @@ templ OverviewPage(v PageView, o OverviewView) {
 				</p>
 				<h2>Agentic proposals</h2>
 				<p>
-					An agent can write proposals, such as wording fixes after a rulebook update. They wait in their own part of the proposal queue, and only an agentic reviewer sees them. A promoted proposal becomes a normal proposal under the name of the person who promoted it, and goes through the same workflow.
+					An agent can write proposals, such as wording fixes after a rulebook update. They wait in their own part of the review queue, and only an agentic reviewer sees them. A promoted proposal becomes a normal proposal under the name of the person who promoted it, and goes through the same workflow.
 				</p>
 				<h2>Archon Arcana</h2>
 				<p>

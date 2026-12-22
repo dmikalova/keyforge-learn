@@ -88,7 +88,7 @@ var (
 	)
 	// exportRoles open the export pages: what waits to sync to Archon Arcana.
 	exportRoles = []string{client.RoleCodexEditor}
-	// queueRoles open the proposal queue: the reviewers get the next ruling,
+	// queueRoles open the review queue: the reviewers get the next ruling,
 	// and the agentic role the agentic proposals.
 	queueRoles = append(slices.Clone(reviewRoles), client.RoleCodexJudgeAgentic)
 )
@@ -348,7 +348,7 @@ func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	v := s.view(r, "Proposal queue", "The next KeyForge ruling to review.", "")
+	v := s.view(r, "Review queue", "The next KeyForge ruling to review.", "")
 	s.renderPrivate(w, r, web.QueuePage(v, q))
 }
 

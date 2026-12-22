@@ -13,7 +13,7 @@ import (
 )
 
 // agenticSection lists the open agentic proposals by review, in the
-// proposal queue. Only the agentic role sees them, until a promotion sends
+// review queue. Only the agentic role sees them, until a promotion sends
 // one to the reviewers.
 func agenticSection(a AgenticView) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {

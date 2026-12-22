@@ -169,7 +169,7 @@ stub in `accountStubs` for a new live URL of a page.
   empty document.
 - **Keep agentic ruling proposals in `agentic_proposals`.** No other
   ruling query reads that table, so the list, the queue, Discord and the bot
-  never see them. They show in the proposal queue for the `codex-judge-agentic`
+  never see them. They show in the review queue for the `codex-judge-agentic`
   role. A promotion writes a normal proposal as the
   promoter. See [docs/agentic-reviews.md](docs/agentic-reviews.md).
 - **Read Archon Arcana as raw wikitext.** A normal page sends a script to a
