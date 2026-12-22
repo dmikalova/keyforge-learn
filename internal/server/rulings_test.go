@@ -661,6 +661,13 @@ func TestReviewAccess(t *testing.T) {
 			"No card has the title",
 		},
 		{
+			"cards missing",
+			"/manage/review?card=Nope,+Gone",
+			token(t, priv, client.RoleCodexJudge),
+			http.StatusOK,
+			"No card has the title Nope, Gone.",
+		},
+		{
 			"one ruling",
 			"/manage/review/" + rulingID,
 			token(t, priv, client.RoleCodexJudge),

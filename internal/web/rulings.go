@@ -763,9 +763,9 @@ type ReviewList struct {
 	Unmatched bool
 	// NotOnAA picks the rulebook rules that have no Archon Arcana page.
 	NotOnAA bool
-	// CardMissing is true when Card names no card of the dataset.
-	CardMissing bool
-	Items       []RulingItem
+	// MissingCards are the titles of Card that name no card of the dataset.
+	MissingCards []string
+	Items        []RulingItem
 	// Done tells what the last change did.
 	Done string
 	Tabs Tabs

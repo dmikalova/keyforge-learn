@@ -52,7 +52,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 				</label>
 				<label>
 					Card
-					<input name="card" type="search" value={ l.Card } placeholder="Card title" autocomplete="off"/>
+					<input name="card" type="text" value={ l.Card } data-card-chips={ CardNamesPath } placeholder="Card title" autocomplete="off"/>
 				</label>
 				<label>
 					Text
@@ -69,8 +69,8 @@ templ ReviewPage(v PageView, l ReviewList) {
 				<button type="submit" class="button primary">Search</button>
 				<a class="button" href={ templ.SafeURL(ListPath) }>Clear</a>
 			</form>
-			if l.CardMissing {
-				<p class="review-notice" role="status">No card has the title “{ l.Card }”.</p>
+			if len(l.MissingCards) > 0 {
+				<p class="review-notice" role="status">No card has the title { strings.Join(l.MissingCards, ", ") }.</p>
 			}
 			<p class="small" role="status">{ itoa(len(l.Items)) } rulings match.</p>
 			<ol class="ruling-list" data-record-list>

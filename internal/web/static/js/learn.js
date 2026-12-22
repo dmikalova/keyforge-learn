@@ -690,7 +690,9 @@
   "use strict";
 
   for (const form of document.querySelectorAll("form[data-auto-filter]")) {
-    for (const el of form.querySelectorAll("select, input[type=checkbox]")) {
+    for (const el of form.querySelectorAll(
+      "select, input[type=checkbox], input[data-card-chips]",
+    )) {
       el.addEventListener("change", () => form.requestSubmit());
     }
   }
@@ -984,6 +986,10 @@
       field.value = chosen.concat(rest ? [rest] : []).join(", ");
     };
 
+    // changed tells the form that the chosen cards changed, so a filter
+    // form applies them at once.
+    const changed = () => field.dispatchEvent(new Event("change", { bubbles: true }));
+
     const close = () => {
       list.hidden = true;
       list.replaceChildren();
@@ -1008,6 +1014,7 @@
           chosen.splice(chosen.indexOf(name), 1);
           renderChips();
           sync();
+          changed();
           text.focus();
         });
         chip.append(x);
@@ -1021,6 +1028,7 @@
       renderChips();
       sync();
       close();
+      changed();
     };
 
     const renderList = () => {
@@ -1088,6 +1096,7 @@
         chosen.pop();
         renderChips();
         sync();
+        changed();
       }
     });
 

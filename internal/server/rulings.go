@@ -1688,16 +1688,20 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 	}
 	snap := s.snapshot()
 
+	// The card field holds card titles split by commas: a ruling on one of
+	// them matches.
 	if l.Card != "" {
-		f.Cards = snap.IDsByTitle(l.Card)
-		l.CardMissing = len(f.Cards) == 0
+		var cs rulings.Cards
+
+		cs, l.MissingCards = s.cardsIn(l.Card)
+		f.Cards = cs.IDs
 	}
 
 	ctx := r.Context()
 
 	var err error
 
-	if !l.CardMissing {
+	if len(l.MissingCards) == 0 {
 		var list []rulings.Ruling
 
 		list, err = s.rulings.List(ctx, f)
