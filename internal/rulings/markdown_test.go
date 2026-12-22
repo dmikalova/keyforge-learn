@@ -30,3 +30,17 @@ func TestMarkdown(t *testing.T) {
 		t.Errorf("Markdown =\n%q\nwant\n%q", got, want)
 	}
 }
+
+func TestMarkdownTable(t *testing.T) {
+	in := "Known:\n{| class=\"wikitable\"\n|+\n!Accolade\n!How\n!Example Deck\n|-\n" +
+		"|Champion (Year)\n|Win the [[Fight|event]].\n|[https://example.com/d Deck A]\n|-\n" +
+		"|style=\"x\" | Treasure || Prize\n|}\nAfter."
+	link := func(string) string { return "#fight" }
+	want := "Known:\n\n| Accolade | How | Example Deck |\n| --- | --- | --- |\n" +
+		"| Champion (Year) | Win the [event](#fight). | [Deck A](https://example.com/d) |\n" +
+		"| Treasure | Prize |  |\n\nAfter.\n"
+
+	if got := Markdown(in, link); got != want {
+		t.Errorf("Markdown =\n%q\nwant\n%q", got, want)
+	}
+}

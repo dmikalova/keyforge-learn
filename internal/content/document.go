@@ -642,7 +642,7 @@ func DocumentEntries(info rulings.DocumentInfo, md, page string) ([]Entry, error
 
 		note := fmt.Sprintf(
 			`<blockquote><p><strong>The %s is not an official rules document.</strong> `+
-				`<a href="%s#%s">View the full CTC ↗</a> for additional context.</p></blockquote>`,
+				`<a href="%s#%s">View the full CTC ↗</a> for additional context.</p></blockquote><hr>`,
 			template.HTMLEscapeString(info.Title),
 			template.HTMLEscapeString(page),
 			template.HTMLEscapeString(s.Slug),
@@ -653,12 +653,18 @@ func DocumentEntries(info rulings.DocumentInfo, md, page string) ([]Entry, error
 			Title:   title,
 			Kind:    KindTiming,
 			Aliases: info.Title + " timing chart sequence timing point",
-			HTML:    template.HTML(note) + s.HTML,
+			HTML:    template.HTML(note) + trailingRule(s.HTML),
 			Text:    s.Text,
 		})
 	}
 
 	return out, nil
+}
+
+// trailingRule removes the rule that ends a section of the document. The
+// entry puts its rule under the note at the top.
+func trailingRule(h template.HTML) template.HTML {
+	return template.HTML(strings.TrimSuffix(strings.TrimRight(string(h), "\n"), "<hr>"))
 }
 
 // touches reports whether a node holds one of the changed lines.

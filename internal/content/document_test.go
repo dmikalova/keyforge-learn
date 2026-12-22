@@ -81,6 +81,11 @@ func TestDocumentEntries(t *testing.T) {
 	) {
 		t.Errorf("the entry does not start with the note: %.200s", es[4].HTML)
 	}
+
+	h := strings.TrimSpace(string(es[0].HTML))
+	if !strings.Contains(h, "</blockquote><hr>") || strings.HasSuffix(h, "<hr>") {
+		t.Errorf("the rule is not under the note only: %.100s … %s", h, h[max(0, len(h)-60):])
+	}
 }
 
 func TestDocumentAnchors(t *testing.T) {

@@ -22,7 +22,7 @@ var (
 )
 
 // Markdown writes the wikitext of a ruling or a glossary page as Markdown:
-// headings, bold, italics, lists and links. link gives the target of a wiki
+// headings, bold, italics, lists, tables and links. link gives the target of a wiki
 // link to a page, or "" for none. Images, templates other than the icons,
 // and HTML tags go away, so the Markdown has no raw HTML.
 func Markdown(wikitext string, link func(page string) string) string {
@@ -67,6 +67,7 @@ func Markdown(wikitext string, link func(page string) string) string {
 
 		return "[" + p[2] + "](" + p[1] + ")"
 	})
+	s = wikiTables(s)
 	s = wikiList.ReplaceAllStringFunc(s, func(m string) string {
 		marks := strings.TrimSpace(m)
 		indent := strings.Repeat("   ", len(marks)-1)
