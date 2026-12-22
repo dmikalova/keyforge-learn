@@ -905,7 +905,7 @@ func reopen(ctx context.Context, tx pgx.Tx, id string, latest Revision, rv Revie
 
 	prev, err := scanRevision(tx.QueryRow(ctx,
 		`SELECT `+revisionColumns+`,
-		   (v.author_id IS NULL AND (r.import_key LIKE 'aa-%' OR r.import_key LIKE 'kfc-%'))
+		   (v.author_id IS NULL AND (r.import_key LIKE 'aa-%' OR r.import_key LIKE 'kfc-%' OR r.import_key LIKE 'mbr-errata:%'))
 		   OR EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews w
 		              WHERE w.ruling_id = v.ruling_id AND w.revision = v.number
 		                AND w.role = 'editor' AND w.verdict = 'approve')

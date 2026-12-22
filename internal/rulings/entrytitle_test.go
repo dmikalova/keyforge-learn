@@ -95,3 +95,24 @@ func TestSetEntryTitle(t *testing.T) {
 		t.Errorf("entry title = %q, published %+v", ru.EntryTitle, pub)
 	}
 }
+
+func TestPublishedErrata(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+
+	im := imported(KeyMBRErrata+":magda-the-rat", "> Elusive.")
+	im.Kind = KindErrata
+
+	if _, err := s.Import(ctx, []Imported{im}); err != nil {
+		t.Fatal(err)
+	}
+
+	pub, err := s.Published(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(pub) != 1 || pub[0].Kind != KindErrata {
+		t.Errorf("published = %+v", pub)
+	}
+}

@@ -425,6 +425,8 @@ type builtGlossary struct {
 	entries []content.Entry
 	// records are the records of the glossary titles (content.Records).
 	records map[string]content.Record
+	// anchors are the entry IDs of the rulings.
+	anchors map[string]string
 	// sum is the hash of the rulings that it is built from.
 	sum [sha256.Size]byte
 }
@@ -491,7 +493,17 @@ func (s *Server) SetRulings(list []rulings.Ruling) {
 		return
 	}
 
-	s.built.Store(&builtGlossary{entries: entries, records: content.Records(list), sum: sum})
+	anchors := map[string]string{}
+
+	for i := range entries {
+		for _, id := range entries[i].Rulings {
+			anchors[id] = entries[i].ID
+		}
+	}
+
+	s.built.Store(&builtGlossary{
+		entries: entries, records: content.Records(list), anchors: anchors, sum: sum,
+	})
 	s.log.Info("built the glossary from the rulings", "entries", len(entries))
 }
 
@@ -506,6 +518,7 @@ func (s *Server) names(snap *cards.Snapshot) web.Names {
 
 			return rec, ok
 		}
+		n.Entry = func(id string) string { return g.anchors[id] }
 	}
 
 	return n

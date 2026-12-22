@@ -741,17 +741,23 @@ ol.steps li::before {
   font-weight: 600;
   padding: 0.15rem 0.55rem;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--kind, var(--outline)) 24%, var(--surface));
+  background: color-mix(in srgb, var(--kind, var(--outline)) 30%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--kind, var(--outline)) 55%, var(--surface));
   color: var(--on-surface);
 }
 
+/* Seven kinds from four theme roles: each kind has a hue of its own in
+   every theme, and the glossary chips and the manager tags share it. */
 .tag-getting-started {
-  --kind: var(--tertiary);
+  --kind: color-mix(in srgb, var(--primary) 50%, var(--tertiary));
 }
 
 .tag-mrb-glossary {
   --kind: var(--primary);
+}
+
+.tag-mrb-errata {
+  --kind: color-mix(in srgb, var(--error) 55%, var(--primary));
 }
 
 .tag-mrb-general-faq {
@@ -759,25 +765,21 @@ ol.steps li::before {
 }
 
 .tag-mrb-card-faq {
-  --kind: color-mix(in srgb, var(--error) 50%, var(--secondary));
+  --kind: color-mix(in srgb, var(--error) 50%, var(--tertiary));
 }
 
 .tag-timing-chart {
-  --kind: color-mix(in srgb, var(--primary) 50%, var(--tertiary));
+  --kind: var(--tertiary);
 }
 
 .tag-community-commentary {
-  --kind: var(--outline);
-}
-
-.tag-mrb-errata {
-  --kind: color-mix(in srgb, var(--error) 50%, var(--tertiary));
+  --kind: var(--secondary);
 }
 
 /* A kind filter has the colors of its tags. A pressed one is stronger
    and has an outline, so the color alone does not tell the state. */
 .kind-chip {
-  background: color-mix(in srgb, var(--kind) 18%, var(--surface));
+  background: color-mix(in srgb, var(--kind) 28%, var(--surface));
   border-color: color-mix(in srgb, var(--kind) 50%, var(--surface));
   color: var(--on-surface);
 }

@@ -164,7 +164,7 @@ const nameWords = 8
 // start of its text in quotes.
 func RulingName(ru rulings.Ruling) string {
 	if ru.ImportKey != "" {
-		return ru.ImportKey
+		return rulings.RecordID(ru.Kind, ru.ImportKey)
 	}
 
 	text := cmp.Or(ru.Latest.Question, ru.Latest.Answer, ru.Latest.Note)

@@ -644,7 +644,7 @@ func TestReviewAccess(t *testing.T) {
 			"/manage/review?kind=faq",
 			token(t, priv, client.RoleCodexEditor),
 			http.StatusOK,
-			"aa-faq:0",
+			"mrb-faq:0",
 		},
 		{
 			"other kind",
@@ -1734,7 +1734,7 @@ func TestRulingMerge(t *testing.T) {
 	body := getAs(h, page, judge).Body.String()
 	for _, want := range []string{
 		"Another ruling has nearly the same words", `id="related"`, "% the same words",
-		"into aa-commentary:85</button>", "as a duplicate of aa-commentary:85</button>", "it closes at once",
+		"into community-commentary:85</button>", "as a duplicate of community-commentary:85</button>", "it closes at once",
 		"Mark as a duplicate and close", "Merge as an edit of the original",
 		`data-find="/manage/review/find"`,
 	} {
@@ -1784,7 +1784,7 @@ func TestRulingMerge(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(found) != 1 || found[0].ID != originalID || found[0].Key != "aa-commentary:85" {
+	if len(found) != 1 || found[0].ID != originalID || found[0].Key != "community-commentary:85" {
 		t.Errorf("found = %+v", found)
 	}
 }

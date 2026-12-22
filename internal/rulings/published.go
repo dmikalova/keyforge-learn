@@ -23,7 +23,7 @@ func (s *Store) Published(ctx context.Context) ([]Ruling, error) {
 			SELECT * FROM keyforge_learn.ruling_revisions x
 			WHERE x.ruling_id = r.id
 			  AND ((x.author_id IS NULL
-			        AND (r.import_key LIKE 'aa-%' OR r.import_key LIKE 'kfc-%'))
+			        AND (r.import_key LIKE 'aa-%' OR r.import_key LIKE 'kfc-%' OR r.import_key LIKE 'mbr-errata:%'))
 			    OR EXISTS (SELECT 1 FROM keyforge_learn.ruling_reviews w
 			               WHERE w.ruling_id = r.id AND w.revision = x.number
 			                 AND w.role = 'editor' AND w.verdict = 'approve'))

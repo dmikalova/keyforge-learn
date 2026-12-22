@@ -52,6 +52,9 @@ type Entry struct {
 	Text string
 	// Cards are the cards of the rulings of the entry.
 	Cards []EntryCard
+	// Rulings are the IDs of the rulings of the entry, for a link from a
+	// record to its entry.
+	Rulings []string
 }
 
 // EntryCard is a card of a glossary entry.

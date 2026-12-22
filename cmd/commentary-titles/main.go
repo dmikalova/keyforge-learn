@@ -154,7 +154,7 @@ func markdown(plan []rulings.TitlePlan) string {
 			_, _ = fmt.Fprintf(
 				&b,
 				"| [%s](%s%s) | %s | %s | %s | %s | %s |\n",
-				cmp.Or(r.ImportKey, r.ID[:8]),
+				cmp.Or(rulings.RecordID(r.Kind, r.ImportKey), r.ID[:8]),
 				codex,
 				r.ID,
 				r.Status,
@@ -211,12 +211,14 @@ func byHand(
 	hand titles,
 ) ([]rulings.TitlePlan, error) {
 	for key, title := range hand {
-		i := slices.IndexFunc(
-			plan,
-			func(p rulings.TitlePlan) bool { return p.Ruling.ImportKey == key },
-		)
+		// The key is the import key or the record ID that the Codex shows.
+		is := func(r rulings.Ruling) bool {
+			return r.ImportKey == key || rulings.RecordID(r.Kind, r.ImportKey) == key
+		}
+
+		i := slices.IndexFunc(plan, func(p rulings.TitlePlan) bool { return is(p.Ruling) })
 		if i < 0 {
-			j := slices.IndexFunc(list, func(r rulings.Ruling) bool { return r.ImportKey == key })
+			j := slices.IndexFunc(list, is)
 			if j < 0 {
 				return nil, fmt.Errorf("no ruling has the key %s", key)
 			}

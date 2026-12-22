@@ -116,6 +116,10 @@ stub in `accountStubs` for a new live URL of a page.
   `edited` is true. Each edit is a new revision, or with `replace` takes the
   place of the author's own unreviewed edit. Without `-write` it only checks
   the file.
+- **The Codex shows a record ID, not the import key.** `rulings.RecordID`
+  names the kind in the place of the source page, such as
+  `mrb-glossary:Ward` for `aa-glossary:Ward`. The database keeps the import
+  key: the import and the export match the Archon Arcana blocks by it.
 - **A source cites a Codex record by its ID.** The source builder writes
   `[[record:<id>|<text>]]` (`rulings.RecordSource`). The manager links the
   review page, the glossary links the entry, and the export and the feed

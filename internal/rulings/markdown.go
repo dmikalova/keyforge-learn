@@ -15,7 +15,10 @@ var (
 	wikiItalic   = regexp.MustCompile(`''(.+?)''`)
 	wikiList     = regexp.MustCompile(`(?m)^([#*]+)\s*`)
 	wikiTemplate = regexp.MustCompile(`\{\{[^{}]*\}\}`)
-	mdSpecial    = strings.NewReplacer(`\`, `\\`, "`", "\\`", "<", "&lt;", ">", "&gt;")
+	// quoteLine is a line of a quote, as the rulebook errata write it:
+	// "> " before each line. A leading > means nothing else in wikitext.
+	quoteLine = regexp.MustCompile(`(?m)^>[ \t]?`)
+	mdSpecial = strings.NewReplacer(`\`, `\\`, "`", "\\`", "<", "&lt;", ">", "&gt;")
 )
 
 // Markdown writes the wikitext of a ruling or a glossary page as Markdown:
@@ -30,7 +33,11 @@ func Markdown(wikitext string, link func(page string) string) string {
 	s = wikiTemplate.ReplaceAllString(s, "")
 	s = breakTag.ReplaceAllString(s, "\n")
 	s = htmlTag.ReplaceAllString(s, "")
+	// The quote marks wait in a control character, so that the escape of >
+	// keeps them.
+	s = quoteLine.ReplaceAllString(s, "\x03")
 	s = mdSpecial.Replace(s)
+	s = strings.ReplaceAll(s, "\x03", "> ")
 	s = wikiLink.ReplaceAllStringFunc(s, func(m string) string {
 		p := wikiLink.FindStringSubmatch(m)
 		page, text := strings.TrimSpace(p[1]), p[2]

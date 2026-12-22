@@ -2,6 +2,15 @@ package rulings
 
 import "testing"
 
+func TestMarkdownQuote(t *testing.T) {
+	in := "Should read:\n\n> Elusive.\n>\n> '''Play:''' Steal 2{{Aember}}. 3 > 2."
+	want := "Should read:\n\n> Elusive.\n> \n> **Play:** Steal 2Æ. 3 &gt; 2.\n"
+
+	if got := Markdown(in, func(string) string { return "" }); got != want {
+		t.Errorf("Markdown =\n%q\nwant\n%q", got, want)
+	}
+}
+
 func TestMarkdown(t *testing.T) {
 	in := "Intro with [[Fight|fights]], [[Unknown Page]], [[Timing_Chart#Forge|Forge]] and " +
 		"[https://example.com site].<br>Next <b>line</b> {{Aember}} {{SEO}}\n" +

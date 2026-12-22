@@ -26,7 +26,7 @@ func TestRecords(t *testing.T) {
 		}
 	}
 
-	if r := got[rulings.NormTitle("Assault")]; r.Key != "aa-glossary:Assault" {
+	if r := got[rulings.NormTitle("Assault")]; r.Key != "mrb-glossary:Assault" {
 		t.Errorf("key = %q", r.Key)
 	}
 }

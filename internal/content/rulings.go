@@ -155,6 +155,10 @@ func FromRulings(list []rulings.Ruling, cards Cards) ([]Entry, error) {
 
 		e := &out[i]
 		e.HTML, e.Text = cardLinks(h, cards), plain(body)
+
+		for j := range g.list {
+			e.Rulings = append(e.Rulings, g.list[j].ID)
+		}
 		e.Cards = entryCards(g, cards)
 
 		e.Aliases = strings.TrimSpace(groups[i].aliases + " " + aliases[e.ID])

@@ -752,6 +752,9 @@ type RevisionItem struct {
 	AASource string
 	AAPages  []WikiLink
 	Cards    []CardRef
+	// CodexURL is the address of the Codex glossary entry of the ruling,
+	// or "" for a ruling that the glossary does not show.
+	CodexURL string
 	// RawQuestion, RawAnswer and RawSource are the wikitext, for the edit
 	// form.
 	RawQuestion string
@@ -787,9 +790,11 @@ type ReviewList struct {
 
 // Kinds, Statuses are the choices of the review filters.
 var (
+	// ReviewKinds are in the order of the kind chips of the Codex glossary
+	// (content kindOrder). The glossary puts an FFG ruling with the FAQs.
 	ReviewKinds = []string{
-		rulings.KindFAQ, rulings.KindRuling, rulings.KindCommentary,
-		rulings.KindRule, rulings.KindErrata, rulings.KindTiming, rulings.KindQuick,
+		rulings.KindQuick, rulings.KindRule, rulings.KindErrata, rulings.KindFAQ,
+		rulings.KindRuling, rulings.KindTiming, rulings.KindCommentary,
 	}
 	ReviewStatuses = []string{
 		rulings.StatusIdea, rulings.StatusDraft, rulings.StatusInReview, rulings.StatusPublished,
@@ -835,6 +840,8 @@ type Names struct {
 	Cards *cards.Snapshot
 	// Record gives the record of a glossary title. A nil Record finds none.
 	Record func(title string) (content.Record, bool)
+	// Entry gives the ID of the Codex glossary entry of a ruling ID, or "".
+	Entry func(id string) string
 }
 
 func (n Names) record(title string) (content.Record, bool) {
@@ -847,13 +854,13 @@ func (n Names) record(title string) (content.Record, bool) {
 
 // NewRulingItem makes the view of a ruling.
 func NewRulingItem(r rulings.Ruling, names Names) RulingItem {
-	return RulingItem{
+	it := RulingItem{
 		Approvers: r.Approvers,
 		ID:        r.ID,
 		Kind:      r.Kind,
 		Authority: r.Authority,
 		Status:    r.Status,
-		ImportKey: r.ImportKey,
+		ImportKey: rulings.RecordID(r.Kind, r.ImportKey),
 		Revisions: r.Revisions,
 		Editors:   r.Editors,
 		Latest:    revItem(r.Latest, r.Kind, r.EntryTitle, names),
@@ -865,6 +872,14 @@ func NewRulingItem(r rulings.Ruling, names Names) RulingItem {
 		),
 		AnswerDiff: rulings.Diff(rulings.Plain(r.BaseAnswer), rulings.Plain(r.Latest.Answer)),
 	}
+
+	if names.Entry != nil {
+		if a := names.Entry(r.ID); a != "" {
+			it.Latest.CodexURL = "/#" + a
+		}
+	}
+
+	return it
 }
 
 // ApprovalText is the judge approvals of an open ruling, such as
@@ -880,26 +895,6 @@ func (r RulingItem) ApprovalText() string {
 	}
 
 	return out
-}
-
-// aaTypeURL is the Archon Arcana page that holds the rulings of a
-// RulesType, or "".
-func aaTypeURL(t string) string {
-	page := map[string]string{
-		"FAQ":                "CardData:FAQ",
-		"FFGRuling":          "CardData:FFGRuling",
-		"Commentary":         "CardData:Commentary",
-		"ArchivedCommentary": "CardData:Commentary",
-		"ArchivedRuling":     "CardData:ArchivedRulings",
-		"ArchivedRulings":    "CardData:ArchivedRulings",
-		"OutstandingIssues":  "CardData:OutstandingIssues",
-		"ResolvedIssues":     "CardData:ResolvedIssues",
-	}[t]
-	if page == "" {
-		return ""
-	}
-
-	return rulings.WikiURL(page)
 }
 
 // CardNamesPath is the path of the card page names (CardPageName), for the

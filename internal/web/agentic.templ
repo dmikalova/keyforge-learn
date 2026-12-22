@@ -36,10 +36,10 @@ templ agenticItem(it AgenticItem, promoter bool) {
 		<header class="agentic-head">
 			<span class="tag">{ agenticChange(it.Change) }</span>
 			if it.Change == rulings.ChangeNew {
-				<span class="tag">{ rulingKindLabel(it.Kind) }</span>
+				<span class={ "tag", rulingKindClass(it.Kind) }>{ rulingKindLabel(it.Kind) }</span>
 			} else {
 				<a href={ templ.SafeURL(ReviewPath + "/" + it.RulingID) }>{ it.Title }</a>
-				<span class="tag">{ rulingKindLabel(it.RulingKind) }</span>
+				<span class={ "tag", rulingKindClass(it.RulingKind) }>{ rulingKindLabel(it.RulingKind) }</span>
 			}
 			if it.Stale() {
 				<span class="tag status-tag status-withdrawn">Stale: the ruling changed</span>

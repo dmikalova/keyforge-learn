@@ -258,3 +258,9 @@ func ChapterOGPath(slug string) string { return "/og/c/" + slug + ".jpg" }
 func sectionTag(side, name string) string {
 	return fmt.Sprintf("<section %s=%q />", side, name)
 }
+
+// rulingKindClass is the CSS class of the tag of a ruling kind: the color
+// of its glossary kind.
+func rulingKindClass(kind string) string {
+	return kindClass(content.EntryKind(kind, false))
+}
