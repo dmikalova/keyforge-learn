@@ -22,7 +22,7 @@ func Records(list []rulings.Ruling) map[string]Record {
 	add := func(title string, r *rulings.Ruling) {
 		k := rulings.NormTitle(title)
 		if _, ok := out[k]; k != "" && !ok {
-			out[k] = Record{ID: r.ID, Key: rulings.RecordID(r.Kind, r.ImportKey)}
+			out[k] = Record{ID: r.ID, Key: r.ImportKey}
 		}
 	}
 

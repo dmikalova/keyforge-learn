@@ -54,7 +54,7 @@ func onAAPage(key string) bool {
 		return false
 	}
 
-	_, ok = PageByKey(page)
+	_, ok = PageByRecord(page)
 
 	return ok
 }

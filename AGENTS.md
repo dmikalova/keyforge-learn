@@ -104,9 +104,8 @@ stub in `accountStubs` for a new live URL of a page.
 - **Nothing seeds the database automatically.** The database and Archon
   Arcana are the seed now. `rulings-import -seed` is a manual run for an
   empty database: it makes the missing sheet drafts, rulebook rules without
-  a page (`kfc-rule`), rulebook errata (`mbr-errata`), quick answers
-  (`kfc-quick`) and the timing chart. A seed never changes a ruling or a
-  document that exists (`rulings.Seeded`). `rulings-import -errata` makes
+  a page, rulebook errata, quick answers and the timing chart. A seed never
+  changes a ruling or a document that exists (`Imported.Seed`). `rulings-import -errata` makes
   only the missing errata.
 - **Make a bulk edit with `cmd/ruling-overwrite`.** It reads a JSON file of
   `rulings` (`ruling`, `base`, `question`, `answer`, `source`, `note`,
@@ -116,10 +115,19 @@ stub in `accountStubs` for a new live URL of a page.
   `edited` is true. Each edit is a new revision, or with `replace` takes the
   place of the author's own unreviewed edit. Without `-write` it only checks
   the file.
-- **The Codex shows a record ID, not the import key.** `rulings.RecordID`
-  names the kind in the place of the source page, such as
-  `mrb-glossary:Ward` for `aa-glossary:Ward`. The database keeps the import
-  key: the import and the export match the Archon Arcana blocks by it.
+- **The import key is the record ID.** Its prefix names the source, such as
+  `mrb-faq:12`, `community-commentary:85` or `mrb-glossary:Ward`
+  (`rulings.KeyFAQ` and the other record prefixes). The Codex shows it.
+- **Translate a record key to Archon Arcana only at the AA boundary.**
+  `AAPage.Key` (such as `aa-faq`) names the page in the saved sources, the
+  export address and the cache. `AAPage.Record` is the prefix of its blocks.
+  `rulings.AAKey` and `rulings.FromAAKey` translate one key. A glossary
+  record is on Archon Arcana only if its page source is saved (`aaLinked`):
+  a rulebook rule without a page has a glossary key and no saved page.
+- **`cmd/record-keys` moved the old import keys to the record IDs once.**
+  It maps `aa-faq`, `aa-ffg`, `aa-commentary`, `aa-glossary`, `kfc-rule`,
+  `kfc-quick` and `mbr-errata` by `rulings.RecordID`. Without `-write` it
+  prints the plan.
 - **A source cites a Codex record by its ID.** The source builder writes
   `[[record:<id>|<text>]]` (`rulings.RecordSource`). The manager links the
   review page, the glossary links the entry, and the export and the feed

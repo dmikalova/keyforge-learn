@@ -1605,3 +1605,46 @@
   );
   nav.hidden = false;
 })();
+
+// A form with data-busy shows that it sends: the submit button mutes, shows
+// a spinner and the data-busy text, and a second submit does nothing. A save
+// to Archon Arcana takes some seconds.
+(() => {
+  "use strict";
+
+  document.addEventListener("submit", (e) => {
+    const f = e.target;
+    if (!(f instanceof HTMLFormElement) || !f.dataset.busy || e.defaultPrevented) {
+      return;
+    }
+    if (f.getAttribute("aria-busy") === "true") {
+      e.preventDefault();
+      return;
+    }
+
+    f.setAttribute("aria-busy", "true");
+    const button = e.submitter || f.querySelector('[type="submit"]');
+    if (!button) return;
+
+    button.dataset.label = button.textContent;
+    button.classList.add("is-busy");
+    button.setAttribute("aria-disabled", "true");
+    const spin = document.createElement("span");
+    spin.className = "spinner";
+    spin.setAttribute("aria-hidden", "true");
+    button.replaceChildren(spin, document.createTextNode(f.dataset.busy));
+  });
+
+  // The back button can show the page from the cache with the busy form.
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    for (const f of document.querySelectorAll('form[data-busy][aria-busy="true"]')) {
+      f.removeAttribute("aria-busy");
+      for (const b of f.querySelectorAll(".is-busy")) {
+        b.classList.remove("is-busy");
+        b.removeAttribute("aria-disabled");
+        b.textContent = b.dataset.label || b.textContent;
+      }
+    }
+  });
+})();

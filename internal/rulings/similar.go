@@ -58,7 +58,8 @@ func lcs(a, b []string) int {
 }
 
 // Find returns at most n rulings that match a search, the best first. A
-// search for an import key or an ID finds that ruling. Otherwise each word
+// search for an import key, an import key from before the record IDs or an
+// ID finds that ruling. Otherwise each word
 // of the search must start a word of the text or the Archon Arcana pages
 // of the ruling, and more matched words rank higher.
 func Find(list []Ruling, query string, n int) []Ruling {
@@ -70,7 +71,8 @@ func Find(list []Ruling, query string, n int) []Ruling {
 	for i := range list {
 		r := &list[i]
 
-		if strings.EqualFold(r.ImportKey, query) || strings.EqualFold(r.ID, query) {
+		if strings.EqualFold(r.ImportKey, query) || strings.EqualFold(r.ID, query) ||
+			strings.EqualFold(r.ImportKey, RecordID(strings.ToLower(query))) {
 			return []Ruling{*r}
 		}
 	}

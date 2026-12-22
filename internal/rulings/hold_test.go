@@ -16,16 +16,16 @@ func TestHoldLikeProposals(t *testing.T) {
 	}
 
 	ims := []Imported{
-		{ImportKey: PageFAQ + ":1", Revision: Content{Answer: text}},
-		{ImportKey: PageFAQ + ":2", Revision: Content{Answer: text}},
-		{ImportKey: PageFAQ + ":3", Revision: Content{Answer: "A new ruling about Archon power."}},
-		{ImportKey: PageGlossary + ":Anger", Revision: Content{Answer: text}},
+		{ImportKey: KeyFAQ + ":1", Revision: Content{Answer: text}},
+		{ImportKey: KeyFAQ + ":2", Revision: Content{Answer: text}},
+		{ImportKey: KeyFAQ + ":3", Revision: Content{Answer: "A new ruling about Archon power."}},
+		{ImportKey: KeyGlossary + ":Anger", Revision: Content{Answer: text}},
 	}
-	have := map[string]bool{PageFAQ + ":2": true}
+	have := map[string]bool{KeyFAQ + ":2": true}
 
 	keep, held := HoldLikeProposals(ims, have, []Ruling{proposal, published})
 
-	if len(held) != 1 || held[0].Import.ImportKey != PageFAQ+":1" || held[0].Proposal.ID != "p1" {
+	if len(held) != 1 || held[0].Import.ImportKey != KeyFAQ+":1" || held[0].Proposal.ID != "p1" {
 		t.Fatalf("held = %+v, want only %s:1 like p1", held, PageFAQ)
 	}
 

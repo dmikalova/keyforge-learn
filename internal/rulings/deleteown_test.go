@@ -47,7 +47,7 @@ func TestDeleteOwn(t *testing.T) {
 		t.Errorf("after the delete: %v", err)
 	}
 
-	if _, err := s.Import(ctx, []Imported{imported("aa-faq:1", "Old.")}); err != nil {
+	if _, err := s.Import(ctx, []Imported{imported("mrb-faq:1", "Old.")}); err != nil {
 		t.Fatal(err)
 	}
 

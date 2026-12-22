@@ -16,7 +16,7 @@ func ruling(kind, key, q, a string) rulings.Ruling {
 
 func TestFromRulings(t *testing.T) {
 	if es, err := FromRulings(
-		[]rulings.Ruling{ruling(rulings.KindFAQ, "aa-faq:1", "Q?", "A.")},
+		[]rulings.Ruling{ruling(rulings.KindFAQ, "mrb-faq:1", "Q?", "A.")},
 		Cards{},
 	); es != nil ||
 		err != nil {
@@ -25,26 +25,26 @@ func TestFromRulings(t *testing.T) {
 
 	exhausted := ruling(
 		rulings.KindRule,
-		"aa-glossary:Exhausted",
+		"mrb-glossary:Exhausted",
 		"Exhausted",
 		"See [[Ready and Exhausted]].",
 	)
 	exhausted.MBRHeading = "Exhaust, Exhausted"
 	alphaFAQ := ruling(
 		rulings.KindFAQ,
-		"aa-faq:2",
+		"mrb-faq:2",
 		"Can I play [[Mimicry]]?",
 		"No, [[Alpha]] stops it.",
 	)
 	alphaFAQ.MBRHeading, alphaFAQ.MBRSection = "Alpha", rulings.SectionGeneral
-	tolas := ruling(rulings.KindFAQ, "aa-faq:3", "Does [[Tolas]] trigger?", "Yes.")
+	tolas := ruling(rulings.KindFAQ, "mrb-faq:3", "Does [[Tolas]] trigger?", "Yes.")
 	tolas.MBRHeading, tolas.MBRSection = "Timing", rulings.SectionGeneral
 	tolas.Latest.Cards = []string{"tolas"}
-	ffg := ruling(rulings.KindRuling, "aa-ffg:1", "Who wins?", "The owner.")
+	ffg := ruling(rulings.KindRuling, "ffg-ruling:1", "Who wins?", "The owner.")
 	ffg.Latest.Cards = []string{"tolas"}
 	comment := ruling(
 		rulings.KindCommentary,
-		"aa-commentary:1",
+		"community-commentary:1",
 		"",
 		"Tolas is fun to play with many creatures around.",
 	)
@@ -56,17 +56,17 @@ func TestFromRulings(t *testing.T) {
 		ffg,
 		tolas,
 		alphaFAQ,
-		ruling(rulings.KindRule, "aa-glossary:Alpha", "Alpha", "Play it first. See [[Assault]]."),
-		ruling(rulings.KindRule, "aa-glossary:Assault (X)", "Assault (X)", "Deal X damage."),
+		ruling(rulings.KindRule, "mrb-glossary:Alpha", "Alpha", "Play it first. See [[Assault]]."),
+		ruling(rulings.KindRule, "mrb-glossary:Assault (X)", "Assault (X)", "Deal X damage."),
 		exhausted,
 		ruling(
 			rulings.KindTiming,
-			"aa-glossary:Timing Chart",
+			"timing-chart:Timing Chart",
 			"Timing Chart",
 			"==Forge==\n#Forge.",
 		),
-		ruling(rulings.KindQuick, "kfc-quick:2", "Second?", "Two."),
-		ruling(rulings.KindQuick, "kfc-quick:1", "First?", "One."),
+		ruling(rulings.KindQuick, "getting-started:2", "Second?", "Two."),
+		ruling(rulings.KindQuick, "getting-started:1", "First?", "One."),
 	}
 	title := func(id string) string {
 		if id == "tolas" {
@@ -181,12 +181,17 @@ func TestFromRulingsRecordSource(t *testing.T) {
 
 	mp := ruling(
 		rulings.KindRule,
-		"aa-glossary:Most Powerful",
+		"mrb-glossary:Most Powerful",
 		"Most Powerful",
 		"The highest power.",
 	)
 	mp.ID = id
-	com := ruling(rulings.KindCommentary, "aa-commentary:16", "", "Ties are all most powerful.")
+	com := ruling(
+		rulings.KindCommentary,
+		"community-commentary:16",
+		"",
+		"Ties are all most powerful.",
+	)
 	com.EntryTitle = "Most Powerful"
 	com.Latest.AASource = rulings.RecordSource(id, "Most Powerful") + "•" +
 		rulings.RecordSource("00000000-0000-0000-0000-000000000000", "Gone FAQ")

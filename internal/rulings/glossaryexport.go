@@ -49,7 +49,9 @@ func (c GlossaryChange) page() string {
 
 // GlossaryChanges lists the published glossary rules that differ from the
 // saved source of their page, and the rulebook rules without a page. pages
-// maps an import key, such as "aa-glossary:Elusive", to the saved source.
+// maps an Archon Arcana key, such as "aa-glossary:Elusive", to the saved
+// source. A glossary record without a saved page is a rulebook rule
+// without a page.
 // The changed pages come first, then the new ones, each by title.
 func GlossaryChanges(list []Ruling, pages map[string]string) []GlossaryChange {
 	var out []GlossaryChange
@@ -63,7 +65,14 @@ func GlossaryChanges(list []Ruling, pages map[string]string) []GlossaryChange {
 
 		ours := strings.TrimSpace(r.Latest.Answer)
 
-		if strings.HasPrefix(r.ImportKey, KeyKfcRule+":") {
+		if !strings.HasPrefix(r.ImportKey, KeyGlossary+":") {
+			continue
+		}
+
+		title := strings.TrimPrefix(r.ImportKey, KeyGlossary+":")
+
+		source, ok := pages[PageGlossary+":"+title]
+		if !ok {
 			if IsCrossRef(ours) {
 				continue
 			}
@@ -79,16 +88,11 @@ func GlossaryChanges(list []Ruling, pages map[string]string) []GlossaryChange {
 			continue
 		}
 
-		source, ok := pages[r.ImportKey]
-		if !ok || !strings.HasPrefix(r.ImportKey, PageGlossary+":") {
-			continue
-		}
-
 		if page, name, ok := ShownSection(source); ok {
 			if live := strings.TrimSpace(pages[SectionKey(page, name)]); live != ours {
 				out = append(out, GlossaryChange{
 					RulingID:    r.ID,
-					Title:       strings.TrimPrefix(r.ImportKey, PageGlossary+":"),
+					Title:       title,
 					Live:        live,
 					Ours:        ours,
 					Text:        ours,
@@ -103,7 +107,7 @@ func GlossaryChanges(list []Ruling, pages map[string]string) []GlossaryChange {
 		if live := PageBody(source); live != ours {
 			out = append(out, GlossaryChange{
 				RulingID: r.ID,
-				Title:    strings.TrimPrefix(r.ImportKey, PageGlossary+":"),
+				Title:    title,
 				Live:     live,
 				Ours:     ours,
 				Text:     WithPageBody(source, ours),

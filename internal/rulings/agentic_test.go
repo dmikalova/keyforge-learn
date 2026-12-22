@@ -10,8 +10,8 @@ func TestAgenticCheck(t *testing.T) {
 	f := AgenticFile{Proposals: []AgenticInput{
 		{Change: ChangeNew, Kind: "nope", Answer: "A.", Note: "Why."},
 		{Change: ChangeWording, Answer: "A.", Note: "Why."},
-		{Change: ChangeFlag, Ruling: "aa-faq:1"},
-		{Change: "merge", Ruling: "aa-faq:1", Note: "Why."},
+		{Change: ChangeFlag, Ruling: "mrb-faq:1"},
+		{Change: "merge", Ruling: "mrb-faq:1", Note: "Why."},
 		{Change: ChangeNew, Kind: KindRule, Question: "Armor", Answer: "A.", Note: "Why."},
 	}}
 
@@ -26,21 +26,21 @@ func TestAgentic(t *testing.T) {
 	ctx := context.Background()
 
 	if _, err := s.Import(ctx, []Imported{
-		imported("aa-faq:1", "Old text."),
-		imported("aa-faq:2", "Other text."),
+		imported("mrb-faq:1", "Old text."),
+		imported("mrb-faq:2", "Other text."),
 	}); err != nil {
 		t.Fatal(err)
 	}
 
 	f := AgenticFile{Batch: "test review", Proposals: []AgenticInput{
-		{Change: ChangeWording, Ruling: "aa-faq:1", Answer: "New text.", Note: "Clearer."},
-		{Change: ChangeFlag, Ruling: "aa-faq:2", Note: "Check it."},
+		{Change: ChangeWording, Ruling: "mrb-faq:1", Answer: "New text.", Note: "Clearer."},
+		{Change: ChangeFlag, Ruling: "mrb-faq:2", Note: "Check it."},
 		{Change: ChangeNew, Kind: KindFAQ, Question: "Q?", Answer: "A.", Note: "Missing."},
 	}}
 
 	bad := f
 	bad.Proposals = append(bad.Proposals, AgenticInput{
-		Change: ChangeFlag, Ruling: "aa-faq:9", Note: "Gone.",
+		Change: ChangeFlag, Ruling: "mrb-faq:9", Note: "Gone.",
 	})
 
 	if _, err := s.AddAgentic(ctx, bad); !errors.Is(err, ErrNotFound) {
@@ -77,7 +77,7 @@ func TestAgentic(t *testing.T) {
 
 			r, _, err := s.Get(ctx, id)
 			if err != nil || r.Status != StatusDraft || r.Latest.Answer != "New text." ||
-				r.Latest.Question != "Q aa-faq:1" ||
+				r.Latest.Question != "Q mrb-faq:1" ||
 				r.Latest.Note != "Agentic proposal (test review): Clearer." {
 				t.Fatalf("after the promotion %+v, %v", r.Latest, err)
 			}

@@ -63,7 +63,7 @@ func TestFromRuleData(t *testing.T) {
 	rds := ParseRuleData(page)
 
 	faq := FromRuleData(PageFAQ, rds[:1], m)[0]
-	if faq.ImportKey != "aa-faq:0" || faq.Kind != KindFAQ || faq.Authority != AuthorityMBR ||
+	if faq.ImportKey != "mrb-faq:0" || faq.Kind != KindFAQ || faq.Authority != AuthorityMBR ||
 		faq.Status != StatusPublished || faq.Revision.RuledOn == nil {
 		t.Errorf("faq = %+v", faq)
 	}
@@ -73,14 +73,14 @@ func TestFromRuleData(t *testing.T) {
 	}
 
 	archived := FromRuleData(PageCommentary, []RuleData{{Index: 12, Type: "ArchivedCommentary"}}, m)[0]
-	if archived.ImportKey != "aa-commentary:12" || archived.Kind != KindCommentary ||
+	if archived.ImportKey != "community-commentary:12" || archived.Kind != KindCommentary ||
 		archived.Authority != AuthorityCommunity || archived.Status != StatusWithdrawn {
 		t.Errorf("archived = %+v", archived)
 	}
 
 	// An FFG page entry without a RulesType is still an FFG ruling.
 	ffg := FromRuleData(PageFFG, []RuleData{{Index: 4, Text: "Q//A", Date: "04-19-2021"}}, m)[0]
-	if ffg.ImportKey != "aa-ffg:4" || ffg.Kind != KindRuling || ffg.Authority != AuthorityFFG ||
+	if ffg.ImportKey != "ffg-ruling:4" || ffg.Kind != KindRuling || ffg.Authority != AuthorityFFG ||
 		ffg.Status != StatusPublished || ffg.Revision.AAType != "" || ffg.Revision.RuledOn == nil {
 		t.Errorf("ffg = %+v", ffg)
 	}

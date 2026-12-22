@@ -10,7 +10,7 @@ func TestPublished(t *testing.T) {
 	ctx := context.Background()
 
 	if _, err := s.Import(ctx, []Imported{
-		imported("aa-faq:0", "Yes."), imported("aa-faq:1", "No."), draft("sheet:2"),
+		imported("mrb-faq:0", "Yes."), imported("mrb-faq:1", "No."), draft("sheet:2"),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestPublished(t *testing.T) {
 	// An edit in the review keeps the imported text published.
 	if err := s.Revise(
 		ctx,
-		byKey["aa-faq:0"].ID,
+		byKey["mrb-faq:0"].ID,
 		1,
 		j1,
 		Wording{Question: "Q aa-faq:0", Answer: "Yes, always.", Note: ""},
@@ -44,7 +44,7 @@ func TestPublished(t *testing.T) {
 	}
 
 	// A published deletion takes the ruling out.
-	one := byKey["aa-faq:1"].ID
+	one := byKey["mrb-faq:1"].ID
 	if err := s.ProposeEnd(ctx, one, 1, j1, Ending{Change: ChangeDelete}); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestPublished(t *testing.T) {
 		got[r.ImportKey] = r.Latest.Answer
 	}
 
-	if len(got) != 2 || got["aa-faq:0"] != "Yes." || got["sheet:2"] == "" {
+	if len(got) != 2 || got["mrb-faq:0"] != "Yes." || got["sheet:2"] == "" {
 		t.Errorf("published = %v", got)
 	}
 }
@@ -84,9 +84,9 @@ func TestPublishedGlossary(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
 
-	quick := imported(KeyKfcQuick+":1", "One.")
+	quick := imported(KeyQuick+":1", "One.")
 	quick.Kind, quick.Authority = KindQuick, AuthorityCommunity
-	faq := imported("aa-faq:0", "Yes.")
+	faq := imported("mrb-faq:0", "Yes.")
 	faq.MBRHeading, faq.MBRSection = "Timing", SectionGeneral
 
 	if _, err := s.Import(ctx, []Imported{quick, faq}); err != nil {
@@ -111,11 +111,11 @@ func TestPublishedGlossary(t *testing.T) {
 		got[list[i].ImportKey] = list[i]
 	}
 
-	if r, ok := got[KeyKfcQuick+":1"]; !ok || r.Kind != KindQuick || r.Latest.Answer != "One." {
+	if r, ok := got[KeyQuick+":1"]; !ok || r.Kind != KindQuick || r.Latest.Answer != "One." {
 		t.Errorf("quick = %+v %v", r, ok)
 	}
 
-	if r := got["aa-faq:0"]; r.MBRHeading != "Alpha" || r.MBRSection != SectionGeneral {
+	if r := got["mrb-faq:0"]; r.MBRHeading != "Alpha" || r.MBRSection != SectionGeneral {
 		t.Errorf("faq heading = %q %q", r.MBRHeading, r.MBRSection)
 	}
 }

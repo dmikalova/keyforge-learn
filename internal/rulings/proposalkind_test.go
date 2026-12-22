@@ -50,13 +50,13 @@ func TestProposalChangesKind(t *testing.T) {
 	}
 
 	if _, err := s.Import(ctx, []Imported{{
-		ImportKey: PageCommentary + ":1", Kind: KindCommentary, Authority: AuthorityCommunity,
+		ImportKey: KeyCommentary + ":1", Kind: KindCommentary, Authority: AuthorityCommunity,
 		Status: StatusPublished, Revision: Content{Answer: "Imported."},
 	}}); err != nil {
 		t.Fatal(err)
 	}
 
-	imported, err := s.IDByKey(ctx, PageCommentary+":1")
+	imported, err := s.IDByKey(ctx, KeyCommentary+":1")
 	if err != nil {
 		t.Fatal(err)
 	}

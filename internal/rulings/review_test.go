@@ -46,7 +46,7 @@ func TestReviewFlow(t *testing.T) {
 
 	if _, err := s.Import(
 		ctx,
-		[]Imported{draft("sheet:2"), draft("sheet:3"), imported("aa-faq:0", "Yes.")},
+		[]Imported{draft("sheet:2"), draft("sheet:3"), imported("mrb-faq:0", "Yes.")},
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -423,7 +423,10 @@ func TestReviseImported(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := s.Import(ctx, []Imported{imported("aa-commentary:1", "Old text.")}); err != nil {
+	if _, err := s.Import(
+		ctx,
+		[]Imported{imported("community-commentary:1", "Old text.")},
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -704,16 +707,16 @@ func TestProposeEnd(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
 
-	im := imported("aa-ffg:0", "Yes.")
+	im := imported("ffg-ruling:0", "Yes.")
 	im.Kind, im.Authority, im.Revision.AAType = KindRuling, AuthorityFFG, "FFGRuling"
 
 	if _, err := s.Import(
 		ctx,
 		[]Imported{
 			im,
-			imported("aa-faq:1", "No."),
+			imported("mrb-faq:1", "No."),
 			draft("sheet:2"),
-			imported("aa-faq:3", "Nope."),
+			imported("mrb-faq:3", "Nope."),
 		},
 	); err != nil {
 		t.Fatal(err)
@@ -759,7 +762,7 @@ func TestProposeEnd(t *testing.T) {
 	}
 
 	rs := byKey()
-	faq, other, sheet := rs["aa-ffg:0"], rs["aa-faq:1"], rs["sheet:2"]
+	faq, other, sheet := rs["ffg-ruling:0"], rs["mrb-faq:1"], rs["sheet:2"]
 
 	if err := s.ProposeEnd(
 		ctx,
@@ -775,7 +778,7 @@ func TestProposeEnd(t *testing.T) {
 		t.Errorf("withdraw: status = %s", st)
 	}
 
-	if r := byKey()["aa-ffg:0"]; r.Latest.AAType != "ArchivedRuling" ||
+	if r := byKey()["ffg-ruling:0"]; r.Latest.AAType != "ArchivedRuling" ||
 		r.Latest.Change != ChangeWithdraw {
 		t.Errorf("withdrawn revision = %+v", r.Latest)
 	}
@@ -862,7 +865,7 @@ func TestProposeEnd(t *testing.T) {
 
 	// A published duplicate waits for its review, and its text goes to the
 	// original as an edit.
-	third := byKey()["aa-faq:3"]
+	third := byKey()["mrb-faq:3"]
 	if err := s.ProposeEnd(ctx, third.ID, 1, j1, Ending{
 		Change: ChangeDuplicate, Original: other.ID, Edit: true,
 		Cards: &Cards{IDs: []string{"bumpsy", "anger"}, Pages: "•Anger•Bumpsy•"},
@@ -871,11 +874,11 @@ func TestProposeEnd(t *testing.T) {
 	}
 
 	rs = byKey()
-	if r := rs["aa-faq:3"]; r.Status != StatusDraft || r.Latest.Change != ChangeDuplicate {
+	if r := rs["mrb-faq:3"]; r.Status != StatusDraft || r.Latest.Change != ChangeDuplicate {
 		t.Errorf("published duplicate = %s %s", r.Status, r.Latest.Change)
 	}
 
-	if r := rs["aa-faq:1"]; r.Status != StatusDraft || r.Latest.Answer != "Nope." ||
+	if r := rs["mrb-faq:1"]; r.Status != StatusDraft || r.Latest.Answer != "Nope." ||
 		r.Latest.Change != ChangeWording || r.Latest.AuthorID != j1.ID ||
 		!slices.Equal(
 			r.Latest.Cards,
@@ -888,11 +891,11 @@ func TestProposeEnd(t *testing.T) {
 		t.Errorf("duplicate: status = %s", st)
 	}
 
-	if id, err := s.IDByKey(ctx, "aa-faq:3"); err != nil || id != third.ID {
+	if id, err := s.IDByKey(ctx, "mrb-faq:3"); err != nil || id != third.ID {
 		t.Errorf("IDByKey = %s, %v", id, err)
 	}
 
-	if _, err := s.IDByKey(ctx, "aa-faq:99"); !errors.Is(err, ErrNotFound) {
+	if _, err := s.IDByKey(ctx, "mrb-faq:99"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("IDByKey of a missing key: %v", err)
 	}
 }
@@ -942,7 +945,7 @@ func TestDiscardEnding(t *testing.T) {
 	ctx := context.Background()
 
 	if _, err := s.Import(ctx, []Imported{
-		imported("aa-faq:1", "No."), imported("aa-faq:2", "Yes."),
+		imported("mrb-faq:1", "No."), imported("mrb-faq:2", "Yes."),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -960,21 +963,21 @@ func TestDiscardEnding(t *testing.T) {
 	j1 := Reviewer{ID: "j1", Name: "Judge One", Judge: true}
 	j2 := Reviewer{ID: "j2", Name: "Judge Two", Judge: true}
 
-	if err := s.ProposeEnd(ctx, ids["aa-faq:1"], 1, j1, Ending{
-		Change: ChangeDuplicate, Original: ids["aa-faq:2"],
+	if err := s.ProposeEnd(ctx, ids["mrb-faq:1"], 1, j1, Ending{
+		Change: ChangeDuplicate, Original: ids["mrb-faq:2"],
 	}); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := s.Discard(ctx, ids["aa-faq:1"], 2, j2); !errors.Is(err, ErrNotYourStep) {
+	if err := s.Discard(ctx, ids["mrb-faq:1"], 2, j2); !errors.Is(err, ErrNotYourStep) {
 		t.Errorf("discard of another judge: %v", err)
 	}
 
-	if err := s.Discard(ctx, ids["aa-faq:1"], 2, j1); err != nil {
+	if err := s.Discard(ctx, ids["mrb-faq:1"], 2, j1); err != nil {
 		t.Fatal(err)
 	}
 
-	ru, _, err := s.Get(ctx, ids["aa-faq:1"])
+	ru, _, err := s.Get(ctx, ids["mrb-faq:1"])
 	if err != nil {
 		t.Fatal(err)
 	}

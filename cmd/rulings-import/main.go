@@ -142,8 +142,7 @@ func run(args []string, out io.Writer) error {
 		gl = slices.DeleteFunc(
 			gl,
 			func(im rulings.Imported) bool {
-				return rulings.Seeded(im.ImportKey) &&
-					(!*errata || !strings.HasPrefix(im.ImportKey, rulings.KeyMBRErrata+":"))
+				return im.Seed && (!*errata || im.Kind != rulings.KindErrata)
 			},
 		)
 	}
@@ -332,7 +331,7 @@ func printHeld(out io.Writer, held []rulings.Held) {
 
 	for i := range held {
 		h := &held[i]
-		page, _, _ := strings.Cut(h.Import.ImportKey, ":")
+		page, _, _ := strings.Cut(rulings.AAKey(h.Import.ImportKey), ":")
 		_, _ = fmt.Fprintf(out, "  %s is %d%% like %s\n    decide on %s\n",
 			h.Import.ImportKey, int(h.Share*100),
 			web.CodexOrigin+web.RulingURL(h.Proposal.ID),
@@ -386,7 +385,7 @@ func glossaryImports(
 	kfc, refs, drafts := 0, 0, 0
 
 	for _, im := range gl {
-		if strings.HasPrefix(im.ImportKey, rulings.KeyKfcRule+":") {
+		if im.Seed && im.Kind == rulings.KindRule {
 			kfc++
 
 			if rulings.IsCrossRef(im.Revision.Answer) {
@@ -421,7 +420,7 @@ func countErrata(gl []rulings.Imported, out io.Writer) {
 	n, carded := 0, 0
 
 	for _, im := range gl {
-		if strings.HasPrefix(im.ImportKey, rulings.KeyMBRErrata+":") {
+		if im.Kind == rulings.KindErrata {
 			n++
 
 			if len(im.Revision.Cards) > 0 {
@@ -433,7 +432,7 @@ func countErrata(gl []rulings.Imported, out io.Writer) {
 	_, _ = fmt.Fprintf(
 		out,
 		"%s: %d rulebook errata, %d with a card\n",
-		rulings.KeyMBRErrata,
+		rulings.KeyErrata,
 		n,
 		carded,
 	)

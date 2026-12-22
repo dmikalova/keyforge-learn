@@ -71,9 +71,9 @@ func TestStoreImport(t *testing.T) {
 	ctx := context.Background()
 
 	first := []Imported{
-		imported(PageFAQ+":0", "Yes.", "anger-brobnar"),
-		imported(PageFAQ+":1", "No."),
-		imported(PageFAQ+":10", "Maybe.", "anger-brobnar", "bad-penny-shadows"),
+		imported(KeyFAQ+":0", "Yes.", "anger-brobnar"),
+		imported(KeyFAQ+":1", "No."),
+		imported(KeyFAQ+":10", "Maybe.", "anger-brobnar", "bad-penny-shadows"),
 	}
 
 	st, err := s.Import(ctx, first)
@@ -86,8 +86,8 @@ func TestStoreImport(t *testing.T) {
 	}
 
 	second := slices.Clone(first)
-	second[1] = imported(PageFAQ+":1", "No, never.")
-	second[2] = imported(PageFAQ+":10", "Maybe.", "anger-brobnar")
+	second[1] = imported(KeyFAQ+":1", "No, never.")
+	second[2] = imported(KeyFAQ+":10", "Maybe.", "anger-brobnar")
 	second[2].Status = StatusWithdrawn
 
 	if st, err = s.Import(ctx, second); err != nil || st != (ImportStats{Changed: 2, Same: 1}) {
@@ -106,7 +106,7 @@ func TestStoreImport(t *testing.T) {
 		keys = append(keys, r.ImportKey)
 	}
 
-	if !slices.Equal(keys, []string{"aa-faq:0", "aa-faq:1", "aa-faq:10"}) {
+	if !slices.Equal(keys, []string{"mrb-faq:0", "mrb-faq:1", "mrb-faq:10"}) {
 		t.Fatalf("order = %q", keys)
 	}
 
@@ -149,7 +149,7 @@ func TestStoreReviewStatusWins(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
 
-	if _, err := s.Import(ctx, []Imported{imported(PageFAQ+":0", "Yes.")}); err != nil {
+	if _, err := s.Import(ctx, []Imported{imported(KeyFAQ+":0", "Yes.")}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -160,7 +160,7 @@ func TestStoreReviewStatusWins(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	im := imported(PageFAQ+":0", "Yes.")
+	im := imported(KeyFAQ+":0", "Yes.")
 	im.Status = StatusWithdrawn
 
 	if _, err := s.Import(ctx, []Imported{im}); err != nil {
@@ -177,7 +177,7 @@ func TestStoreAAChangeWinsOverReview(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
 
-	if _, err := s.Import(ctx, []Imported{imported(PageFAQ+":0", "Yes.")}); err != nil {
+	if _, err := s.Import(ctx, []Imported{imported(KeyFAQ+":0", "Yes.")}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -197,7 +197,7 @@ func TestStoreAAChangeWinsOverReview(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := s.Import(ctx, []Imported{imported(PageFAQ+":0", "No.")}); err != nil {
+	if _, err := s.Import(ctx, []Imported{imported(KeyFAQ+":0", "No.")}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -211,18 +211,18 @@ func TestStoreList(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
 
-	commentary := imported(PageCommentary+":0", "A 100% note_x.")
+	commentary := imported(KeyCommentary+":0", "A 100% note_x.")
 	commentary.Kind, commentary.Authority = KindCommentary, AuthorityCommunity
 
-	ours := imported(KeyKfcRule+":leaves-play", "It leaves play.")
+	ours := imported(KeyGlossary+":leaves-play", "It leaves play.")
 	ours.Kind, ours.Authority = KindRule, AuthorityMBR
 
-	see := imported(KeyKfcRule+":attack", "See [[Fight|Fight]].")
+	see := imported(KeyGlossary+":attack", "See [[Fight|Fight]].")
 	see.Kind, see.Authority = KindRule, AuthorityMBR
 
 	_, err := s.Import(ctx, []Imported{
-		imported(PageFAQ+":0", "Yes.", "anger-brobnar"),
-		imported(PageFAQ+":1", "No."),
+		imported(KeyFAQ+":0", "Yes.", "anger-brobnar"),
+		imported(KeyFAQ+":1", "No."),
 		commentary,
 		ours,
 		see,
@@ -235,13 +235,13 @@ func TestStoreList(t *testing.T) {
 		f    Filter
 		want []string
 	}{
-		{Filter{Kind: KindCommentary}, []string{"aa-commentary:0"}},
-		{Filter{Cards: []string{"x", "anger-brobnar"}}, []string{"aa-faq:0"}},
-		{Filter{Unmatched: true, Kind: KindFAQ}, []string{"aa-faq:1"}},
-		{Filter{NotOnAA: true}, []string{"kfc-rule:leaves-play"}},
-		{Filter{Text: "100%"}, []string{"aa-commentary:0"}},
-		{Filter{Text: "e_x"}, []string{"aa-commentary:0"}},
-		{Filter{Text: "%"}, []string{"aa-commentary:0"}},
+		{Filter{Kind: KindCommentary}, []string{"community-commentary:0"}},
+		{Filter{Cards: []string{"x", "anger-brobnar"}}, []string{"mrb-faq:0"}},
+		{Filter{Unmatched: true, Kind: KindFAQ}, []string{"mrb-faq:1"}},
+		{Filter{NotOnAA: true}, []string{"mrb-glossary:leaves-play"}},
+		{Filter{Text: "100%"}, []string{"community-commentary:0"}},
+		{Filter{Text: "e_x"}, []string{"community-commentary:0"}},
+		{Filter{Text: "%"}, []string{"community-commentary:0"}},
 		{Filter{Status: StatusWithdrawn}, nil},
 	}
 
@@ -326,7 +326,7 @@ func TestSyncPage(t *testing.T) {
 	}
 
 	if _, err := s.Import(ctx, []Imported{
-		imported("aa-faq:0", "1."), imported("aa-faq:1", "2."), imported("aa-faq:2", "3."),
+		imported("mrb-faq:0", "1."), imported("mrb-faq:1", "2."), imported("mrb-faq:2", "3."),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -352,8 +352,8 @@ func TestSyncPage(t *testing.T) {
 		keys[r.Latest.Answer] = r.ImportKey
 	}
 
-	if keys["1."] != "aa-faq:1" || keys["3."] != "aa-faq:2" ||
-		!strings.HasPrefix(keys["2."], "aa-faq:gone:") {
+	if keys["1."] != "mrb-faq:1" || keys["3."] != "mrb-faq:2" ||
+		!strings.HasPrefix(keys["2."], "mrb-faq:gone:") {
 		t.Errorf("keys = %v", keys)
 	}
 

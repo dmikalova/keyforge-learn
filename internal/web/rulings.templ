@@ -341,7 +341,7 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 					<p class="review-notice" role="alert">These pages could not be saved: { strings.Join(e.Failed, ", ") }. Try again later.</p>
 				}
 				if e.Save && len(e.Changes) > 0 {
-					<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary + "/save") }>
+					<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary + "/save") } data-busy="Saving…">
 						for _, c := range e.Changes {
 							if c.LiveSum != "" {
 								<input type="hidden" name={ "sum:" + c.Title } value={ c.LiveSum }/>
@@ -366,7 +366,7 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 						}
 						@diffview.Panes(diffview.Side{Title: "Archon Arcana now", Hide: c.New}, diffview.Side{Title: "Review"}, c.Diff)
 						if e.Save && c.LiveSum != "" {
-							<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary + "/save") }>
+							<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary + "/save") } data-busy="Saving…">
 								<input type="hidden" name="title" value={ c.Title }/>
 								<input type="hidden" name={ "sum:" + c.Title } value={ c.LiveSum }/>
 								<button type="submit" class="button">Save this page to Archon Arcana</button>

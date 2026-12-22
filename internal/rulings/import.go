@@ -97,6 +97,11 @@ type Imported struct {
 	// They are context like the origin: a change adds no revision.
 	MBRHeading string
 	MBRSection string
+	// Seed is true for an import that only makes a missing ruling: a sheet
+	// row, a rulebook rule without an Archon Arcana page, a quick answer or
+	// an erratum. Only the manual seed run writes it, and it never changes
+	// an existing ruling.
+	Seed bool
 }
 
 // Content is the content of one revision.
@@ -166,10 +171,11 @@ func (c Content) Same(o Content) bool {
 // archived entries are withdrawn.
 func FromRuleData(page string, rds []RuleData, m *Matcher) []Imported {
 	out := make([]Imported, 0, len(rds))
+	p, _ := PageByKey(page)
 
 	for _, rd := range rds {
 		im := Imported{
-			ImportKey: page + ":" + itoa(rd.Index),
+			ImportKey: p.Record + ":" + itoa(rd.Index),
 			Kind:      KindCommentary,
 			Authority: AuthorityCommunity,
 			Status:    StatusPublished,

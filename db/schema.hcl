@@ -39,8 +39,9 @@ table "rulings" {
     default = "published"
   }
 
-  // The source of an imported ruling, such as "aa-faq:12": the Archon Arcana
-  // page and the position on it. A second import finds the ruling by it.
+  // The source of an imported ruling, such as "mrb-faq:12": the record
+  // prefix of the source and the position in it. The Codex shows it as the
+  // record ID. A second import finds the ruling by it.
   column "import_key" {
     type = text
     null = true

@@ -74,7 +74,7 @@ func TestGlossaryImports(t *testing.T) {
 		t.Fatalf("imports = %d: %v", len(got), got)
 	}
 
-	ex := got["aa-glossary:Exhausted"]
+	ex := got["mrb-glossary:Exhausted"]
 	if ex.Kind != KindRule || ex.Status != StatusPublished ||
 		ex.MBRHeading != "Exhaust, Exhausted" ||
 		ex.Revision.Question != "Exhausted" ||
@@ -82,38 +82,38 @@ func TestGlossaryImports(t *testing.T) {
 		t.Errorf("Exhausted = %+v", ex)
 	}
 
-	fight := got["aa-glossary:Fight"]
+	fight := got["mrb-glossary:Fight"]
 	if fight.Status != StatusDraft || fight.Origin.Title != MBRVersion+": Fight" ||
 		fight.Origin.Text != "When you fight, the creatures deal damage to each other." {
 		t.Errorf("Fight = %+v", fight)
 	}
 
-	if tc := got["aa-glossary:"+TimingChart]; tc.Kind != KindTiming ||
+	if tc := got["timing-chart:"+TimingChart]; tc.Kind != KindTiming ||
 		tc.Status != StatusPublished ||
 		tc.Revision.Answer != "==Forge a Key==\n# Forge." {
 		t.Errorf("timing chart = %+v", tc)
 	}
 
-	if ac := got["aa-glossary:Accolade"]; ac.MBRHeading != "" || ac.Status != StatusPublished {
+	if ac := got["mrb-glossary:Accolade"]; ac.MBRHeading != "" || ac.Status != StatusPublished {
 		t.Errorf("Accolade = %+v", ac)
 	}
 
-	if ts := got["kfc-rule:turn-sequence"]; ts.Kind != KindRule ||
+	if ts := got["mrb-glossary:turn-sequence"]; ts.Kind != KindRule ||
 		ts.Revision.Answer != "* Forge\n* Choose" {
 		t.Errorf("turn sequence = %+v", ts)
 	}
 
 	for key, want := range map[string]string{
-		"kfc-rule:attack":  "See [[Fight]].",
-		"kfc-rule:turn":    "See [[Turn|Turn Sequence]].",
-		"kfc-rule:nowhere": "See [[Somewhere]].",
+		"mrb-glossary:attack":  "See [[Fight]].",
+		"mrb-glossary:turn":    "See [[Turn|Turn Sequence]].",
+		"mrb-glossary:nowhere": "See [[Somewhere]].",
 	} {
 		if a := got[key].Revision.Answer; a != want {
 			t.Errorf("%s = %q, want %q", key, a, want)
 		}
 	}
 
-	if q := got["kfc-quick:1"]; q.Kind != KindQuick || q.Authority != AuthorityCommunity ||
+	if q := got["getting-started:1"]; q.Kind != KindQuick || q.Authority != AuthorityCommunity ||
 		q.Revision.Answer != "No. See [[Exhaust]]." {
 		t.Errorf("quick = %+v", q)
 	}
@@ -195,9 +195,9 @@ func TestGlossaryImportsErrata(t *testing.T) {
 	}
 
 	im := got[0]
-	if im.ImportKey != KeyMBRErrata+":fight-abilities" || im.Kind != KindErrata ||
+	if im.ImportKey != KeyErrata+":fight-abilities" || im.Kind != KindErrata ||
 		im.Authority != AuthorityMBR || im.Status != StatusPublished ||
-		im.Revision.Question != "Fight Abilities" || !Seeded(im.ImportKey) {
+		im.Revision.Question != "Fight Abilities" || !im.Seed {
 		t.Errorf("errata import = %+v", im)
 	}
 }

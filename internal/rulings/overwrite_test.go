@@ -13,7 +13,7 @@ func TestOverwrite(t *testing.T) {
 
 	_, err := s.Import(
 		ctx,
-		[]Imported{draft("sheet:2"), draft("sheet:3"), imported("aa-faq:0", "Yes.")},
+		[]Imported{draft("sheet:2"), draft("sheet:3"), imported("mrb-faq:0", "Yes.")},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -89,7 +89,7 @@ func TestOverwrite(t *testing.T) {
 	}
 
 	// A published ruling gets a draft edit.
-	pub, err := s.IDByKey(ctx, "aa-faq:0")
+	pub, err := s.IDByKey(ctx, "mrb-faq:0")
 	if err != nil {
 		t.Fatal(err)
 	}

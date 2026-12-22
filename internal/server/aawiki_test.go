@@ -361,7 +361,7 @@ func TestGlossarySave(t *testing.T) {
 
 	store := fakeRulings{synced: &synced, list: []rulings.Ruling{{
 		ID: rulingID, Kind: rulings.KindRule, Status: rulings.StatusPublished,
-		ImportKey: rulings.PageGlossary + ":Elusive",
+		ImportKey: rulings.KeyGlossary + ":Elusive",
 		Latest: rulings.Revision{Number: 2, Content: rulings.Content{
 			Question: "Elusive", Answer: "The rulebook text.",
 		}},

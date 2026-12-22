@@ -97,6 +97,7 @@ func FromSheet(
 		out = append(out, Imported{
 			// The line number of the row in the sheet, counting the header.
 			ImportKey: PageSheet + ":" + itoa(i+1),
+			Seed:      true,
 			Kind:      KindCommentary,
 			Authority: AuthorityCommunity,
 			Status:    StatusDraft,

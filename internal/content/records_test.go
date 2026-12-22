@@ -11,11 +11,11 @@ import (
 func TestRecords(t *testing.T) {
 	t.Parallel()
 
-	rule := ruling(rulings.KindRule, "aa-glossary:Assault", "Assault (X)", "Deal X.")
+	rule := ruling(rulings.KindRule, "mrb-glossary:Assault", "Assault (X)", "Deal X.")
 	rule.ID = "r1"
-	faq := ruling(rulings.KindFAQ, "aa-faq:1", "Assault (X)", "A question.")
+	faq := ruling(rulings.KindFAQ, "mrb-faq:1", "Assault (X)", "A question.")
 	faq.ID = "f1"
-	timing := ruling(rulings.KindTiming, "aa-glossary:Timing Chart", "", "Steps.")
+	timing := ruling(rulings.KindTiming, "timing-chart:Timing Chart", "", "Steps.")
 	timing.ID = "t1"
 
 	got := Records([]rulings.Ruling{faq, rule, timing})
@@ -101,10 +101,10 @@ func TestFromRulingsDropsSetRefsFromTitles(t *testing.T) {
 	t.Parallel()
 
 	list := []rulings.Ruling{
-		ruling(rulings.KindRule, "aa-glossary:Play", "Play", "Play a card."),
+		ruling(rulings.KindRule, "mrb-glossary:Play", "Play", "Play a card."),
 		ruling(
 			rulings.KindFAQ,
-			"aa-faq:1",
+			"mrb-faq:1",
 			"Can I play Mimicry (CoTA 328) as Eureka! (AoA 128)?",
 			"Yes.",
 		),

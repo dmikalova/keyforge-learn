@@ -62,7 +62,10 @@ func TestSetEntryTitle(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
 
-	if _, err := s.Import(ctx, []Imported{imported("aa-commentary:1", "Ties.")}); err != nil {
+	if _, err := s.Import(
+		ctx,
+		[]Imported{imported("community-commentary:1", "Ties.")},
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -77,7 +80,10 @@ func TestSetEntryTitle(t *testing.T) {
 	}
 
 	// The import keeps the title.
-	if _, err := s.Import(ctx, []Imported{imported("aa-commentary:1", "Ties!")}); err != nil {
+	if _, err := s.Import(
+		ctx,
+		[]Imported{imported("community-commentary:1", "Ties!")},
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -100,7 +106,7 @@ func TestPublishedErrata(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
 
-	im := imported(KeyMBRErrata+":magda-the-rat", "> Elusive.")
+	im := imported(KeyErrata+":magda-the-rat", "> Elusive.")
 	im.Kind = KindErrata
 
 	if _, err := s.Import(ctx, []Imported{im}); err != nil {

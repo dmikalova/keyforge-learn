@@ -14,7 +14,7 @@ func TestImportRelinksAGoneRuling(t *testing.T) {
 	ctx := context.Background()
 	im := func(i int) Imported {
 		return Imported{
-			ImportKey: PageCommentary + ":" + itoa(i), Kind: KindCommentary,
+			ImportKey: KeyCommentary + ":" + itoa(i), Kind: KindCommentary,
 			Authority: AuthorityCommunity, Status: StatusPublished,
 			Revision: Content{Answer: "Turnkey does not resolve."},
 		}
@@ -24,7 +24,7 @@ func TestImportRelinksAGoneRuling(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	id, err := s.IDByKey(ctx, PageCommentary+":0")
+	id, err := s.IDByKey(ctx, KeyCommentary+":0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestImportRelinksAGoneRuling(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := s.IDByKey(ctx, PageCommentary+":1")
+	got, err := s.IDByKey(ctx, KeyCommentary+":1")
 	if err != nil || got != id || st.Added != 0 {
 		t.Fatalf(
 			"the block got ruling %q (added %d), want the old ruling %q: %v",
@@ -82,14 +82,14 @@ func TestImportLinksAnExportedRuling(t *testing.T) {
 	}
 
 	st, err := s.Import(ctx, []Imported{{
-		ImportKey: PageCommentary + ":4", Kind: KindCommentary,
+		ImportKey: KeyCommentary + ":4", Kind: KindCommentary,
 		Authority: AuthorityCommunity, Status: StatusPublished, Revision: text,
 	}})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	got, err := s.IDByKey(ctx, PageCommentary+":4")
+	got, err := s.IDByKey(ctx, KeyCommentary+":4")
 	if err != nil || got != id || st.Added != 0 {
 		t.Fatalf("the block got ruling %q (added %d), want %q: %v", got, st.Added, id, err)
 	}
@@ -104,7 +104,7 @@ func TestImportLinksASheetRuling(t *testing.T) {
 	text := Content{Answer: "Tectonic Shift splits the damage."}
 	row := Imported{
 		ImportKey: PageSheet + ":32", Kind: KindCommentary,
-		Authority: AuthorityCommunity, Status: StatusPublished, Revision: text,
+		Authority: AuthorityCommunity, Status: StatusPublished, Revision: text, Seed: true,
 	}
 
 	if _, err := s.Import(ctx, []Imported{row}); err != nil {
@@ -117,13 +117,14 @@ func TestImportLinksASheetRuling(t *testing.T) {
 	}
 
 	block := row
-	block.ImportKey = PageCommentary + ":7"
+	block.ImportKey = KeyCommentary + ":7"
+	block.Seed = false
 
 	if _, err := s.Import(ctx, []Imported{block}); err != nil {
 		t.Fatal(err)
 	}
 
-	if got, err := s.IDByKey(ctx, PageCommentary+":7"); err != nil || got != id {
+	if got, err := s.IDByKey(ctx, KeyCommentary+":7"); err != nil || got != id {
 		t.Fatalf("the block got ruling %q, want %q: %v", got, id, err)
 	}
 

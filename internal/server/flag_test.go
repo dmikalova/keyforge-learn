@@ -18,7 +18,7 @@ func TestRulingFlag(t *testing.T) {
 
 	pub := rulings.Ruling{
 		ID: rulingID, Kind: rulings.KindCommentary, Status: rulings.StatusPublished,
-		ImportKey: "aa-commentary:3", Revisions: 1, First: rulings.ChangeImport,
+		ImportKey: "community-commentary:3", Revisions: 1, First: rulings.ChangeImport,
 		Latest: rulings.Revision{
 			Number: 1, Change: rulings.ChangeImport,
 			Content: rulings.Content{Answer: "Old text."},

@@ -32,16 +32,15 @@ func TestGlossaryChanges(t *testing.T) {
 			Latest: Revision{Content: Content{Question: title, Answer: answer}},
 		}
 	}
-	draft := rule("4", PageGlossary+":Stun", "Stun", "Changed but not published.")
+	draft := rule("4", KeyGlossary+":Stun", "Stun", "Changed but not published.")
 	draft.Status = StatusDraft
 
 	list := []Ruling{
-		rule("1", PageGlossary+":Elusive", "Elusive", "The rulebook text."),
-		rule("2", PageGlossary+":Alpha", "Alpha", "Play it first."),
-		rule("3", KeyKfcRule+":leaves-play", "Leaves Play", "It leaves play."),
+		rule("1", KeyGlossary+":Elusive", "Elusive", "The rulebook text."),
+		rule("2", KeyGlossary+":Alpha", "Alpha", "Play it first."),
+		rule("3", KeyGlossary+":leaves-play", "Leaves Play", "It leaves play."),
 		draft,
-		rule("5", PageGlossary+":Taunt", "Taunt", "No saved page."),
-		rule("6", KeyKfcRule+":attack", "Attack", "See [[Fight]]."),
+		rule("6", KeyGlossary+":attack", "Attack", "See [[Fight]]."),
 	}
 	pages := map[string]string{
 		PageGlossary + ":Elusive": "{{SEO}}\nThe Archon Arcana text.\n[[Category:Glossary]]",
@@ -90,7 +89,7 @@ func TestGlossaryChangesSection(t *testing.T) {
 	}
 	rule := func(answer string) Ruling {
 		return Ruling{
-			ID: "1", Kind: KindRule, Status: StatusPublished, ImportKey: PageGlossary + ":Forge",
+			ID: "1", Kind: KindRule, Status: StatusPublished, ImportKey: KeyGlossary + ":Forge",
 			Latest: Revision{Content: Content{Question: "Forge", Answer: answer}},
 		}
 	}

@@ -4,12 +4,16 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
 func TestEditFormMerges(t *testing.T) {
 	t.Parallel()
 
-	item := RulingItem{ID: "1bc3f288-f403-419d-b656-c29cf8afc1d5"}
+	item := RulingItem{
+		ID: "1bc3f288-f403-419d-b656-c29cf8afc1d5", Proposal: "new", Status: rulings.StatusDraft,
+	}
 	item.Latest.Note = "Fix the wording."
 
 	for _, tc := range []struct {
@@ -52,6 +56,25 @@ func TestEditFormSource(t *testing.T) {
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("no %s in %s", want, html)
+		}
+	}
+}
+
+func TestEditLabel(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		proposal, status, want string
+	}{
+		{"new", rulings.StatusDraft, "Edit draft"},
+		{"new", rulings.StatusInReview, "Edit draft"},
+		{"new", rulings.StatusPublished, "Edit record"},
+		{"edit", rulings.StatusInReview, "Edit record"},
+		{"edit", rulings.StatusPublished, "Edit record"},
+	} {
+		r := RulingItem{Proposal: tc.proposal, Status: tc.status}
+		if got := r.EditLabel(); got != tc.want {
+			t.Errorf("%s %s = %q, want %q", tc.proposal, tc.status, got, tc.want)
 		}
 	}
 }

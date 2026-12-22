@@ -27,24 +27,24 @@ func TestExportRulings(t *testing.T) {
 		{
 			Kind:      KindCommentary,
 			Status:    StatusPublished,
-			ImportKey: "aa-commentary:3",
+			ImportKey: "community-commentary:3",
 			Latest:    c("three"),
 		},
 		{
 			Kind:      KindCommentary,
 			Status:    StatusWithdrawn,
-			ImportKey: "aa-commentary:4",
+			ImportKey: "community-commentary:4",
 			Latest:    c("four"),
 		},
 		{
 			Kind:      KindCommentary,
 			Status:    StatusInReview,
-			ImportKey: "aa-commentary:5",
+			ImportKey: "community-commentary:5",
 			Latest:    c("five"),
 		},
 		{Kind: KindCommentary, Status: StatusPublished, Latest: c("new")},
 		{Kind: KindCommentary, Status: StatusDraft, Latest: c("draft")},
-		{Kind: KindFAQ, Status: StatusPublished, ImportKey: "aa-faq:3", Latest: c("faq")},
+		{Kind: KindFAQ, Status: StatusPublished, ImportKey: "mrb-faq:3", Latest: c("faq")},
 	}
 
 	byIndex, added, _ := exportRulings(p, list)

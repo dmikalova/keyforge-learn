@@ -23,7 +23,7 @@ type AgenticInput struct {
 	// Change is ChangeNew, ChangeWording or ChangeFlag.
 	Change string `json:"change"`
 	// Ruling names the ruling of a wording or a flag: its ID, its import
-	// key (such as "aa-faq:12"), or "mbr:" and its rulebook heading.
+	// key (such as "mrb-faq:12"), or "mbr:" and its rulebook heading.
 	Ruling string `json:"ruling,omitempty"`
 	// Base is the revision that the agent read. 0 means the newest.
 	Base     int      `json:"base,omitempty"`

@@ -732,14 +732,15 @@ func (s *Server) mergedCards(ctx context.Context, dup, orig string) (*rulings.Ca
 }
 
 // originalIn is the ruling ID in a pasted ID, link or import key, such as
-// aa-commentary:85. It is "" for an empty field.
+// community-commentary:85 or the old aa-commentary:85. It is "" for an
+// empty field.
 func (s *Server) originalIn(ctx context.Context, field string) (string, error) {
 	id := uuidIn(field)
 	if id == "" || rulings.IsUUID(id) {
 		return id, nil
 	}
 
-	key, err := s.rulings.IDByKey(ctx, id)
+	key, err := s.rulings.IDByKey(ctx, rulings.RecordID(id))
 	if errors.Is(err, rulings.ErrNotFound) {
 		return "", rulings.ErrBadOriginal
 	}

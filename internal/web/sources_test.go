@@ -13,7 +13,7 @@ func TestSourceItems(t *testing.T) {
 
 	names := Names{Record: func(title string) (content.Record, bool) {
 		if title == "Upgrades" {
-			return content.Record{ID: "u1", Key: "aa-glossary:Upgrades"}, true
+			return content.Record{ID: "u1", Key: "mrb-glossary:Upgrades"}, true
 		}
 
 		return content.Record{}, false
@@ -24,7 +24,7 @@ func TestSourceItems(t *testing.T) {
 	got := sourceItems("[[Upgrades]]•[[Elusive]]•[https://x.example/34 Issue #34]•Rulebook•"+
 		rulings.RecordSource(id, "Reverse Time FAQ"), names)
 	want := []SourceItem{
-		{Text: "aa-glossary:Upgrades", URL: RulingURL("u1")},
+		{Text: "mrb-glossary:Upgrades", URL: RulingURL("u1")},
 		{Text: "[[Elusive]]", URL: rulings.WikiURL("Elusive")},
 		{Text: "https://x.example/34", URL: "https://x.example/34"},
 		{Text: "Rulebook"},

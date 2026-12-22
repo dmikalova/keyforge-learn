@@ -39,9 +39,9 @@ func TestDoneTextNamesTheDeletedRuling(t *testing.T) {
 
 	if got := DoneText(
 		"deleted",
-		RulingName(rulings.Ruling{ImportKey: "aa-commentary:150"}),
+		RulingName(rulings.Ruling{ImportKey: "community-commentary:150"}),
 	); got !=
-		"Deleted aa-commentary:150." {
+		"Deleted community-commentary:150." {
 		t.Errorf("key: %q", got)
 	}
 

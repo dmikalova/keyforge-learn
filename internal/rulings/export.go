@@ -9,8 +9,12 @@ import (
 // AAPage is an Archon Arcana page that the import reads and the export
 // writes back.
 type AAPage struct {
-	// Key is the import key prefix, such as "aa-faq".
+	// Key is the Archon Arcana key of the page, such as "aa-faq". The
+	// saved page source and the export address use it.
 	Key string
+	// Record is the record prefix of the import keys of its blocks, such as
+	// "mrb-faq".
+	Record string
 	// Title is the wiki title of the page.
 	Title string
 	// Name is the page name for people.
@@ -25,9 +29,10 @@ type AAPage struct {
 
 // AAPages are the Archon Arcana pages of the rulings, in import order.
 var AAPages = []AAPage{
-	{PageFAQ, "CardData:FAQ", "FAQ", KindFAQ, "FAQ", "archon-arcana-faqs.wiki"},
+	{PageFAQ, KeyFAQ, "CardData:FAQ", "FAQ", KindFAQ, "FAQ", "archon-arcana-faqs.wiki"},
 	{
 		PageFFG,
+		KeyRuling,
 		"CardData:FFGRuling",
 		"FFG rulings",
 		KindRuling,
@@ -35,12 +40,28 @@ var AAPages = []AAPage{
 		"archon-arcana-ffg-rulings.wiki",
 	},
 	{
-		PageCommentary, "CardData:Commentary", "Card commentary", KindCommentary, "Comment",
+		PageCommentary,
+		KeyCommentary,
+		"CardData:Commentary",
+		"Card commentary",
+		KindCommentary,
+		"Comment",
 		"archon-arcana-card-commentary.wiki",
 	},
 }
 
-// PageByKey returns the page of an import key prefix.
+// PageByRecord returns the page of a record prefix.
+func PageByRecord(prefix string) (AAPage, bool) {
+	for _, p := range AAPages {
+		if p.Record == prefix {
+			return p, true
+		}
+	}
+
+	return AAPage{}, false
+}
+
+// PageByKey returns the page of an Archon Arcana page key.
 func PageByKey(key string) (AAPage, bool) {
 	for _, p := range AAPages {
 		if p.Key == key {
@@ -95,7 +116,7 @@ func exportRulings(p AAPage, list []Ruling) (byIndex map[int]Ruling, added, gone
 		// A ruling whose block is gone can link to a block with its text
 		// again, but the export does not add it back: Archon Arcana removed
 		// it.
-		if prefix == p.Key && strings.HasPrefix(n, "gone:") {
+		if prefix == p.Record && strings.HasPrefix(n, "gone:") {
 			if r.Status == StatusPublished {
 				gone = append(gone, *r)
 			}
@@ -103,7 +124,7 @@ func exportRulings(p AAPage, list []Ruling) (byIndex map[int]Ruling, added, gone
 			continue
 		}
 
-		if _, onPage := PageByKey(prefix); !onPage {
+		if _, onPage := PageByRecord(prefix); !onPage {
 			if r.Status == StatusPublished {
 				added = append(added, *r)
 			}
@@ -111,7 +132,7 @@ func exportRulings(p AAPage, list []Ruling) (byIndex map[int]Ruling, added, gone
 			continue
 		}
 
-		if prefix != p.Key || (!importOwned(r.Status) && !Removed(r.Status)) {
+		if prefix != p.Record || (!importOwned(r.Status) && !Removed(r.Status)) {
 			continue
 		}
 
@@ -127,7 +148,7 @@ func exportRulings(p AAPage, list []Ruling) (byIndex map[int]Ruling, added, gone
 // key of a page that is not gone.
 func HasBlock(r Ruling) bool {
 	page, n, _ := strings.Cut(r.ImportKey, ":")
-	_, onPage := PageByKey(page)
+	_, onPage := PageByRecord(page)
 
 	return onPage && !strings.HasPrefix(n, "gone:")
 }

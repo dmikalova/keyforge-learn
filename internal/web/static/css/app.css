@@ -2850,3 +2850,34 @@ ol.steps li::before {
   min-width: 4.5rem;
   text-align: center;
 }
+
+/* A submit button of a form that sends: see data-busy in learn.js. */
+.button.is-busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  opacity: 0.6;
+  cursor: progress;
+  pointer-events: none;
+}
+
+.spinner {
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}

@@ -39,7 +39,7 @@ func run(args []string, out io.Writer) error {
 
 	hand := titles{}
 	fs.Var(hand, "title", "a title by hand, as KEY=TITLE, such as "+
-		"'aa-commentary:106=Center of the Battleline'; repeat it for more")
+		"'community-commentary:106=Center of the Battleline'; repeat it for more")
 
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -154,7 +154,7 @@ func markdown(plan []rulings.TitlePlan) string {
 			_, _ = fmt.Fprintf(
 				&b,
 				"| [%s](%s%s) | %s | %s | %s | %s | %s |\n",
-				cmp.Or(rulings.RecordID(r.Kind, r.ImportKey), r.ID[:8]),
+				cmp.Or(r.ImportKey, r.ID[:8]),
 				codex,
 				r.ID,
 				r.Status,
@@ -211,9 +211,9 @@ func byHand(
 	hand titles,
 ) ([]rulings.TitlePlan, error) {
 	for key, title := range hand {
-		// The key is the import key or the record ID that the Codex shows.
+		// The key is the record ID, or an import key from before the record IDs.
 		is := func(r rulings.Ruling) bool {
-			return r.ImportKey == key || rulings.RecordID(r.Kind, r.ImportKey) == key
+			return r.ImportKey == key || r.ImportKey == rulings.RecordID(key)
 		}
 
 		i := slices.IndexFunc(plan, func(p rulings.TitlePlan) bool { return is(p.Ruling) })

@@ -438,7 +438,7 @@ func (f fakeRulings) List(_ context.Context, fl rulings.Filter) ([]rulings.Rulin
 		r := &f.list[i]
 
 		hidden := rulings.Removed(r.Status) && !fl.Removed && fl.Status == ""
-		ours := !fl.NotOnAA || strings.HasPrefix(r.ImportKey, rulings.KeyKfcRule+":")
+		ours := !fl.NotOnAA || strings.HasPrefix(r.ImportKey, rulings.KeyGlossary+":")
 
 		if (fl.Kind == "" || r.Kind == fl.Kind) && !hidden && ours {
 			out = append(out, *r)
@@ -615,7 +615,7 @@ func getAs(h http.Handler, path, tok string) *httptest.ResponseRecorder {
 func TestReviewAccess(t *testing.T) {
 	store := fakeRulings{list: []rulings.Ruling{{
 		ID: rulingID, Kind: "faq", Authority: "mbr", Status: "published",
-		ImportKey: "aa-faq:0", Revisions: 1,
+		ImportKey: "mrb-faq:0", Revisions: 1,
 		Latest: rulings.Revision{Number: 1, Change: "import", Content: rulings.Content{
 			Question: "Does [[Anger]] ready?", Answer: "'''Yes.'''",
 		}},
@@ -1001,7 +1001,7 @@ func TestRulingEnd(t *testing.T) {
 			ID:        rulingID,
 			Kind:      rulings.KindRuling,
 			Status:    "published",
-			ImportKey: "aa-ffg:0",
+			ImportKey: "ffg-ruling:0",
 			Revisions: 1,
 			First:     rulings.ChangeImport,
 			Latest: rulings.Revision{
@@ -1377,12 +1377,17 @@ func TestExportDiff(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	store := fakeRulings{list: []rulings.Ruling{{
-		ID: rulingID, Kind: rulings.KindFAQ, Status: rulings.StatusPublished, ImportKey: "aa-faq:0",
-		Latest: rulings.Revision{Number: 2, Content: rulings.Content{
-			Question: "Does [[Anger]] ready?", Answer: "Yes.", AAType: "FAQ",
-		}},
-	}}}
+	store := fakeRulings{list: []rulings.Ruling{
+		{
+			ID:        rulingID,
+			Kind:      rulings.KindFAQ,
+			Status:    rulings.StatusPublished,
+			ImportKey: "mrb-faq:0",
+			Latest: rulings.Revision{Number: 2, Content: rulings.Content{
+				Question: "Does [[Anger]] ready?", Answer: "Yes.", AAType: "FAQ",
+			}},
+		},
+	}}
 
 	handler := func(live string, err error) http.Handler {
 		return New(Options{
@@ -1510,7 +1515,7 @@ func TestExportTake(t *testing.T) {
 		t.Fatalf("take: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 
-	if len(ims) != 1 || ims[0].ImportKey != "aa-faq:0" || ims[0].Revision.Answer != "Maybe." {
+	if len(ims) != 1 || ims[0].ImportKey != "mrb-faq:0" || ims[0].Revision.Answer != "Maybe." {
 		t.Fatalf("imports: %+v", ims)
 	}
 
@@ -1624,7 +1629,7 @@ func TestExportImportNew(t *testing.T) {
 		t.Errorf("synced = %q", synced)
 	}
 
-	if len(ims) != 1 || ims[0].ImportKey != "aa-faq:1" || ims[0].Revision.Answer != "Yes." ||
+	if len(ims) != 1 || ims[0].ImportKey != "mrb-faq:1" || ims[0].Revision.Answer != "Yes." ||
 		ims[0].Status != rulings.StatusPublished {
 		t.Errorf("imports = %+v", ims)
 	}
@@ -1705,7 +1710,7 @@ func TestRulingMerge(t *testing.T) {
 			ID:        originalID,
 			Kind:      "commentary",
 			Status:    "published",
-			ImportKey: "aa-commentary:85",
+			ImportKey: "community-commentary:85",
 			Revisions: 1,
 			First:     rulings.ChangeImport,
 			Latest: rulings.Revision{
@@ -1764,7 +1769,7 @@ func TestRulingMerge(t *testing.T) {
 		t.Errorf("ends = %q", ends)
 	}
 
-	form.Set("original", "aa-commentary:999")
+	form.Set("original", "community-commentary:999")
 	if rec := postAs(
 		h,
 		page+"/end",
@@ -1838,7 +1843,7 @@ func TestExportImportAndClose(t *testing.T) {
 		t.Fatalf("import and close: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 
-	if len(ims) != 1 || ims[0].ImportKey != "aa-faq:1" {
+	if len(ims) != 1 || ims[0].ImportKey != "mrb-faq:1" {
 		t.Errorf("imports = %+v", ims)
 	}
 
@@ -1936,7 +1941,7 @@ func TestRulingsRoles(t *testing.T) {
 func TestGlossaryExport(t *testing.T) {
 	store := fakeRulings{list: []rulings.Ruling{{
 		ID: rulingID, Kind: rulings.KindRule, Status: rulings.StatusPublished,
-		ImportKey: rulings.PageGlossary + ":Elusive", Revisions: 2,
+		ImportKey: rulings.KeyGlossary + ":Elusive", Revisions: 2,
 		Latest: rulings.Revision{Number: 2, Content: rulings.Content{
 			Question: "Elusive", Answer: "The rulebook text.",
 		}},
@@ -2050,7 +2055,7 @@ func TestRulingPendingEnd(t *testing.T) {
 		ID:        rulingID,
 		Kind:      "commentary",
 		Status:    "draft",
-		ImportKey: "aa-commentary:1",
+		ImportKey: "community-commentary:1",
 		Revisions: 2,
 		First:     rulings.ChangeImport,
 		Latest: rulings.Revision{

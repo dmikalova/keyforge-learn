@@ -148,7 +148,7 @@ func approveLabel(r RulingItem, role string) string {
 }
 
 // DoneText is the message of a done code. A delete names the ruling, such as
-// "Deleted aa-commentary:150."
+// "Deleted community-commentary:150."
 func DoneText(done, name string) string {
 	if done == "deleted" && name != "" {
 		return "Deleted " + name + "."
@@ -164,7 +164,7 @@ const nameWords = 8
 // start of its text in quotes.
 func RulingName(ru rulings.Ruling) string {
 	if ru.ImportKey != "" {
-		return rulings.RecordID(ru.Kind, ru.ImportKey)
+		return ru.ImportKey
 	}
 
 	text := cmp.Or(ru.Latest.Question, ru.Latest.Answer, ru.Latest.Note)

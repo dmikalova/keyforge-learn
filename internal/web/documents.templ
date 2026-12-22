@@ -310,7 +310,7 @@ templ aaSaveDialog(a AASave) {
 						<li>{ countText(a.Kept, a.LostWhat) } on Archon Arcana { verbAre(a.Kept) } not imported. The save keeps them.</li>
 					}
 				</ul>
-				<form method="post" action={ templ.SafeURL(a.Action) } class="queue-actions">
+				<form method="post" action={ templ.SafeURL(a.Action) } class="queue-actions" data-busy="Saving…">
 					<input type="hidden" name="live" value={ a.LiveSum }/>
 					<button type="submit" class="button primary">Save</button>
 					<button type="button" class="button" data-mk-close>Cancel</button>

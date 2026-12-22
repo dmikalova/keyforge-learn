@@ -47,7 +47,7 @@ func TestRecordSourceRoundTrip(t *testing.T) {
 
 	if _, err := s.Import(
 		ctx,
-		[]Imported{imported("aa-faq:1", "Yes.", "reversetime")},
+		[]Imported{imported("mrb-faq:1", "Yes.", "reversetime")},
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestRecordSourceRoundTrip(t *testing.T) {
 	faq := list[0].ID
 	token := RecordSource(faq, "Reverse Time FAQ")
 
-	com := imported("aa-commentary:2", "See the FAQ.")
+	com := imported("community-commentary:2", "See the FAQ.")
 	com.Kind, com.Revision.AASource = KindCommentary, token
 
 	if _, err := s.Import(ctx, []Imported{com}); err != nil {

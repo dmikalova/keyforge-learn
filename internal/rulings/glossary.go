@@ -5,15 +5,9 @@ import (
 	"strings"
 )
 
-// The import key prefixes of the glossary. A kfc- ruling is only on
-// learn.keyforge.cards: Archon Arcana has no page for it.
-const (
-	PageGlossary = "aa-glossary"
-	KeyKfcRule   = "kfc-rule"
-	KeyKfcQuick  = "kfc-quick"
-	// KeyMBRErrata is the prefix of the errata of the master rulebook.
-	KeyMBRErrata = "mbr-errata"
-)
+// PageGlossary is the Archon Arcana key prefix of a glossary page, such as
+// aa-glossary:Ward. The saved page sources use it.
+const PageGlossary = "aa-glossary"
 
 // FeedKind reports whether the rulings feed has rulings of the kind. The
 // glossary kinds are not rulings of a card.
@@ -182,7 +176,7 @@ func wikiLinkTo(page, label string) string {
 
 // GlossaryImports maps the glossary to rulings: each Archon Arcana page is a
 // rule (the timing chart a timing), each rulebook rule without a page a
-// kfc-rule, and each quick answer a kfc-quick. A page whose text differs from
+// seed rule, and each quick answer a seed quick answer. A page whose text differs from
 // the rulebook is a draft with the rulebook text as its origin, so that a
 // reviewer can bring the two together.
 func GlossaryImports(pages []GlossaryPage, mbr, quick []MBREntry) []Imported {
@@ -198,7 +192,8 @@ func GlossaryImports(pages []GlossaryPage, mbr, quick []MBREntry) []Imported {
 	for _, e := range mbr {
 		if e.Kind == KindErrata {
 			out = append(out, Imported{
-				ImportKey:  KeyMBRErrata + ":" + e.ID,
+				ImportKey:  KeyErrata + ":" + e.ID,
+				Seed:       true,
 				Kind:       KindErrata,
 				Authority:  AuthorityMBR,
 				Status:     StatusPublished,
@@ -221,7 +216,8 @@ func GlossaryImports(pages []GlossaryPage, mbr, quick []MBREntry) []Imported {
 		}
 
 		out = append(out, Imported{
-			ImportKey:  KeyKfcRule + ":" + e.ID,
+			ImportKey:  KeyGlossary + ":" + e.ID,
+			Seed:       true,
 			Kind:       KindRule,
 			Authority:  AuthorityMBR,
 			Status:     StatusPublished,
@@ -232,7 +228,7 @@ func GlossaryImports(pages []GlossaryPage, mbr, quick []MBREntry) []Imported {
 
 	for _, p := range pages {
 		im := Imported{
-			ImportKey: PageGlossary + ":" + p.Title,
+			ImportKey: GlossaryRecord(p.Title),
 			Kind:      KindRule,
 			Authority: AuthorityMBR,
 			Status:    StatusPublished,
@@ -259,7 +255,8 @@ func GlossaryImports(pages []GlossaryPage, mbr, quick []MBREntry) []Imported {
 
 	for i, e := range quick {
 		out = append(out, Imported{
-			ImportKey: KeyKfcQuick + ":" + itoa(i+1),
+			ImportKey: KeyQuick + ":" + itoa(i+1),
+			Seed:      true,
 			Kind:      KindQuick,
 			Authority: AuthorityCommunity,
 			Status:    StatusPublished,

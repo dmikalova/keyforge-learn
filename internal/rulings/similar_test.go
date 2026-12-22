@@ -36,7 +36,7 @@ func TestFind(t *testing.T) {
 	list := []Ruling{
 		{
 			ID:        "a",
-			ImportKey: "aa-commentary:85",
+			ImportKey: "community-commentary:85",
 			Latest:    Revision{Content: Content{Answer: "Drecker takes the damage after armor."}},
 		},
 		{
@@ -66,12 +66,12 @@ func TestFind(t *testing.T) {
 	}
 
 	cases := map[string]string{
-		"aa-commentary:85": "a",
-		"AA-Commentary:85": "a",
-		"troll heal":       "bc",
-		"drec armo":        "a",
-		"nothing here":     "",
-		"":                 "",
+		"community-commentary:85": "a",
+		"AA-Commentary:85":        "a",
+		"troll heal":              "bc",
+		"drec armo":               "a",
+		"nothing here":            "",
+		"":                        "",
 	}
 	for q, want := range cases {
 		if got := ids(Find(list, q, 5)); got != want {

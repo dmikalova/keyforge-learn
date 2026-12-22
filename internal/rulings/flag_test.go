@@ -11,8 +11,8 @@ func TestFlag(t *testing.T) {
 	ctx := context.Background()
 
 	if _, err := s.Import(ctx, []Imported{
-		imported("aa-commentary:1", "Old text."),
-		imported("aa-commentary:2", "Other text."),
+		imported("community-commentary:1", "Old text."),
+		imported("community-commentary:2", "Other text."),
 	}); err != nil {
 		t.Fatal(err)
 	}

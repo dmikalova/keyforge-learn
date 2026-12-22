@@ -224,7 +224,7 @@ func relinkGone(ctx context.Context, tx pgx.Tx, im Imported) (id, status string,
 		`SELECT r.id, r.status FROM keyforge_learn.rulings r
 		 JOIN keyforge_learn.ruling_revisions v ON v.ruling_id = r.id
 		 WHERE (r.import_key LIKE $1 || ':gone:%'
-		        OR ((r.import_key IS NULL OR r.import_key NOT LIKE 'aa-%')
+		        OR ((r.import_key IS NULL OR NOT `+aaLinked+`)
 		            AND r.kind = $4 AND r.status = $5))
 		   AND v.number = (SELECT max(number) FROM keyforge_learn.ruling_revisions
 		                   WHERE ruling_id = r.id)
@@ -284,8 +284,7 @@ func findImported(
 
 	// A sheet row or a rulebook rule seeds a ruling once. The ruling can take
 	// an Archon Arcana key later, so look for the seed text, not the key.
-	if errors.Is(err, pgx.ErrNoRows) && (strings.HasPrefix(im.ImportKey, PageSheet+":") ||
-		strings.HasPrefix(im.ImportKey, KeyKfcRule+":")) {
+	if errors.Is(err, pgx.ErrNoRows) && im.Seed {
 		ok, serr := seededBefore(ctx, tx, im)
 		if serr != nil {
 			return "", "", false, serr
@@ -297,15 +296,6 @@ func findImported(
 	}
 
 	return id, status, false, err
-}
-
-// Seeded reports whether an import key is a seed: a sheet row, a rulebook
-// rule without an Archon Arcana page, or a quick answer. A seed comes only
-// from the manual seed run, and never changes an existing ruling.
-func Seeded(key string) bool {
-	page, _, _ := strings.Cut(key, ":")
-
-	return page == PageSheet || page == KeyKfcRule || page == KeyKfcQuick || page == KeyMBRErrata
 }
 
 func (s *Store) importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error) {
@@ -364,7 +354,7 @@ func (s *Store) importOne(ctx context.Context, tx pgx.Tx, im Imported) (importRe
 	}
 
 	// A seed only makes a missing ruling. The review owns the text after that.
-	if Seeded(im.ImportKey) {
+	if im.Seed {
 		return importSame, nil
 	}
 
@@ -667,7 +657,8 @@ func (s *Store) List(ctx context.Context, f Filter) ([]Ruling, error) {
 	}
 
 	if f.NotOnAA {
-		where = append(where, "r.import_key LIKE "+arg(KeyKfcRule+":%"),
+		where = append(where, "r.kind = "+arg(KindRule),
+			"r.import_key LIKE "+arg(KeyGlossary+":%"), "NOT "+aaLinked,
 			"v.answer !~ "+arg(CrossRefPattern))
 	}
 
@@ -781,18 +772,20 @@ func (s *Store) ImportKeys(ctx context.Context) (map[string]bool, error) {
 	return have, nil
 }
 
-// LinkBlock gives a ruling the import key of an Archon Arcana block that
-// holds it, such as a block that an export added. The ruling keeps its
-// revisions. A ruling that has a key of an Archon Arcana page already is
+// LinkBlock gives a ruling the record key of an Archon Arcana block that
+// holds it, such as a block that an export added. key is the Archon Arcana
+// key of the block, such as aa-faq:12. The ruling keeps its revisions. A ruling that has a key of an Archon Arcana page already is
 // not changed, unless its block is gone: it returns ErrNotFound.
 func (s *Store) LinkBlock(ctx context.Context, id, key string) error {
 	if !IsUUID(id) {
 		return ErrNotFound
 	}
 
+	key = FromAAKey(key)
+
 	ruling, err := s.db.Exec(ctx,
-		`UPDATE keyforge_learn.rulings SET import_key = $2, updated_at = now()
-		 WHERE id = $1 AND (import_key IS NULL OR import_key NOT LIKE 'aa-%'
+		`UPDATE keyforge_learn.rulings r SET import_key = $2, updated_at = now()
+		 WHERE id = $1 AND (import_key IS NULL OR NOT `+aaLinked+`
 		   OR import_key LIKE '%:gone:%')`, id, key)
 	if err != nil {
 		return fmt.Errorf("link the ruling to %s: %w", key, err)
@@ -930,11 +923,13 @@ func (s *Store) SyncPage(ctx context.Context, page, source string) error {
 	}
 
 	align := AlignBlocks(ParseRuleData(old), ParseRuleData(source))
+	p, _ := PageByKey(page)
+	prefix := p.Record
 
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx,
 			`UPDATE keyforge_learn.rulings SET import_key = 'move:' || import_key
-			 WHERE import_key ~ ('^' || $1 || ':[0-9]+$')`, page)
+			 WHERE import_key ~ ('^' || $1 || ':[0-9]+$')`, prefix)
 		if err != nil {
 			return fmt.Errorf("mark the keys of %s: %w", page, err)
 		}
@@ -946,7 +941,7 @@ func (s *Store) SyncPage(ctx context.Context, page, source string) error {
 
 			_, err := tx.Exec(ctx,
 				`UPDATE keyforge_learn.rulings SET import_key = $1 WHERE import_key = $2`,
-				page+":"+itoa(i), "move:"+page+":"+itoa(j))
+				prefix+":"+itoa(i), "move:"+prefix+":"+itoa(j))
 			if err != nil {
 				return fmt.Errorf("move the key of %s:%d: %w", page, j, err)
 			}
@@ -954,7 +949,7 @@ func (s *Store) SyncPage(ctx context.Context, page, source string) error {
 
 		_, err = tx.Exec(ctx,
 			`UPDATE keyforge_learn.rulings SET import_key = $1 || ':gone:' || id
-			 WHERE import_key LIKE 'move:' || $1 || ':%'`, page)
+			 WHERE import_key LIKE 'move:' || $1 || ':%'`, prefix)
 		if err != nil {
 			return fmt.Errorf("mark the gone keys of %s: %w", page, err)
 		}

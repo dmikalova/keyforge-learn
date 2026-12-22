@@ -18,7 +18,7 @@ func TestRulingDiscard(t *testing.T) {
 
 	edit := rulings.Ruling{
 		ID: rulingID, Kind: rulings.KindCommentary, Status: rulings.StatusDraft,
-		ImportKey: "aa-commentary:3", Revisions: 2, First: rulings.ChangeImport,
+		ImportKey: "community-commentary:3", Revisions: 2, First: rulings.ChangeImport,
 		Latest: rulings.Revision{
 			Number: 2, Change: rulings.ChangeWording, AuthorID: "u1",
 			Content: rulings.Content{Answer: "New text."},

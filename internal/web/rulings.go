@@ -341,6 +341,20 @@ type RulingItem struct {
 	Similar int
 }
 
+// EditLabel names the edit button and form: "Edit draft" for a new ruling
+// that is not published yet, and "Edit record" for any other.
+func (r RulingItem) EditLabel() string {
+	switch {
+	case r.Proposal != "new":
+		return "Edit record"
+	case r.Status == rulings.StatusIdea, r.Status == rulings.StatusDraft,
+		r.Status == rulings.StatusInReview:
+		return "Edit draft"
+	default:
+		return "Edit record"
+	}
+}
+
 // Label names the ruling by what it is in the review, such as "New
 // Commentary" or "Edit FAQ". A ruling out of the review has its kind only.
 func (r RulingItem) Label() string {
@@ -515,7 +529,7 @@ func (r RulingItem) Heading() string {
 }
 
 // RecordName names the ruling in a button: its import key, such as
-// aa-commentary:16, or its heading for a ruling without one.
+// community-commentary:16, or its heading for a ruling without one.
 func (r RulingItem) RecordName() string {
 	return cmp.Or(r.ImportKey, r.Heading())
 }
@@ -860,7 +874,7 @@ func NewRulingItem(r rulings.Ruling, names Names) RulingItem {
 		Kind:      r.Kind,
 		Authority: r.Authority,
 		Status:    r.Status,
-		ImportKey: rulings.RecordID(r.Kind, r.ImportKey),
+		ImportKey: r.ImportKey,
 		Revisions: r.Revisions,
 		Editors:   r.Editors,
 		Latest:    revItem(r.Latest, r.Kind, r.EntryTitle, names),

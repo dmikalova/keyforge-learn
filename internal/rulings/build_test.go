@@ -147,13 +147,13 @@ func TestBuildLinksAGoneRuling(t *testing.T) {
 			ID:        "back",
 			Kind:      KindFAQ,
 			Status:    StatusPublished,
-			ImportKey: PageFAQ + ":gone:back",
+			ImportKey: KeyFAQ + ":gone:back",
 			Latest: Revision{
 				Content: Content{Question: "Shoulder?", Answer: "Yes.", AAType: "FAQ"},
 			},
 		},
 		Ruling{
-			ID: "away", Kind: KindFAQ, Status: StatusPublished, ImportKey: PageFAQ + ":gone:away",
+			ID: "away", Kind: KindFAQ, Status: StatusPublished, ImportKey: KeyFAQ + ":gone:away",
 			Latest: Revision{Content: Content{Question: "Turnkey?", Answer: "No.", AAType: "FAQ"}},
 		},
 	)

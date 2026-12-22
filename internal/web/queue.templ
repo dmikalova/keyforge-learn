@@ -87,7 +87,7 @@ templ verdictForm(r RulingView, role, from string) {
 // after an error of it.
 templ toolOpeners(r RulingView) {
 	if r.Editable {
-		<button type="button" class="button" data-reveal="edit-form" aria-controls="edit-form" aria-expanded={ boolText(r.EditOpen) }>Edit draft</button>
+		<button type="button" class="button" data-reveal="edit-form" aria-controls="edit-form" aria-expanded={ boolText(r.EditOpen) }>{ r.Item.EditLabel() }</button>
 	}
 	if r.Flaggable {
 		<button type="button" class="button" data-reveal="flag-form" aria-controls="flag-form" aria-expanded="false">Bring up for review</button>
@@ -225,7 +225,7 @@ templ duplicateForm(r RulingView, from string) {
 			<input
 				name="original"
 				type="search"
-				placeholder="Search the words or the cards, or paste a link, an ID or a key such as aa-commentary:85"
+				placeholder="Search the words or the cards, or paste a link, an ID or a key such as community-commentary:85"
 				autocomplete="off"
 				required
 				data-find={ FindPath }
@@ -285,7 +285,7 @@ templ closeDuplicate() {
 // of the form.
 templ editForm(r RulingItem, from string, open, merges bool) {
 	<form id="edit-form" class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/edit") } hidden?={ !open }>
-		<h2>Edit draft</h2>
+		<h2>{ r.EditLabel() }</h2>
 		if merges {
 			<p class="small muted">Nobody reviewed your last edit yet, so this edit replaces it: the history keeps one step.</p>
 		} else {
