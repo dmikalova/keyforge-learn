@@ -24,17 +24,18 @@ stub in `accountStubs` for a new live URL of a page.
 
 ## Package layout
 
-| Path                 | Role                                                      |
-| -------------------- | --------------------------------------------------------- |
-| `cmd/keyforge-learn` | The Cloud Run entrypoint: load the content, serve         |
-| `cmd/rulings-import` | The import of the Archon Arcana rulings into Postgres     |
-| `internal/content`   | The guide chapters, the rulebook, the glossary, reference |
-| `internal/cards`     | The card dataset loader, for the card images              |
-| `internal/rulings`   | The rulings: the AA import, the card match and the store  |
-| `internal/server`    | The routes                                                |
-| `internal/web`       | templ pages, view models and the embedded static files    |
-| `db/schema.hcl`      | The Atlas schema of the rulings, which CI applies         |
-| `uicheck`            | The browser checks of `mage ui:check` (its own Go module) |
+| Path                   | Role                                                      |
+| ---------------------- | --------------------------------------------------------- |
+| `cmd/keyforge-learn`   | The Cloud Run entrypoint: load the content, serve         |
+| `cmd/rulings-import`   | The import of the Archon Arcana rulings into Postgres     |
+| `cmd/ruling-overwrite` | New text for the drafts that no person edited or reviewed |
+| `internal/content`     | The guide chapters, the rulebook, the glossary, reference |
+| `internal/cards`       | The card dataset loader, for the card images              |
+| `internal/rulings`     | The rulings: the AA import, the card match and the store  |
+| `internal/server`      | The routes                                                |
+| `internal/web`         | templ pages, view models and the embedded static files    |
+| `db/schema.hcl`        | The Atlas schema of the rulings, which CI applies         |
+| `uicheck`              | The browser checks of `mage ui:check` (its own Go module) |
 
 ## Rules
 
@@ -94,12 +95,22 @@ stub in `accountStubs` for a new live URL of a page.
   that folder too, for a dry run only: an old copy moves the import keys
   back and undoes newer Archon Arcana edits. Without `-write` it only counts. With
   `-write` it writes to `LEARN_DATABASE_URL`. A second run adds a revision
-  only for a changed ruling. Archon Arcana is the source of truth: a changed
+  only for a changed ruling. A sheet row only seeds its draft once: the
+  import never changes a sheet draft after that. Archon Arcana is the source of truth: a changed
   block publishes at once, also over an edit in the review. The import moves
   the import keys first, so a block that Archon Arcana added or removed does
   not shift them. A new block that looks like an open proposal is held
   back. The import prints it with the export page, where a reviewer imports
   it and closes the proposal into it.
+- **Overwrite untouched drafts with `cmd/ruling-overwrite`.** It reads a JSON
+  file of `rulings` (`ruling`, `base`, `question`, `answer`, `source`,
+  `note`) and writes each as a revision without an author. It skips a
+  ruling with a revision by a person, a review, or a revision newer than
+  `base`. Without `-write` it only checks the file.
+- **A merge as an edit keeps the question.** The text of the duplicate goes
+  to the original. An empty question or answer of the duplicate keeps the
+  one of the original. The cards and the sources merge when their
+  checkboxes are on, which they are by default.
 - **A document is edited as one text on learn.** The Comprehensive Timing
   Chart (`rulings.DocTimingChart`) is Markdown in `document_revisions`, with
   the decisions in `document_decisions`. Learn is its source of truth:

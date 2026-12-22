@@ -326,6 +326,12 @@ func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error
 		return 0, fmt.Errorf("update the origin: %w", err)
 	}
 
+	// A sheet row only seeds its draft. The review owns the text after that,
+	// and Overwrite can give an untouched draft the words of its source.
+	if strings.HasPrefix(im.ImportKey, PageSheet+":") {
+		return importSame, nil
+	}
+
 	latest, err := latestRevision(ctx, tx, id)
 	if err != nil {
 		return 0, err

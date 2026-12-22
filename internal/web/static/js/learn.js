@@ -1115,6 +1115,330 @@
   document.querySelectorAll("input[data-card-chips]").forEach(enhance);
 })();
 
+// The source field of the ruling forms: each source is a chip with a remove
+// button, and "Add a source" builds one from a Codex record, a rule of the
+// rulebook, a card, an Archon Arcana page, a link or a text. The field stays
+// in the form, hidden, with the sources as RulesSource wikitext split by •,
+// which the server reads as typed.
+(() => {
+  "use strict";
+
+  // split splits sources at • and at commas outside brackets, as the server
+  // does, so that a comma in a link title stays.
+  const split = (s) => {
+    const out = [];
+    let depth = 0;
+    let cur = "";
+    for (const ch of s) {
+      if (ch === "[" || ch === "(") depth++;
+      else if ((ch === "]" || ch === ")") && depth > 0) depth--;
+      else if (ch === "•" || (ch === "," && depth === 0)) {
+        if (cur.trim()) out.push(cur.trim());
+        cur = "";
+        continue;
+      }
+      cur += ch;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  };
+
+  // wiki turns a source as people type it into wikitext.
+  const wiki = (p) => {
+    const m = p.match(/^(.*?)\s*\((https?:\/\/[^\s)]+)\)$/);
+    if (m) return `[${m[2]} ${m[1]}]`;
+    if (/^https?:\/\/\S+$/.test(p)) return `[${p}]`;
+    return p;
+  };
+
+  // plain is the text of a source for its chip.
+  const plain = (w) =>
+    w
+      .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")
+      .replace(/\[(https?:\/\/\S+?)(?:\s+([^\]]*))?\]/g, (_, u, t) => t || u)
+      .replace(/'{2,}/g, "");
+
+  const kinds = [
+    { id: "record", label: "Codex record", field: "Search the rulings" },
+    { id: "rule", label: "Rulebook rule", field: "Search the rules" },
+    { id: "card", label: "Card", field: "Card title" },
+    { id: "page", label: "Archon Arcana page", field: "Page title" },
+    { id: "link", label: "Link", field: "Address (https://…)" },
+    { id: "text", label: "Text", field: "Text" },
+  ];
+
+  let cardNames = null;
+  let seq = 0;
+
+  const floatField = (id, label) => {
+    const box = document.createElement("div");
+    box.className = "mk-float";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.id = id;
+    input.placeholder = " ";
+    input.autocomplete = "off";
+    const l = document.createElement("label");
+    l.htmlFor = id;
+    l.textContent = label;
+    box.append(input, l);
+    return { box, input };
+  };
+
+  const enhance = (field) => {
+    const id = `source-builder-${++seq}`;
+    const sources = split(field.value).map(wiki);
+
+    const root = document.createElement("div");
+    root.className = "source-builder";
+    const chips = document.createElement("ul");
+    chips.className = "source-chips";
+    chips.setAttribute("aria-label", "Sources");
+
+    const sync = () => {
+      field.value = sources.join("•");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+
+    const render = () => {
+      chips.replaceChildren(
+        ...sources.map((w, i) => {
+          const li = document.createElement("li");
+          li.className = "source-chip";
+          li.title = w;
+          const text = document.createElement("span");
+          text.textContent = plain(w);
+          const x = document.createElement("button");
+          x.type = "button";
+          x.className = "mk-icon-btn source-chip-x";
+          x.setAttribute("aria-label", `Remove the source ${plain(w)}`);
+          x.textContent = "×";
+          x.addEventListener("click", () => {
+            sources.splice(i, 1);
+            render();
+            sync();
+            add.focus();
+          });
+          li.append(text, x);
+          return li;
+        }),
+      );
+      chips.hidden = sources.length === 0;
+    };
+
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "button source-add";
+    add.textContent = "+ Add a source";
+    add.setAttribute("aria-expanded", "false");
+    add.setAttribute("aria-controls", id);
+
+    const panel = document.createElement("div");
+    panel.className = "source-new";
+    panel.id = id;
+    panel.hidden = true;
+
+    const kindBar = document.createElement("div");
+    kindBar.className = "source-kinds";
+    kindBar.setAttribute("role", "group");
+    kindBar.setAttribute("aria-label", "Kind of source");
+
+    const main = floatField(id + "-main", "");
+    const title = floatField(id + "-title", "Title");
+    const list = document.createElement("ul");
+    list.className = "find-results";
+    list.hidden = true;
+    const datalist = document.createElement("datalist");
+    datalist.id = id + "-cards";
+
+    const actions = document.createElement("div");
+    actions.className = "queue-actions";
+    const ok = document.createElement("button");
+    ok.type = "button";
+    ok.className = "button primary";
+    ok.textContent = "Add";
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "button";
+    cancel.textContent = "Cancel";
+    actions.append(ok, cancel);
+
+    let kind = kinds[0];
+    let timer = 0;
+    let searchSeq = 0;
+
+    const pick = (k) => {
+      kind = k;
+      for (const b of kindBar.children)
+        b.setAttribute("aria-pressed", String(b.dataset.kind === k.id));
+      main.box.querySelector("label").textContent = k.field;
+      main.input.value = "";
+      title.input.value = "";
+      title.box.hidden = k.id !== "link";
+      ok.hidden = k.id === "record" || k.id === "rule";
+      list.hidden = true;
+      list.replaceChildren();
+      if (k.id === "card") {
+        main.input.setAttribute("list", datalist.id);
+        cardNames ??= fetch(field.dataset.cardNames)
+          .then((r) => (r.ok ? r.json() : []))
+          .catch(() => []);
+        cardNames.then((names) => {
+          if (datalist.childElementCount > 0) return;
+          datalist.append(
+            ...names.map((n) => {
+              const o = document.createElement("option");
+              o.value = n;
+              return o;
+            }),
+          );
+        });
+      } else {
+        main.input.removeAttribute("list");
+      }
+      main.input.focus();
+    };
+
+    for (const k of kinds) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip";
+      b.dataset.kind = k.id;
+      b.textContent = k.label;
+      b.addEventListener("click", () => pick(k));
+      kindBar.append(b);
+    }
+
+    const open = (on) => {
+      panel.hidden = !on;
+      add.hidden = on;
+      add.setAttribute("aria-expanded", String(on));
+      if (on) pick(kind);
+      else add.focus();
+    };
+
+    const push = (w) => {
+      w = w.trim();
+      if (!w) return;
+      if (!sources.includes(w)) sources.push(w);
+      render();
+      sync();
+      open(false);
+    };
+
+    const build = () => {
+      const v = main.input.value.trim();
+      if (!v) return main.input.focus();
+      switch (kind.id) {
+        case "card":
+        case "page":
+          return push(`[[${v}]]`);
+        case "link": {
+          if (!/^https?:\/\/\S+$/.test(v)) {
+            main.input.setCustomValidity("Give an address that starts with https://");
+            main.input.reportValidity();
+            return;
+          }
+          const t = title.input.value.trim();
+          return push(t ? `[${v} ${t}]` : `[${v}]`);
+        }
+        default:
+          return push(v);
+      }
+    };
+
+    const show = (matches) => {
+      list.replaceChildren(
+        ...matches.map((m) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "find-match";
+          const head = document.createElement("span");
+          head.className = "small muted";
+          head.textContent = [m.label, m.status, m.cards].filter(Boolean).join(" · ");
+          const text = document.createElement("span");
+          text.textContent = m.text;
+          const cite = document.createElement("span");
+          cite.className = "small";
+          cite.textContent = "Source: " + plain(m.source);
+          b.append(head, text, cite);
+          b.addEventListener("click", () => push(m.source));
+          const li = document.createElement("li");
+          li.append(b);
+          return li;
+        }),
+      );
+      if (matches.length === 0) {
+        const li = document.createElement("li");
+        li.className = "small muted";
+        li.textContent = "No ruling matches.";
+        list.append(li);
+      }
+      list.hidden = false;
+    };
+
+    main.input.addEventListener("input", () => {
+      main.input.setCustomValidity("");
+      if (kind.id !== "record" && kind.id !== "rule") return;
+      clearTimeout(timer);
+      const q = main.input.value.trim();
+      if (q.length < 2) {
+        list.hidden = true;
+        return;
+      }
+      timer = setTimeout(async () => {
+        const mine = ++searchSeq;
+        const url = new URL(field.dataset.find, location.href);
+        url.searchParams.set("q", q);
+        if (kind.id === "rule") url.searchParams.set("kind", "rule");
+        if (field.dataset.findNot) url.searchParams.set("not", field.dataset.findNot);
+        try {
+          const res = await fetch(url, { credentials: "same-origin" });
+          if (!res.ok || mine !== searchSeq) return;
+          show(await res.json());
+        } catch {
+          // A failed search shows nothing: the reviewer can type a text.
+        }
+      }, 200);
+    });
+
+    // Enter in the panel adds the source, and never sends the form.
+    panel.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target.tagName === "INPUT") {
+        e.preventDefault();
+        if (kind.id !== "record" && kind.id !== "rule") build();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        open(false);
+      }
+    });
+
+    add.addEventListener("click", () => open(true));
+    ok.addEventListener("click", build);
+    cancel.addEventListener("click", () => open(false));
+
+    panel.append(kindBar, main.box, title.box, list, datalist, actions);
+    root.append(chips, add, panel);
+
+    // The label of the field names the add button, since the field hides.
+    const label = field.closest("label");
+    if (label) {
+      label.replaceWith(root);
+      const legend = document.createElement("span");
+      legend.className = "source-legend";
+      legend.textContent = "Sources";
+      root.prepend(legend);
+      add.setAttribute("aria-describedby", id + "-legend");
+      legend.id = id + "-legend";
+    }
+    field.hidden = true;
+    root.append(field);
+    render();
+  };
+
+  document.querySelectorAll("input[data-source-builder]").forEach(enhance);
+})();
+
 // The document page scrolls to the part of a share path and marks it. A link
 // button copies the share link of its heading or timing point, and puts the
 // share path in the address bar without a reload.

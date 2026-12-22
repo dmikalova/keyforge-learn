@@ -1229,6 +1229,9 @@ type Ending struct {
 	Edit bool
 	// Cards, if not nil, are the cards of the original after the edit.
 	Cards *Cards
+	// MergeSources adds the sources of the duplicate to the original in the
+	// edit.
+	MergeSources bool
 }
 
 // ErrBadOriginal is a duplicate proposal whose original is missing, removed
@@ -1388,9 +1391,11 @@ func openProposal(ctx context.Context, tx pgx.Tx, id, status string) (bool, erro
 	return first == ChangeNew, nil
 }
 
-// addMergeEdit adds the question and the answer of a duplicate to the
-// original as an edit by the reviewer. The edit needs its own approvals, so
-// the original goes back to draft.
+// addMergeEdit adds the text of a duplicate to the original as an edit by
+// the reviewer: its question and its answer, and with MergeSources its
+// sources. A part that the duplicate does not have keeps the text of the
+// original. The edit needs its own approvals, so the original goes back to
+// draft.
 func addMergeEdit(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -1414,14 +1419,7 @@ func addMergeEdit(
 		return err
 	}
 
-	c := latest.Content
-	c.Answer = from.Answer
-
-	// A commentary has no question, so it keeps none.
-	if latest.Question != "" || c.AAType != "Commentary" {
-		c.Question = from.Question
-	}
-
+	c := mergedContent(latest.Content, from, e.MergeSources)
 	e.Cards.apply(&c)
 
 	if c.Same(latest.Content) {
@@ -1455,6 +1453,25 @@ func addMergeEdit(
 	}
 
 	return nil
+}
+
+// mergedContent is the original with the text of a duplicate. An empty
+// question or answer of the duplicate keeps the one of the original, and a
+// date of the original stays.
+func mergedContent(orig, from Content, sources bool) Content {
+	c := orig
+	c.Question = cmp.Or(strings.TrimSpace(from.Question), orig.Question)
+	c.Answer = cmp.Or(strings.TrimSpace(from.Answer), orig.Answer)
+
+	if sources {
+		c.AASource = MergeSources(orig.AASource, from.AASource)
+	}
+
+	if c.RuledOn == nil && c.DateRaw == "" {
+		c.RuledOn, c.DateRaw = from.RuledOn, from.DateRaw
+	}
+
+	return c
 }
 
 // lockStatus locks a ruling for the transaction and returns its status.

@@ -236,12 +236,24 @@ templ duplicateForm(r RulingView, from string) {
 			Why
 			<input name="note" type="text" placeholder="Optional" autocomplete="off"/>
 		</label>
+		@mergeOptions()
 		<div class="queue-actions">
 			<button type="submit" class="button primary" name="edit" value="">Mark as a duplicate and close</button>
 			<button type="submit" class="button" name="edit" value="1">Merge as an edit of the original</button>
 			<button type="button" class="button" data-reveal="duplicate-form" aria-controls="duplicate-form">Cancel</button>
 		</div>
 	</form>
+}
+
+// mergeOptions choose what a merge as an edit adds to the original besides
+// the question and the answer. Both start checked.
+templ mergeOptions() {
+	<input type="hidden" name="merge-options" value="1"/>
+	<fieldset class="merge-options">
+		<legend class="small muted">A merge as an edit also adds to the original:</legend>
+		<label class="check"><input type="checkbox" name="merge-cards" value="1" checked/> The cards of this ruling</label>
+		<label class="check"><input type="checkbox" name="merge-sources" value="1" checked/> The sources of this ruling</label>
+	</fieldset>
 }
 
 // editForm saves new wording as a new revision. It is open after an error
@@ -351,6 +363,7 @@ templ relatedList(r RulingView, from string) {
 									<input type="hidden" name="from" value={ from }/>
 									<input type="hidden" name="change" value={ rulings.ChangeDuplicate }/>
 									<input type="hidden" name="original" value={ x.ID }/>
+									@mergeOptions()
 									<button type="submit" class="button" name="edit" value="1">Change this proposal into an edit of this ruling</button>
 									<button type="submit" class="button" name="edit" value="">Close as a duplicate of this ruling</button>
 								</form>

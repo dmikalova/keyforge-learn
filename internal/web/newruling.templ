@@ -50,7 +50,16 @@ templ NewRulingPage(v PageView, n NewRulingView) {
 templ sourceFields(source, date string) {
 	<label>
 		Source
-		<input name="source" type="text" value={ source } placeholder="Rulebook, Bad Penny Press: Issue #34 (https://badpennypress.substack.com/p/issue-34)" autocomplete="off"/>
+		<input
+			name="source"
+			type="text"
+			value={ source }
+			placeholder="Rulebook, Bad Penny Press: Issue #34 (https://badpennypress.substack.com/p/issue-34)"
+			autocomplete="off"
+			data-source-builder
+			data-find={ FindPath }
+			data-card-names={ CardNamesPath }
+		/>
 		<span class="small muted">Put a comma between two sources. Title (https://…) links the title.</span>
 	</label>
 	<label>

@@ -556,13 +556,14 @@ func (s *Server) reviewEnd(w http.ResponseWriter, r *http.Request) {
 	}
 
 	e := rulings.Ending{
-		Change: r.PostFormValue("change"),
-		Note:   strings.TrimSpace(r.PostFormValue("note")),
-		Edit:   r.PostFormValue("edit") == "1",
+		Change:       r.PostFormValue("change"),
+		Note:         strings.TrimSpace(r.PostFormValue("note")),
+		Edit:         r.PostFormValue("edit") == "1",
+		MergeSources: mergeChecked(r, "merge-sources"),
 	}
 
 	e.Original, err = s.originalIn(r.Context(), r.PostFormValue("original"))
-	if err == nil && e.Edit && rulings.IsUUID(e.Original) {
+	if err == nil && e.Edit && rulings.IsUUID(e.Original) && mergeChecked(r, "merge-cards") {
 		e.Cards, err = s.mergedCards(r.Context(), r.PathValue("id"), e.Original)
 		if errors.Is(err, rulings.ErrNotFound) {
 			err = rulings.ErrBadOriginal
@@ -590,6 +591,12 @@ func (s *Server) reviewEnd(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.Redirect(w, r, web.RulingURL(r.PathValue("id"))+"?done=ended", http.StatusSeeOther)
 	}
+}
+
+// mergeChecked reads a merge checkbox. A form without the merge options
+// merges everything, as the checkboxes start checked.
+func mergeChecked(r *http.Request, name string) bool {
+	return r.PostFormValue("merge-options") == "" || r.PostFormValue(name) != ""
 }
 
 // errNoCard is a cards field with a title that names no card.
@@ -725,7 +732,9 @@ func (s *Server) findRulings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	list = slices.DeleteFunc(list, func(x rulings.Ruling) bool { return x.ID == q.Get("not") })
+	list = slices.DeleteFunc(list, func(x rulings.Ruling) bool {
+		return x.ID == q.Get("not") || (q.Get("kind") != "" && x.Kind != q.Get("kind"))
+	})
 	snap := s.snapshot()
 	out := []web.Found{}
 

@@ -1906,7 +1906,8 @@ ol.steps li::before {
 }
 
 .review-filters label.check,
-.queue-form label.check {
+.queue-form label.check,
+.merge-options label.check {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -2097,6 +2098,24 @@ ol.steps li::before {
   margin-top: 0.75rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--line);
+}
+
+.merge-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.merge-options legend {
+  width: 100%;
+  padding: 0;
+}
+
+.ruling-merge .merge-options {
+  width: 100%;
 }
 
 .review-done {
@@ -2389,6 +2408,78 @@ ol.steps li::before {
 .card-chips-list li:hover,
 .card-chips-list li[aria-selected="true"] {
   background: var(--card-high);
+}
+
+/* The source field of the ruling forms (learn.js): source chips and a
+   builder for a new source. */
+.source-builder {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.source-legend {
+  font-size: 0.9rem;
+}
+
+.source-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.source-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  min-height: 24px;
+  max-width: 100%;
+  padding: 0 0.15rem 0 0.6rem;
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  background: var(--card-high);
+  font-size: 0.9rem;
+}
+
+.source-chip span {
+  overflow-wrap: anywhere;
+}
+
+.source-chip-x {
+  min-width: 24px;
+  min-height: 24px;
+}
+
+.source-new {
+  display: grid;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.source-new[hidden] {
+  display: none;
+}
+
+.source-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.source-kinds .chip[aria-pressed="true"] {
+  background: var(--secondary-container);
+  border-color: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.source-new .mk-float[hidden] {
+  display: none;
 }
 
 /* The document pages: the Comprehensive Timing Chart and its review. */

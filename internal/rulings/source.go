@@ -89,6 +89,37 @@ func SourceLinks(wiki string) []SourceLink {
 	return out
 }
 
+// MergeSources joins two RulesSource values: the sources of a, then each
+// source of b that a does not have. Two sources are the same if they link
+// the same URL, or have the same text.
+func MergeSources(a, b string) string {
+	parts := splitSources(a)
+	seen := map[string]bool{}
+
+	for _, p := range parts {
+		seen[sourceID(p)] = true
+	}
+
+	for _, p := range splitSources(b) {
+		if id := sourceID(p); !seen[id] {
+			seen[id] = true
+
+			parts = append(parts, p)
+		}
+	}
+
+	return strings.Join(parts, sourceSep)
+}
+
+// sourceID is the URL of a linked source, or its plain text in lower case.
+func sourceID(p string) string {
+	if m := extLink.FindStringSubmatch(p); m != nil && m[0] == p {
+		return strings.TrimRight(m[1], "/")
+	}
+
+	return strings.ToLower(strings.Join(strings.Fields(Plain(p)), " "))
+}
+
 // WithoutSetRefs removes the card numbers such as "(CotA 323)" that some
 // rulebook entries put after a card name.
 func WithoutSetRefs(s string) string {
