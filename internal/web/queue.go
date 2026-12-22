@@ -126,20 +126,25 @@ func hasQuestion(r RulingItem) bool {
 // approveLabel is the text of the approve button: an editor publishes the
 // revision, or the end that it proposes.
 func approveLabel(r RulingItem, role string) string {
-	if role != rulings.RoleEditor {
-		return "Approve"
+	verb := "Approve"
+	if role == rulings.RoleEditor {
+		verb = "Publish"
 	}
 
 	switch r.Latest.Change {
 	case rulings.ChangeWithdraw:
-		return "Publish withdrawal"
+		return verb + " withdrawal"
 	case rulings.ChangeDelete:
-		return "Publish deletion"
+		return verb + " deletion"
 	case rulings.ChangeDuplicate:
-		return "Publish as duplicate"
+		return verb + " as duplicate"
 	}
 
-	return "Publish"
+	if r.Proposal == "new" {
+		return verb + " new " + strings.ToLower(rulingKindLabel(r.Kind))
+	}
+
+	return verb + " edit"
 }
 
 // DoneText is the message of a done code. A delete names the ruling, such as

@@ -57,12 +57,18 @@ func TestDoneTextNamesTheDeletedRuling(t *testing.T) {
 func TestApproveLabel(t *testing.T) {
 	t.Parallel()
 
-	for _, tc := range []struct{ role, change, want string }{
-		{rulings.RoleJudge, rulings.ChangeWithdraw, "Approve"},
-		{rulings.RoleEditor, rulings.ChangeWording, "Publish"},
-		{rulings.RoleEditor, rulings.ChangeWithdraw, "Publish withdrawal"},
+	for _, tc := range []struct{ role, change, proposal, want string }{
+		{rulings.RoleJudge, rulings.ChangeWithdraw, "edit", "Approve withdrawal"},
+		{rulings.RoleJudge, rulings.ChangeDelete, "edit", "Approve deletion"},
+		{rulings.RoleJudge, rulings.ChangeWording, "edit", "Approve edit"},
+		{rulings.RoleJudge, rulings.ChangeNew, "new", "Approve new community commentary"},
+		{rulings.RoleEditor, rulings.ChangeWording, "edit", "Publish edit"},
+		{rulings.RoleEditor, rulings.ChangeWithdraw, "edit", "Publish withdrawal"},
 	} {
-		r := RulingItem{Latest: RevisionItem{Change: tc.change}}
+		r := RulingItem{
+			Kind: rulings.KindCommentary, Proposal: tc.proposal,
+			Latest: RevisionItem{Change: tc.change},
+		}
 		if got := approveLabel(r, tc.role); got != tc.want {
 			t.Errorf("%s %s: %q", tc.role, tc.change, got)
 		}

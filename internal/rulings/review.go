@@ -1310,9 +1310,10 @@ type Ending struct {
 	Edit bool
 	// Cards, if not nil, are the cards of the original after the edit.
 	Cards *Cards
-	// KeepText keeps the question and the answer of the original in the
-	// edit. Without it the edit takes the text of the duplicate.
-	KeepText bool
+	// KeepQuestion and KeepAnswer keep the question or the answer of the
+	// original in the edit. Without them the edit takes the text of the
+	// duplicate.
+	KeepQuestion, KeepAnswer bool
 	// MergeSources adds the sources of the duplicate to the original in the
 	// edit.
 	MergeSources bool
@@ -1476,7 +1477,7 @@ func openProposal(ctx context.Context, tx pgx.Tx, id, status string) (bool, erro
 }
 
 // addMergeEdit adds a duplicate to the original as an edit by the reviewer:
-// its question and its answer unless KeepText, and with MergeSources its
+// its question and its answer unless KeepQuestion or KeepAnswer, and with MergeSources its
 // sources. A part that the duplicate does not have keeps the text of the
 // original. The edit needs its own approvals, so the original goes back to
 // draft.
@@ -1545,8 +1546,11 @@ func addMergeEdit(
 func mergedContent(orig, from Content, e Ending) Content {
 	c := orig
 
-	if !e.KeepText {
+	if !e.KeepQuestion {
 		c.Question = cmp.Or(strings.TrimSpace(from.Question), orig.Question)
+	}
+
+	if !e.KeepAnswer {
 		c.Answer = cmp.Or(strings.TrimSpace(from.Answer), orig.Answer)
 	}
 

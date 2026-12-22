@@ -2044,3 +2044,34 @@ func TestLiveRoles(t *testing.T) {
 		t.Errorf("a failed check: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 }
+
+func TestRulingPendingEnd(t *testing.T) {
+	store := fakeRulings{list: []rulings.Ruling{{
+		ID:        rulingID,
+		Kind:      "commentary",
+		Status:    "draft",
+		ImportKey: "aa-commentary:1",
+		Revisions: 2,
+		First:     rulings.ChangeImport,
+		Latest: rulings.Revision{
+			Number: 2, Change: rulings.ChangeDelete, AuthorID: "someone-else",
+			Content: rulings.Content{Answer: "Old test."},
+		},
+	}}}
+	h, priv := reviewHandler(t, store)
+	body := getAs(
+		h,
+		"/manage/review/"+rulingID,
+		token(t, priv, client.RoleCodexJudge),
+	).Body.String()
+
+	for _, gone := range []string{"Withdraw or delete", "Mark as a duplicate"} {
+		if strings.Contains(body, gone) {
+			t.Errorf("the page offers %q while a deletion waits", gone)
+		}
+	}
+
+	if !strings.Contains(body, "Approve deletion") {
+		t.Error("the approve button does not name the deletion")
+	}
+}

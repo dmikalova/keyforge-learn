@@ -77,9 +77,15 @@ func TestMergedContent(t *testing.T) {
 	if got = mergedContent(
 		orig,
 		dup,
-		Ending{KeepText: true, MergeSources: true},
+		Ending{KeepQuestion: true, KeepAnswer: true, MergeSources: true},
 	); got.Question != "Can I?" || got.Answer != "Old." ||
 		got.AASource != "[[Scrap]]•[https://x.test/1 Issue 1]" {
 		t.Errorf("merged sources only = %+v", got)
+	}
+
+	// The answer of the duplicate with the question of the original.
+	if got = mergedContent(orig, dup, Ending{KeepQuestion: true}); got.Question != "Can I?" ||
+		got.Answer != dup.Answer {
+		t.Errorf("merged answer only = %+v", got)
 	}
 }

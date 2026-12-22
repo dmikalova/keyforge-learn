@@ -250,8 +250,6 @@ templ duplicateForm(r RulingView, from string) {
 	</form>
 }
 
-// mergeOptions choose what a merge as an edit adds to the original besides
-// the question and the answer. Both start checked.
 // mergeOptions is the merge as an edit: the parts of this ruling that the
 // edit adds to the original, and the button that children give. The
 // checkboxes apply only to that button, so they share its box.
@@ -261,7 +259,8 @@ templ mergeOptions() {
 		<legend>Merge as an edit</legend>
 		<p class="small muted">The edit adds to the original:</p>
 		<div class="merge-checks">
-			<label class="check"><input type="checkbox" name="merge-text" value="1" checked/> The question and the answer</label>
+			<label class="check"><input type="checkbox" name="merge-question" value="1" checked/> The question</label>
+			<label class="check"><input type="checkbox" name="merge-answer" value="1" checked/> The answer</label>
 			<label class="check"><input type="checkbox" name="merge-cards" value="1" checked/> The cards</label>
 			<label class="check"><input type="checkbox" name="merge-sources" value="1" checked/> The sources</label>
 		</div>

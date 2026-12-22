@@ -2287,6 +2287,7 @@ ol.steps li::before {
   padding: 0.5rem 0.75rem;
   border-radius: var(--radius);
   background: var(--tertiary-container);
+  color: var(--on-tertiary-container);
 }
 
 .ruling-list,

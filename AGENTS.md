@@ -125,12 +125,13 @@ stub in `accountStubs` for a new live URL of a page.
   whose source cites one glossary rule, and whose text is not about one of
   its cards, gets the rule as its glossary title (`rulings.entry_title`).
   The command writes a Markdown preview with the reason for each record.
+  `-title KEY=TITLE` sets a title by hand.
   Without `-write` it connects read-only. The import never changes the
   title.
 - **A merge as an edit keeps the question.** The text of the duplicate goes
   to the original. An empty question or answer of the duplicate keeps the
-  one of the original. The cards and the sources merge when their
-  checkboxes are on, which they are by default.
+  one of the original. The question, the answer, the cards and the
+  sources merge when their checkboxes are on, which they are by default.
 - **A document is edited as one text on learn.** The Comprehensive Timing
   Chart (`rulings.DocTimingChart`) is Markdown in `document_revisions`, with
   the decisions in `document_decisions`. Learn is its source of truth:

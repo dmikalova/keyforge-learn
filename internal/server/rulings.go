@@ -394,7 +394,9 @@ func (s *Server) rulingView(
 		Step:     rulings.StepFor(ru, reviews, reviewer(r)),
 		Progress: rulings.ProgressOf(ru, reviews),
 		Editable: ru.Status != rulings.StatusWithdrawn && !rulings.Removed(ru.Status),
-		Endable:  !rulings.Removed(ru.Status),
+		// A proposal to end the ruling waits: withdraw it before another.
+		Endable: !rulings.Removed(ru.Status) &&
+			(!rulings.Ends(ru.Latest.Change) || !rulings.Discardable(ru.Status, ru.Latest.Change)),
 		EditOpen: web.EditErrors[q.Get("error")],
 		// The edit goes to another ruling, so the proposal must be open.
 		Mergeable: ru.Open(),
@@ -561,7 +563,8 @@ func (s *Server) reviewEnd(w http.ResponseWriter, r *http.Request) {
 		Change:       r.PostFormValue("change"),
 		Note:         strings.TrimSpace(r.PostFormValue("note")),
 		Edit:         r.PostFormValue("edit") == "1",
-		KeepText:     !mergeChecked(r, "merge-text"),
+		KeepQuestion: !mergeChecked(r, "merge-question"),
+		KeepAnswer:   !mergeChecked(r, "merge-answer"),
 		MergeSources: mergeChecked(r, "merge-sources"),
 	}
 

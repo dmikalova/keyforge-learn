@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -35,6 +36,10 @@ func run(args []string, out io.Writer) error {
 	dataset := fs.String("dataset", cards.DefaultURL, "the pointer file of the card dataset")
 	preview := fs.String("preview", "commentary-titles.md", "the Markdown file of the plan")
 	write := fs.Bool("write", false, "set the titles in LEARN_DATABASE_URL")
+
+	hand := titles{}
+	fs.Var(hand, "title", "a title by hand, as KEY=TITLE, such as "+
+		"'aa-commentary:106=Center of the Battleline'; repeat it for more")
 
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -78,7 +83,10 @@ func run(args []string, out io.Writer) error {
 		return err
 	}
 
-	plan := rulings.CommentaryTitles(list, cardTitle)
+	plan, err := byHand(rulings.CommentaryTitles(list, cardTitle), list, hand)
+	if err != nil {
+		return err
+	}
 
 	if err := os.WriteFile(*preview, []byte(markdown(plan)), 0o600); err != nil {
 		return fmt.Errorf("write the preview: %w", err)
@@ -177,4 +185,48 @@ func short(s string) string {
 	}
 
 	return s
+}
+
+// titles are the titles by hand, by import key.
+type titles map[string]string
+
+func (t titles) String() string { return fmt.Sprint(map[string]string(t)) }
+
+func (t titles) Set(v string) error {
+	key, title, ok := strings.Cut(v, "=")
+	if !ok || strings.TrimSpace(key) == "" || strings.TrimSpace(title) == "" {
+		return errors.New("give KEY=TITLE")
+	}
+
+	t[strings.TrimSpace(key)] = strings.TrimSpace(title)
+
+	return nil
+}
+
+// byHand puts the titles by hand into the plan, also for a ruling that the
+// plan does not have.
+func byHand(
+	plan []rulings.TitlePlan,
+	list []rulings.Ruling,
+	hand titles,
+) ([]rulings.TitlePlan, error) {
+	for key, title := range hand {
+		i := slices.IndexFunc(
+			plan,
+			func(p rulings.TitlePlan) bool { return p.Ruling.ImportKey == key },
+		)
+		if i < 0 {
+			j := slices.IndexFunc(list, func(r rulings.Ruling) bool { return r.ImportKey == key })
+			if j < 0 {
+				return nil, fmt.Errorf("no ruling has the key %s", key)
+			}
+
+			plan = append(plan, rulings.TitlePlan{Ruling: list[j], Now: list[j].EntryTitle})
+			i = len(plan) - 1
+		}
+
+		plan[i].Title, plan[i].Why = title, "set by hand"
+	}
+
+	return plan, nil
 }
