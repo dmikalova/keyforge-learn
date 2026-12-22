@@ -146,7 +146,7 @@ templ GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) {
 							<span class="title">{ e.Title }</span>
 							<span class={ "tag", kindClass(e.Kind) }>{ e.Kind }</span>
 						</summary>
-						<div class="body prose">
+						<div class={ "body prose", templ.KV("doc-body", e.Kind == content.KindTiming) }>
 							@templ.Raw(string(e.HTML))
 							@entryCards(e.Cards)
 							<p class="permalink">

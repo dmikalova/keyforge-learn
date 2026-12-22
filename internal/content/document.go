@@ -638,21 +638,22 @@ func DocumentEntries(info rulings.DocumentInfo, md, page string) ([]Entry, error
 	out := make([]Entry, 0, len(d.Sections))
 
 	for _, s := range d.Sections {
-		title := s.Title
-		if !strings.HasPrefix(title, "§") {
-			title = info.Title + ": " + title
-		}
+		title := info.Title + ": " + s.Title
 
-		link := fmt.Sprintf(`<p><a href="%s#%s">Open in the full %s</a></p>`,
-			template.HTMLEscapeString(page), template.HTMLEscapeString(s.Slug),
-			template.HTMLEscapeString(info.Title))
+		note := fmt.Sprintf(
+			`<blockquote><p><strong>The %s is not an official rules document.</strong> `+
+				`<a href="%s#%s">View the full CTC ↗</a> for additional context.</p></blockquote>`,
+			template.HTMLEscapeString(info.Title),
+			template.HTMLEscapeString(page),
+			template.HTMLEscapeString(s.Slug),
+		)
 
 		out = append(out, Entry{
 			ID:      info.ID + "-" + strings.Trim(s.Slug, "-"),
 			Title:   title,
 			Kind:    KindTiming,
 			Aliases: info.Title + " timing chart sequence timing point",
-			HTML:    s.HTML + template.HTML(link),
+			HTML:    template.HTML(note) + s.HTML,
 			Text:    s.Text,
 		})
 	}

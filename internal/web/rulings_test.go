@@ -161,7 +161,7 @@ func TestOverviewPage(t *testing.T) {
 		`>Community Commentary <span>6</span>`,
 		`href="/manage/all?status=published">Published <span>7</span>`,
 		`>Draft <span>2</span>`, `>Proposal <span>0</span>`,
-		"The workflow of a ruling", "<dt>Ready to publish</dt>", "<dt>Judge</dt>",
+		"The workflow of a ruling", "<dt>Judge</dt>",
 		`aria-current="page"><span class="mk-sidenav-label">Manager overview`,
 	} {
 		if !strings.Contains(out, want) {

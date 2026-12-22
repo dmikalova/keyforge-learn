@@ -61,7 +61,7 @@ func TestDocumentEntries(t *testing.T) {
 	}
 
 	if es[0].Title != "Comprehensive Timing Chart: Overview" ||
-		es[4].Title != "§ 4 — Play a Card (P)" {
+		es[4].Title != "Comprehensive Timing Chart: § 4 — Play a Card (P)" {
 		t.Fatalf("titles: %q, %q", es[0].Title, es[4].Title)
 	}
 
@@ -72,6 +72,14 @@ func TestDocumentEntries(t *testing.T) {
 
 	if !strings.Contains(es[4].Text, "Mimicry") {
 		t.Error("the entry text has no Mimicry")
+	}
+
+	if !strings.HasPrefix(
+		string(es[4].HTML),
+		"<blockquote><p><strong>The Comprehensive Timing Chart "+
+			"is not an official rules document.</strong> <a href=\"/comprehensive-timing-chart#-4--play-a-card-p\">",
+	) {
+		t.Errorf("the entry does not start with the note: %.200s", es[4].HTML)
 	}
 }
 

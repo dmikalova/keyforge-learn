@@ -141,7 +141,7 @@
 
     const phrase = fold(q).trim();
     const results = [];
-    for (const e of index.entries) {
+    for (const [pos, e] of index.entries.entries()) {
       let total = 0;
       let hit = 0;
       for (const ws of expanded) {
@@ -164,9 +164,12 @@
         else if (e.titleFold.includes(phrase)) score += 15;
       }
       if (e.kind === "Getting started") score *= 1.15;
-      results.push([e, score]);
+      results.push([e, score, pos]);
     }
-    results.sort((a, b) => b[1] - a[1]);
+    // The timing chart entries come last, in the order of the chart: a
+    // section out of its place reads wrong.
+    const timing = (r) => (r[0].kind === "Timing Chart" ? 1 : 0);
+    results.sort((a, b) => timing(a) - timing(b) || (timing(a) ? a[2] - b[2] : b[1] - a[1]));
     return results;
   };
 

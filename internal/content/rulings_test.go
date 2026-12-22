@@ -106,8 +106,8 @@ func TestFromRulings(t *testing.T) {
 		"MRB General FAQ|can-i-play-mimicry|Can I play Mimicry?|alpha",
 		"MRB General FAQ|does-tolas-trigger|Does Tolas trigger?|timing",
 		"MRB Card FAQ|tolas|Tolas|",
-		"Timing Chart|timing-chart|Timing Chart|",
 		"Community Commentary|tolas-2|Tolas|",
+		"Timing Chart|timing-chart|Timing Chart|",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("entries =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

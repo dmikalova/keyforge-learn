@@ -229,7 +229,7 @@ func (g *glossaryRuling) altIDs(id string, ids map[string]bool) []string {
 
 // kindOrder is the order of the kinds on the glossary page.
 var kindOrder = []string{
-	KindQuick, KindRule, KindErrata, KindFAQ, KindCardFAQ, KindTiming, KindCommentary,
+	KindQuick, KindRule, KindErrata, KindFAQ, KindCardFAQ, KindCommentary, KindTiming,
 }
 
 // groupRulings puts the rulings into glossary entries, in page order.

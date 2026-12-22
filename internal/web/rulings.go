@@ -804,10 +804,10 @@ var (
 	// (content kindOrder). The glossary puts an FFG ruling with the FAQs.
 	ReviewKinds = []string{
 		rulings.KindQuick, rulings.KindRule, rulings.KindErrata, rulings.KindFAQ,
-		rulings.KindRuling, rulings.KindTiming, rulings.KindCommentary,
+		rulings.KindRuling, rulings.KindCommentary, rulings.KindTiming,
 	}
 	ReviewStatuses = []string{
-		rulings.StatusIdea, rulings.StatusDraft, rulings.StatusInReview, rulings.StatusPublished,
+		rulings.StatusIdea, rulings.StatusDraft, rulings.StatusPublished,
 		rulings.StatusWithdrawn, rulings.StatusDeleted, rulings.StatusDuplicate,
 	}
 )
