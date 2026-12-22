@@ -11,6 +11,8 @@ const (
 	PageGlossary = "aa-glossary"
 	KeyKfcRule   = "kfc-rule"
 	KeyKfcQuick  = "kfc-quick"
+	// KeyMBRErrata is the prefix of the errata of the master rulebook.
+	KeyMBRErrata = "mbr-errata"
 )
 
 // FeedKind reports whether the rulings feed has rulings of the kind. The
@@ -85,7 +87,8 @@ type MBREntry struct {
 	// ID is the anchor of the entry on the glossary page.
 	ID    string
 	Title string
-	// Kind is KindRule, KindTiming, KindQuick, or KindFAQ for a FAQ heading.
+	// Kind is KindRule, KindTiming, KindQuick, KindErrata, or KindFAQ for a
+	// FAQ heading.
 	Kind string
 	// Section is the FAQ section of a FAQ heading.
 	Section string
@@ -193,6 +196,19 @@ func GlossaryImports(pages []GlossaryPage, mbr, quick []MBREntry) []Imported {
 	var out []Imported
 
 	for _, e := range mbr {
+		if e.Kind == KindErrata {
+			out = append(out, Imported{
+				ImportKey:  KeyMBRErrata + ":" + e.ID,
+				Kind:       KindErrata,
+				Authority:  AuthorityMBR,
+				Status:     StatusPublished,
+				MBRHeading: e.Title,
+				Revision:   Content{Question: e.Title, Answer: WikiFromMarkdown(e.Body)},
+			})
+
+			continue
+		}
+
 		if p := AAPageOf(e, titles); p != "" {
 			byPage[p] = e
 

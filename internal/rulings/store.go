@@ -281,7 +281,7 @@ func findImported(
 func Seeded(key string) bool {
 	page, _, _ := strings.Cut(key, ":")
 
-	return page == PageSheet || page == KeyKfcRule || page == KeyKfcQuick
+	return page == PageSheet || page == KeyKfcRule || page == KeyKfcQuick || page == KeyMBRErrata
 }
 
 func importOne(ctx context.Context, tx pgx.Tx, im Imported) (importResult, error) {

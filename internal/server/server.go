@@ -470,6 +470,13 @@ func (s *Server) SetRulings(list []rulings.Ruling) {
 			cards.ID = func(title string) string {
 				return byTitle[strings.ToLower(strings.TrimSpace(title))]
 			}
+			cards.House = func(id string) string {
+				if c, ok := snap.Card(id); ok {
+					return c.House
+				}
+
+				return ""
+			}
 		}
 	}
 

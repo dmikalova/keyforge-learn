@@ -98,13 +98,13 @@ func TestFromRulings(t *testing.T) {
 	}
 
 	want := []string{
-		"Quick answer|first|First?|",
-		"Quick answer|second|Second?|",
-		"Rule|alpha|Alpha|",
-		"Rule|assault-x|Assault (X)|",
-		"Rule|exhausted|Exhausted|exhaust-exhausted",
-		"FAQ|can-i-play-mimicry|Can I play Mimicry?|alpha",
-		"FAQ|does-tolas-trigger|Does Tolas trigger?|timing",
+		"Getting started|first|First?|",
+		"Getting started|second|Second?|",
+		"MRB Glossary|alpha|Alpha|",
+		"MRB Glossary|assault-x|Assault (X)|",
+		"MRB Glossary|exhausted|Exhausted|exhaust-exhausted",
+		"MRB General FAQ|can-i-play-mimicry|Can I play Mimicry?|alpha",
+		"MRB General FAQ|does-tolas-trigger|Does Tolas trigger?|timing",
 		"Card FAQ|tolas|Tolas|",
 		"Timing|timing-chart|Timing Chart|",
 		"Commentary|tolas-2|Tolas|",

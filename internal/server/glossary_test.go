@@ -42,7 +42,7 @@ func TestSetRulings(t *testing.T) {
 	_, body := get(t, h, "/glossary")
 	for _, want := range []string{
 		`id="exhausted"`, `data-ids="exhaust-exhausted"`, "An exhausted card cannot be used.",
-		`data-kind="FAQ"`,
+		`data-kind="MRB General FAQ"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the glossary does not have %s", want)

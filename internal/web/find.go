@@ -69,7 +69,7 @@ func CiteSource(r RulingItem) string {
 				}
 			}
 
-			return strings.Join(pages, " / ") + " " + rulingKindLabel(r.Kind)
+			return strings.Join(pages, " / ") + " " + aaKindLabel(r.Kind)
 		}
 	}
 
@@ -78,10 +78,25 @@ func CiteSource(r RulingItem) string {
 	}
 
 	if q == "" {
-		return rulingKindLabel(r.Kind)
+		return aaKindLabel(r.Kind)
 	}
 
-	return rulingKindLabel(r.Kind) + ": " + q
+	return aaKindLabel(r.Kind) + ": " + q
+}
+
+// aaKindLabel is the name of a kind in a source as Archon Arcana writes it,
+// such as "FAQ". The Codex names of the kinds can differ.
+func aaKindLabel(k string) string {
+	switch k {
+	case rulings.KindFAQ:
+		return "FAQ"
+	case rulings.KindRule:
+		return "Rule"
+	case rulings.KindQuick:
+		return "Quick answer"
+	}
+
+	return rulingKindLabel(k)
 }
 
 // citeLen is the most characters of a question in a cited source.

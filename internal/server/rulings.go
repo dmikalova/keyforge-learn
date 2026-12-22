@@ -559,6 +559,7 @@ func (s *Server) reviewEnd(w http.ResponseWriter, r *http.Request) {
 		Change:       r.PostFormValue("change"),
 		Note:         strings.TrimSpace(r.PostFormValue("note")),
 		Edit:         r.PostFormValue("edit") == "1",
+		KeepText:     !mergeChecked(r, "merge-text"),
 		MergeSources: mergeChecked(r, "merge-sources"),
 	}
 

@@ -106,7 +106,7 @@ templ GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) {
 			<div class="search-bar">
 				<h1><label for="q">KeyForge rules search</label></h1>
 				<p class="lede">
-					Search every rule of the KeyForge Master Rulebook, the FAQ, the card FAQ, the timing chart and the community commentary, as Archon Arcana and the judges of Codex keep them. Type a keyword, a card name or a question.
+					Search all the known records of KeyForge rulings, including the <a href="https://keyforging.com/mrb" rel="noopener" target="_blank">Master Rulebook (MRB) ↗</a> Glossary, FAQs and timing chart, as well as a collection of community commentaries.
 				</p>
 				<div class="search-sticky">
 				<form class="rules-search page-search" action="/" method="get" role="search">
@@ -149,7 +149,9 @@ templ GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) {
 						<div class="body prose">
 							@templ.Raw(string(e.HTML))
 							@entryCards(e.Cards)
-							<p class="permalink"><a href={ templ.SafeURL("#" + e.ID) }>Link to this record 🔗</a></p>
+							<p class="permalink">
+								<a class="button entry-link" href={ templ.SafeURL("#" + e.ID) } data-entry-link>Copy link to this record</a>
+							</p>
 						</div>
 					</details>
 				}

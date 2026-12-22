@@ -399,17 +399,19 @@ func (r RulingItem) Changes() bool {
 func rulingKindLabel(k string) string {
 	switch k {
 	case rulings.KindFAQ:
-		return "FAQ"
+		return "MRB FAQ"
 	case rulings.KindRuling:
 		return "FFG Ruling"
 	case rulings.KindCommentary:
 		return "Commentary"
 	case rulings.KindRule:
-		return "Rule"
+		return "MRB Glossary"
+	case rulings.KindErrata:
+		return "MRB Errata"
 	case rulings.KindTiming:
 		return "Timing chart"
 	case rulings.KindQuick:
-		return "Quick answer"
+		return "Getting started"
 	}
 
 	return k
@@ -781,7 +783,7 @@ type ReviewList struct {
 var (
 	ReviewKinds = []string{
 		rulings.KindFAQ, rulings.KindRuling, rulings.KindCommentary,
-		rulings.KindRule, rulings.KindTiming, rulings.KindQuick,
+		rulings.KindRule, rulings.KindErrata, rulings.KindTiming, rulings.KindQuick,
 	}
 	ReviewStatuses = []string{
 		rulings.StatusIdea, rulings.StatusDraft, rulings.StatusInReview, rulings.StatusPublished,
@@ -1028,7 +1030,7 @@ func lines(s string) []string {
 // IsTerm reports whether a kind of ruling is a glossary rule: a name and
 // its definition.
 func IsTerm(kind string) bool {
-	return kind == rulings.KindRule || kind == rulings.KindTiming
+	return kind == rulings.KindRule || kind == rulings.KindTiming || kind == rulings.KindErrata
 }
 
 func termItem(it RevisionItem, kind string) RevisionItem {
@@ -1134,6 +1136,13 @@ func glossaryCards(names Names) content.Cards {
 
 		return ""
 	}
+	out.House = func(id string) string {
+		if c, ok := snap.Card(id); ok {
+			return c.House
+		}
+
+		return ""
+	}
 
 	return out
 }
@@ -1181,14 +1190,21 @@ func NewRevisionItem(v rulings.Revision, snap *cards.Snapshot) RevisionItem {
 		out.RuledOn = v.RuledOn.Format(time.DateOnly)
 	}
 
+	house := map[string]string{}
+
 	for _, id := range v.Cards {
 		ref := CardRef{ID: id, Title: id}
 		if c, ok := snap.Card(id); ok {
 			ref.Title, ref.Image = c.Title, c.Image("")
+			house[id] = c.House
 		}
 
 		out.Cards = append(out.Cards, ref)
 	}
+
+	slices.SortStableFunc(out.Cards, func(a, b CardRef) int {
+		return content.GalleryOrder(house[a.ID], a.Title, house[b.ID], b.Title)
+	})
 
 	return out
 }
@@ -1261,6 +1277,8 @@ func kindMeaning(k string) string {
 		return "A comment that is not an official ruling, such as a community answer."
 	case rulings.KindRule:
 		return "One rule of the glossary. The question is the name of the rule."
+	case rulings.KindErrata:
+		return "An official errata of the master rulebook. The question is the name of the errata."
 	case rulings.KindTiming:
 		return "The timing chart of the master rulebook."
 	case rulings.KindQuick:

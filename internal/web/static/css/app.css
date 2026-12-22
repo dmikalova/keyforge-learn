@@ -606,6 +606,24 @@ ol.steps li::before {
   padding: 0.5rem 0 0.75rem;
 }
 
+/* The glossary search fills the width of the glossary column. */
+.glossary .page-search {
+  max-width: none;
+}
+
+/* The Edit action of the glossary header shows its name beside the icon. */
+#mk-manage {
+  width: auto;
+  gap: 0.35rem;
+  padding-inline: 0.7rem;
+  border-radius: 999px;
+}
+
+#mk-manage::after {
+  content: "Edit";
+  font-weight: 600;
+}
+
 .search-bar h1 {
   font-size: 2.2rem;
 }
@@ -717,15 +735,15 @@ ol.steps li::before {
   color: var(--on-surface);
 }
 
-.tag-quick-answer {
+.tag-getting-started {
   --kind: var(--tertiary);
 }
 
-.tag-rule {
+.tag-mrb-glossary {
   --kind: var(--primary);
 }
 
-.tag-faq {
+.tag-mrb-general-faq {
   --kind: var(--error);
 }
 
@@ -739,6 +757,10 @@ ol.steps li::before {
 
 .tag-commentary {
   --kind: var(--outline);
+}
+
+.tag-mrb-errata {
+  --kind: color-mix(in srgb, var(--error) 50%, var(--tertiary));
 }
 
 /* A kind filter has the colors of its tags. A pressed one is stronger
@@ -767,7 +789,7 @@ ol.steps li::before {
   position: sticky;
   top: var(--mk-top, 3.5rem);
   z-index: 5;
-  background: var(--surface);
+  background: var(--page);
   padding-block: 0.5rem 0.25rem;
 }
 
@@ -810,14 +832,46 @@ ol.steps li::before {
   padding-block: 0.2em;
 }
 
+/* The copy link button of an entry sits at the end of its body: a click
+   on the title folds the entry, so the title holds no action. */
 .permalink {
-  font-size: 0.85rem;
+  display: flex;
+  justify-content: flex-end;
+  margin: 0.75rem 0 0.25rem;
 }
 
-.permalink a {
-  display: inline-block;
-  min-height: 24px;
-  padding-block: 0.2rem;
+.entry .body a.entry-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 32px;
+  padding: 0.2rem 0.75rem;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.entry-link::before {
+  width: 16px;
+  height: 16px;
+  background: currentcolor;
+  content: "";
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.75' stroke-linecap='round' d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.entry-link[data-copied]::after {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: var(--inverse-surface, var(--on-surface));
+  color: var(--inverse-on-surface, var(--surface));
+  font-size: 0.75rem;
+  white-space: nowrap;
+  content: attr(data-copied);
+  transform: translateX(-50%);
 }
 
 .empty {
@@ -2127,22 +2181,41 @@ ol.steps li::before {
   border-top: 1px solid var(--line);
 }
 
+/* The merge as an edit is one box: its options and its button. The close
+   as a duplicate sits apart, since the options do not apply to it. */
 .merge-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
+  display: grid;
+  gap: 0.4rem;
+  width: 100%;
   margin: 0;
-  padding: 0;
-  border: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
 }
 
 .merge-options legend {
-  width: 100%;
-  padding: 0;
+  padding: 0 0.25rem;
+  font-weight: 600;
 }
 
-.ruling-merge .merge-options {
+.merge-options p {
+  margin: 0;
+}
+
+.merge-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.merge-close {
+  display: grid;
+  gap: 0.25rem;
   width: 100%;
+}
+
+.merge-close p {
+  margin: 0;
 }
 
 .review-done {
@@ -2389,16 +2462,38 @@ ol.steps li::before {
   display: inline-flex;
   align-items: center;
   gap: 0.15rem;
-  min-height: 24px;
-  padding: 0 0.15rem 0 0.5rem;
+  min-height: 28px;
+  padding: 0 2px 0 0.5rem;
   border-radius: 999px;
   background: var(--card-high);
   font-size: 0.9rem;
 }
 
-.card-chip-x {
+/* The remove button of a chip is a circle inside the chip border. It
+   turns red on a hover, so that the remove is clear. */
+.card-chip-x,
+.source-chip-x {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
   min-width: 24px;
   min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.card-chip-x:hover,
+.card-chip-x:focus-visible,
+.source-chip-x:hover,
+.source-chip-x:focus-visible {
+  background: var(--error);
+  color: var(--on-error, #fff);
 }
 
 .card-chips-input {
@@ -2462,22 +2557,33 @@ ol.steps li::before {
   display: inline-flex;
   align-items: center;
   gap: 0.15rem;
-  min-height: 24px;
+  min-height: 28px;
   max-width: 100%;
-  padding: 0 0.15rem 0 0.6rem;
+  padding: 0 2px 0 0.2rem;
   border: 1px solid var(--outline);
   border-radius: 999px;
   background: var(--card-high);
   font-size: 0.9rem;
 }
 
-.source-chip span {
+/* The text of a source chip opens the source to edit. */
+.source-chip-edit {
+  min-height: 24px;
+  padding: 0 0.4rem;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
-.source-chip-x {
-  min-width: 24px;
-  min-height: 24px;
+.source-chip-edit:hover,
+.source-chip-edit:focus-visible {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
 }
 
 .source-new {

@@ -55,6 +55,17 @@ type Cards struct {
 	// Record gives the link to the record of a glossary title, or "". A
 	// nil func links a title to a search.
 	Record func(title string) string
+	// House gives the house slug of a card ID, or "", for the gallery order
+	// of the card images.
+	House func(id string) string
+}
+
+func (c Cards) house(id string) string {
+	if c.House == nil {
+		return ""
+	}
+
+	return c.House(id)
 }
 
 func (c Cards) title(id string) string {
@@ -189,7 +200,9 @@ func (g *glossaryRuling) altIDs(id string, ids map[string]bool) []string {
 }
 
 // kindOrder is the order of the kinds on the glossary page.
-var kindOrder = []string{KindQuick, KindRule, KindFAQ, KindCardFAQ, KindTiming, KindCommentary}
+var kindOrder = []string{
+	KindQuick, KindRule, KindErrata, KindFAQ, KindCardFAQ, KindTiming, KindCommentary,
+}
 
 // groupRulings puts the rulings into glossary entries, in page order.
 func groupRulings(list []rulings.Ruling, cardTitle func(id string) string) []*glossaryRuling {
@@ -246,6 +259,8 @@ func groupRulings(list []rulings.Ruling, cardTitle func(id string) string) []*gl
 			}
 		case rulings.KindTiming:
 			add("", "Timing Chart", KindTiming, "", r)
+		case rulings.KindErrata:
+			add("", q, KindErrata, rulings.NormTitle(q), r)
 		case rulings.KindCommentary:
 			c := firstCard(r)
 			if c == "" {
@@ -341,7 +356,7 @@ func keyNumber(key string) int {
 // groupMarkdown writes the body of an entry: the text of a rule, or each
 // question and answer of a FAQ.
 func groupMarkdown(g *glossaryRuling, link func(string) string) string {
-	if g.kind == KindRule || g.kind == KindTiming || g.kind == KindQuick {
+	if g.kind == KindRule || g.kind == KindTiming || g.kind == KindQuick || g.kind == KindErrata {
 		return glossaryMarkdown(g.list[0].Latest.Answer, link)
 	}
 
@@ -435,7 +450,7 @@ func RulebookEntries() (mbr, quick []rulings.MBREntry, err error) {
 // rulebook in the Markdown form of rulebook.md.
 func ParseRulebook(md string) []rulings.MBREntry {
 	kinds := map[string]string{
-		KindRule: rulings.KindRule, KindTiming: rulings.KindTiming,
+		KindRule: rulings.KindRule, KindTiming: rulings.KindTiming, KindErrata: rulings.KindErrata,
 		KindFAQ: rulings.KindFAQ, KindCardFAQ: rulings.KindFAQ,
 	}
 
@@ -493,6 +508,10 @@ func entryCards(g *glossaryRuling, cards Cards) []EntryCard {
 		}
 	}
 
+	slices.SortStableFunc(out, func(a, b EntryCard) int {
+		return GalleryOrder(cards.house(a.ID), a.Title, cards.house(b.ID), b.Title)
+	})
+
 	return out
 }
 
@@ -510,6 +529,8 @@ func RulingHTML(kind string, c rulings.Content, cards Cards) (template.HTML, err
 		g.kind = KindTiming
 	case rulings.KindQuick:
 		g.kind = KindQuick
+	case rulings.KindErrata:
+		g.kind = KindErrata
 	}
 
 	link := func(page string) string {

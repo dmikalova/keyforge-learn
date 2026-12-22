@@ -1017,7 +1017,7 @@ func KindAAType(kind string) string {
 // Arcana page of the kind has it.
 func kindAuthority(kind string) (string, bool) {
 	switch kind {
-	case KindFAQ, KindRule, KindTiming:
+	case KindFAQ, KindRule, KindTiming, KindErrata:
 		return AuthorityMBR, true
 	case KindRuling:
 		return AuthorityFFG, true
@@ -1235,6 +1235,9 @@ type Ending struct {
 	Edit bool
 	// Cards, if not nil, are the cards of the original after the edit.
 	Cards *Cards
+	// KeepText keeps the question and the answer of the original in the
+	// edit. Without it the edit takes the text of the duplicate.
+	KeepText bool
 	// MergeSources adds the sources of the duplicate to the original in the
 	// edit.
 	MergeSources bool
@@ -1397,8 +1400,8 @@ func openProposal(ctx context.Context, tx pgx.Tx, id, status string) (bool, erro
 	return first == ChangeNew, nil
 }
 
-// addMergeEdit adds the text of a duplicate to the original as an edit by
-// the reviewer: its question and its answer, and with MergeSources its
+// addMergeEdit adds a duplicate to the original as an edit by the reviewer:
+// its question and its answer unless KeepText, and with MergeSources its
 // sources. A part that the duplicate does not have keeps the text of the
 // original. The edit needs its own approvals, so the original goes back to
 // draft.
@@ -1425,7 +1428,7 @@ func addMergeEdit(
 		return err
 	}
 
-	c := mergedContent(latest.Content, from, e.MergeSources)
+	c := mergedContent(latest.Content, from, e)
 	e.Cards.apply(&c)
 
 	if c.Same(latest.Content) {
@@ -1464,12 +1467,15 @@ func addMergeEdit(
 // mergedContent is the original with the text of a duplicate. An empty
 // question or answer of the duplicate keeps the one of the original, and a
 // date of the original stays.
-func mergedContent(orig, from Content, sources bool) Content {
+func mergedContent(orig, from Content, e Ending) Content {
 	c := orig
-	c.Question = cmp.Or(strings.TrimSpace(from.Question), orig.Question)
-	c.Answer = cmp.Or(strings.TrimSpace(from.Answer), orig.Answer)
 
-	if sources {
+	if !e.KeepText {
+		c.Question = cmp.Or(strings.TrimSpace(from.Question), orig.Question)
+		c.Answer = cmp.Or(strings.TrimSpace(from.Answer), orig.Answer)
+	}
+
+	if e.MergeSources {
 		c.AASource = MergeSources(orig.AASource, from.AASource)
 	}
 

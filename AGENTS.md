@@ -103,8 +103,10 @@ stub in `accountStubs` for a new live URL of a page.
 - **Nothing seeds the database automatically.** The database and Archon
   Arcana are the seed now. `rulings-import -seed` is a manual run for an
   empty database: it makes the missing sheet drafts, rulebook rules without
-  a page (`kfc-rule`), quick answers (`kfc-quick`) and the timing chart. A
-  seed never changes a ruling or a document that exists (`rulings.Seeded`).
+  a page (`kfc-rule`), rulebook errata (`mbr-errata`), quick answers
+  (`kfc-quick`) and the timing chart. A seed never changes a ruling or a
+  document that exists (`rulings.Seeded`). `rulings-import -errata` makes
+  only the missing errata.
 - **Make a bulk edit with `cmd/ruling-overwrite`.** It reads a JSON file of
   `rulings` (`ruling`, `base`, `question`, `answer`, `source`, `note`,
   `edited`, `replace`) and saves each as an edit of the author of

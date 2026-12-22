@@ -133,3 +133,52 @@ func TestFromRulingsDropsSetRefsFromTitles(t *testing.T) {
 
 	t.Error("no FAQ entry")
 }
+
+func TestParseRulebookErrata(t *testing.T) {
+	t.Parallel()
+
+	md := "# ERRATA\n\nIntro.\n\n## GENERAL ERRATA\n\nGroup intro.\n\n### Fight Abilities\n\n" +
+		"Fight text.\n\n### Reap Abilities\n\nReap text.\n\n" +
+		"The following sections provide answers to frequently asked questions.\n\n" +
+		"# GENERAL FAQ\n\nFAQ intro.\n\n## Alpha\n\n> Q?\n\nA.\n"
+
+	var errata []rawEntry
+
+	for _, e := range parseRulebook(md) {
+		if e.kind == KindErrata {
+			errata = append(errata, e)
+		}
+	}
+
+	if len(errata) != 2 || errata[0].title != "Fight Abilities" ||
+		errata[1].title != "Reap Abilities" {
+		t.Fatalf("errata = %+v", errata)
+	}
+
+	if strings.TrimSpace(errata[1].body) != "Reap text." {
+		t.Errorf("last errata body = %q", errata[1].body)
+	}
+}
+
+func TestGalleryOrder(t *testing.T) {
+	t.Parallel()
+
+	type c struct{ house, title string }
+
+	list := []c{
+		{"", "Houseless"}, {"untamed", "Anger"}, {"darkness", "Dark"},
+		{"brobnar", "zeta"}, {"brobnar", "Alpha"},
+	}
+	slices.SortFunc(
+		list,
+		func(a, b c) int { return GalleryOrder(a.house, a.title, b.house, b.title) },
+	)
+
+	want := []c{
+		{"brobnar", "Alpha"}, {"brobnar", "zeta"}, {"untamed", "Anger"},
+		{"darkness", "Dark"}, {"", "Houseless"},
+	}
+	if !slices.Equal(list, want) {
+		t.Errorf("order = %v", list)
+	}
+}

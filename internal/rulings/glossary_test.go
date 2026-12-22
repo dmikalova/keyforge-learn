@@ -180,3 +180,24 @@ func TestIsCrossRef(t *testing.T) {
 		}
 	}
 }
+
+func TestGlossaryImportsErrata(t *testing.T) {
+	t.Parallel()
+
+	mbr := []MBREntry{{
+		ID: "fight-abilities", Title: "Fight Abilities", Kind: KindErrata,
+		Body: "All abilities that begin with \"Fight:\" should read \"After Fight:\".\n",
+	}}
+
+	got := GlossaryImports(nil, mbr, nil)
+	if len(got) != 1 {
+		t.Fatalf("imports = %+v", got)
+	}
+
+	im := got[0]
+	if im.ImportKey != KeyMBRErrata+":fight-abilities" || im.Kind != KindErrata ||
+		im.Authority != AuthorityMBR || im.Status != StatusPublished ||
+		im.Revision.Question != "Fight Abilities" || !Seeded(im.ImportKey) {
+		t.Errorf("errata import = %+v", im)
+	}
+}

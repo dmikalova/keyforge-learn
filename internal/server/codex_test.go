@@ -76,7 +76,7 @@ func TestCodexGlossary(t *testing.T) {
 			`id="q"`,
 			`action="/"`,
 			`<label for="q">KeyForge rules search</label>`,
-			`<a id="mk-manage" class="mk-icon-btn" title="Manage the rulings" aria-label="Manage" href="/manage" data-mk-role=`,
+			`<a id="mk-manage" class="mk-icon-btn" title="Edit the records" aria-label="Edit" href="/manage" data-mk-role=`,
 		},
 		"https://codex.keyforge.cards/robots.txt": {"Disallow: /manage\n"},
 		"https://learn.keyforge.cards/learn/setup": {

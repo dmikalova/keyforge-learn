@@ -163,7 +163,7 @@
         else if (e.titleFold.startsWith(phrase)) score += 30;
         else if (e.titleFold.includes(phrase)) score += 15;
       }
-      if (e.kind === "Quick answer") score *= 1.15;
+      if (e.kind === "Getting started") score *= 1.15;
       results.push([e, score]);
     }
     results.sort((a, b) => b[1] - a[1]);
@@ -1213,8 +1213,13 @@
           const li = document.createElement("li");
           li.className = "source-chip";
           li.title = w;
-          const text = document.createElement("span");
+          // The text of a chip is a button that opens the source to edit.
+          const text = document.createElement("button");
+          text.type = "button";
+          text.className = "source-chip-edit";
           text.textContent = plain(w);
+          text.setAttribute("aria-label", `Edit the source ${plain(w)}`);
+          text.addEventListener("click", () => edit(i));
           const x = document.createElement("button");
           x.type = "button";
           x.className = "mk-icon-btn source-chip-x";
@@ -1269,6 +1274,9 @@
     actions.append(ok, cancel);
 
     let kind = kinds[0];
+    // editing is the index of the source that the panel edits, or -1 for a
+    // new source.
+    let editing = -1;
     let timer = 0;
     let searchSeq = 0;
 
@@ -1300,17 +1308,44 @@
       panel.hidden = !on;
       add.hidden = on;
       add.setAttribute("aria-expanded", String(on));
-      if (on) pick(kind);
-      else add.focus();
+      if (on) {
+        pick(kind);
+      } else {
+        editing = -1;
+        ok.textContent = "Add";
+        add.focus();
+      }
     };
 
     const push = (w) => {
       w = w.trim();
       if (!w) return;
-      if (!sources.includes(w)) sources.push(w);
+      if (editing >= 0) sources[editing] = w;
+      else if (!sources.includes(w)) sources.push(w);
       render();
       sync();
       open(false);
+    };
+
+    // edit opens the panel with a source in the fields of its kind: a page
+    // link, an external link or text.
+    const edit = (i) => {
+      const w = sources[i];
+      const pageLink = w.match(/^\[\[([^\]|]*)(?:\|[^\]]*)?\]\]$/);
+      const extLink = w.match(/^\[(https?:\/\/\S+?)(?:\s+([^\]]*))?\]$/);
+      const k = kinds.find((x) => x.id === (pageLink ? "page" : extLink ? "link" : "text"));
+      kind = k;
+      panel.hidden = false;
+      add.hidden = true;
+      add.setAttribute("aria-expanded", "true");
+      pick(k);
+      editing = i;
+      ok.textContent = "Save";
+      if (pageLink) main.input.value = pageLink[1];
+      else if (extLink) {
+        main.input.value = extLink[1];
+        title.input.value = extLink[2] || "";
+      } else main.input.value = w;
     };
 
     const build = () => {
@@ -1474,6 +1509,29 @@
       text = "The link is in the address bar";
     }
     if (status) status.textContent = text;
+    a.dataset.copied = text;
+    setTimeout(() => delete a.dataset.copied, 1500);
+  });
+})();
+
+// The copy link button of a glossary entry copies the link of the entry,
+// without the search words, and puts it in the address bar.
+(() => {
+  "use strict";
+
+  document.addEventListener("click", async (e) => {
+    const a = e.target.closest("[data-entry-link]");
+    if (!a) return;
+    e.preventDefault();
+    const url = new URL(a.getAttribute("href"), location.href);
+    url.search = "";
+    history.replaceState(null, "", url.pathname + url.hash);
+    let text = "Link copied";
+    try {
+      await navigator.clipboard.writeText(url.href);
+    } catch {
+      text = "The link is in the address bar";
+    }
     a.dataset.copied = text;
     setTimeout(() => delete a.dataset.copied, 1500);
   });

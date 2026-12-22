@@ -131,9 +131,9 @@ var rulingsAction = layout.Action{
 // manageAction is the Manage button of the Codex glossary, at the top right.
 var manageAction = layout.Action{
 	ID:    "mk-manage",
-	Label: "Manage",
-	Title: "Manage the rulings",
-	Icon:  icons.Gear(icons.Size(18)),
+	Label: "Edit",
+	Title: "Edit the records",
+	Icon:  icons.Edit(icons.Size(18)),
 	Href:  OverviewPath,
 	Attrs: templ.Attributes{"hidden": true, "data-mk-role": managerRoles},
 }
@@ -169,6 +169,7 @@ func KindCounts(entries []content.Entry) []KindCount {
 	order := []string{
 		content.KindQuick,
 		content.KindRule,
+		content.KindErrata,
 		content.KindFAQ,
 		content.KindCardFAQ,
 		content.KindTiming,

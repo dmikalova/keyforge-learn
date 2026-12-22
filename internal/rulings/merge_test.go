@@ -41,7 +41,10 @@ func TestMergedContent(t *testing.T) {
 	}
 
 	// A commentary original without a question takes the question of the duplicate.
-	got := mergedContent(orig, dup, true)
+	both := Ending{MergeSources: true}
+	textOnly := Ending{}
+
+	got := mergedContent(orig, dup, both)
 	if got.Question != "Does it?" || got.Answer != "Yes." ||
 		got.AASource != "[[Scrap]]•[https://x.test/1 Issue 1]" || got.DateRaw != "2024-01-01" {
 		t.Errorf("merged = %+v", got)
@@ -54,7 +57,7 @@ func TestMergedContent(t *testing.T) {
 	if got = mergedContent(
 		orig,
 		dup,
-		false,
+		textOnly,
 	); got.Question != "Can I?" ||
 		got.AASource != "[[Scrap]]" {
 		t.Errorf("merged without sources = %+v", got)
@@ -64,9 +67,19 @@ func TestMergedContent(t *testing.T) {
 	if got = mergedContent(
 		orig,
 		Content{Question: "New?"},
-		false,
+		textOnly,
 	); got.Answer != "Old." ||
 		got.Question != "New?" {
 		t.Errorf("merged idea = %+v", got)
+	}
+
+	// A merge of the sources only keeps the text of the original.
+	if got = mergedContent(
+		orig,
+		dup,
+		Ending{KeepText: true, MergeSources: true},
+	); got.Question != "Can I?" || got.Answer != "Old." ||
+		got.AASource != "[[Scrap]]•[https://x.test/1 Issue 1]" {
+		t.Errorf("merged sources only = %+v", got)
 	}
 }

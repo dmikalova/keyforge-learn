@@ -7,9 +7,11 @@
 //
 // Without -write it only prints what it found. -seed also makes the missing
 // seeds: the drafts of the unofficial rulings sheet, the rulebook rules
-// without a page, the quick answers and the Comprehensive Timing Chart. A
+// without a page, the rulebook errata, the quick answers and the
+// Comprehensive Timing Chart. A
 // seed never changes a ruling or a document that exists. Run it by hand on
-// an empty database only.
+// an empty database only. -errata makes only the missing rulebook errata,
+// for a database that has the other seeds.
 package main
 
 import (
@@ -52,7 +54,12 @@ func run(args []string, out io.Writer) error {
 	dataset := fs.String("dataset", cards.DefaultURL, "the pointer file of the card dataset")
 	write := fs.Bool("write", false, "write to LEARN_DATABASE_URL")
 	seed := fs.Bool("seed", false, "also make the missing seeds: sheet, rulebook rules, "+
-		"quick answers and the timing chart")
+		"rulebook errata, quick answers and the timing chart")
+	errata := fs.Bool(
+		"errata",
+		false,
+		"also make the missing rulebook errata, without the other seeds",
+	)
 	files := fs.Bool("files", false,
 		"read the Archon Arcana pages from -sources, not from the live wiki; never with -write")
 
@@ -134,11 +141,26 @@ func run(args []string, out io.Writer) error {
 	if !*seed {
 		gl = slices.DeleteFunc(
 			gl,
-			func(im rulings.Imported) bool { return rulings.Seeded(im.ImportKey) },
+			func(im rulings.Imported) bool {
+				return rulings.Seeded(im.ImportKey) &&
+					(!*errata || !strings.HasPrefix(im.ImportKey, rulings.KeyMBRErrata+":"))
+			},
 		)
 	}
 
 	all = append(all, gl...)
+
+	if *seed || *errata {
+		n := 0
+
+		for _, im := range gl {
+			if strings.HasPrefix(im.ImportKey, rulings.KeyMBRErrata+":") {
+				n++
+			}
+		}
+
+		_, _ = fmt.Fprintf(out, "%s: %d rulebook errata\n", rulings.KeyMBRErrata, n)
+	}
 
 	if !*write {
 		_, _ = fmt.Fprintln(out, "dry run: add -write to write them")
@@ -349,7 +371,8 @@ func glossaryImports(
 	}
 
 	rules := slices.DeleteFunc(slices.Clone(mbr), func(e rulings.MBREntry) bool {
-		return e.Kind != rulings.KindRule && e.Kind != rulings.KindTiming
+		return e.Kind != rulings.KindRule && e.Kind != rulings.KindTiming &&
+			e.Kind != rulings.KindErrata
 	})
 	gl := rulings.GlossaryImports(pages, rules, quick)
 

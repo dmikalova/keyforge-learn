@@ -17,7 +17,8 @@ table "rulings" {
   // question. ruling: an official FFG ruling outside the FAQ. rule: one
   // glossary rule, with its name as the question. timing: the timing chart.
   // quick: a quick answer of learn.keyforge.cards, never sent to Archon
-  // Arcana.
+  // Arcana. errata: an official errata of the master rulebook, with its
+  // name as the question.
   column "kind" {
     type = text
     null = false
@@ -104,7 +105,7 @@ table "rulings" {
   }
 
   check "rulings_kind" {
-    expr = "kind IN ('faq', 'commentary', 'ruling', 'rule', 'timing', 'quick')"
+    expr = "kind IN ('faq', 'commentary', 'ruling', 'rule', 'timing', 'quick', 'errata')"
   }
 
   check "rulings_mbr_section" {

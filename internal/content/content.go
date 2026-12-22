@@ -28,11 +28,13 @@ var files embed.FS
 
 // The kinds of glossary entry.
 const (
-	KindRule    = "Rule"
-	KindQuick   = "Quick answer"
-	KindFAQ     = "FAQ"
+	KindRule    = "MRB Glossary"
+	KindQuick   = "Getting started"
+	KindFAQ     = "MRB General FAQ"
 	KindCardFAQ = "Card FAQ"
 	KindTiming  = "Timing"
+	// KindErrata is an official errata of the rulebook.
+	KindErrata = "MRB Errata"
 )
 
 // Entry is one glossary entry.
@@ -178,7 +180,12 @@ var sectionKinds = map[string]string{
 	"GENERAL FAQ":            KindFAQ,
 	"CARD-SPECIFIC FAQ":      KindCardFAQ,
 	"APPENDIX: TIMING CHART": KindTiming,
+	"ERRATA":                 KindErrata,
 }
+
+// faqIntro starts the paragraph at the end of the errata that introduces
+// the FAQ sections. It is not a part of an errata.
+const faqIntro = "The following sections provide answers"
 
 // lostLines puts back the rulebook lines that the PDF conversion dropped.
 // Without the DRAWING CARDS heading, its text is a part of DRAW BONUS ICON.
@@ -228,6 +235,19 @@ func parseRulebook(src string) []rawEntry {
 			timing.WriteString(line + "\n")
 
 			continue
+		}
+
+		// An errata is a "### " heading: a "## " heading is a group of them.
+		if kind == KindErrata {
+			if strings.HasPrefix(line, "## ") || strings.HasPrefix(line, faqIntro) {
+				flush()
+
+				inIntro = true
+
+				continue
+			}
+
+			line = strings.Replace(line, "### ", "## ", 1)
 		}
 
 		if h, ok := strings.CutPrefix(line, "## "); ok {

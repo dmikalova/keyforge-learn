@@ -236,10 +236,13 @@ templ duplicateForm(r RulingView, from string) {
 			Why
 			<input name="note" type="text" placeholder="Optional" autocomplete="off"/>
 		</label>
-		@mergeOptions()
-		<div class="queue-actions">
-			<button type="submit" class="button primary" name="edit" value="">Mark as a duplicate and close</button>
+		@mergeOptions() {
 			<button type="submit" class="button" name="edit" value="1">Merge as an edit of the original</button>
+		}
+		@closeDuplicate() {
+			<button type="submit" class="button primary" name="edit" value="">Mark as a duplicate and close</button>
+		}
+		<div class="queue-actions">
 			<button type="button" class="button" data-reveal="duplicate-form" aria-controls="duplicate-form">Cancel</button>
 		</div>
 	</form>
@@ -247,13 +250,34 @@ templ duplicateForm(r RulingView, from string) {
 
 // mergeOptions choose what a merge as an edit adds to the original besides
 // the question and the answer. Both start checked.
+// mergeOptions is the merge as an edit: the parts of this ruling that the
+// edit adds to the original, and the button that children give. The
+// checkboxes apply only to that button, so they share its box.
 templ mergeOptions() {
 	<input type="hidden" name="merge-options" value="1"/>
 	<fieldset class="merge-options">
-		<legend class="small muted">A merge as an edit also adds to the original:</legend>
-		<label class="check"><input type="checkbox" name="merge-cards" value="1" checked/> The cards of this ruling</label>
-		<label class="check"><input type="checkbox" name="merge-sources" value="1" checked/> The sources of this ruling</label>
+		<legend>Merge as an edit</legend>
+		<p class="small muted">The edit adds to the original:</p>
+		<div class="merge-checks">
+			<label class="check"><input type="checkbox" name="merge-text" value="1" checked/> The question and the answer</label>
+			<label class="check"><input type="checkbox" name="merge-cards" value="1" checked/> The cards</label>
+			<label class="check"><input type="checkbox" name="merge-sources" value="1" checked/> The sources</label>
+		</div>
+		<div class="queue-actions">
+			{ children... }
+		</div>
 	</fieldset>
+}
+
+// closeDuplicate is the close as a duplicate, apart from the merge options:
+// it does not change the original.
+templ closeDuplicate() {
+	<div class="merge-close">
+		<div class="queue-actions">
+			{ children... }
+		</div>
+		<p class="small muted">The original stays as it is.</p>
+	</div>
 }
 
 // editForm saves new wording as a new revision. It is open after an error
@@ -363,9 +387,12 @@ templ relatedList(r RulingView, from string) {
 									<input type="hidden" name="from" value={ from }/>
 									<input type="hidden" name="change" value={ rulings.ChangeDuplicate }/>
 									<input type="hidden" name="original" value={ x.ID }/>
-									@mergeOptions()
-									<button type="submit" class="button" name="edit" value="1">Change this proposal into an edit of this ruling</button>
-									<button type="submit" class="button" name="edit" value="">Close as a duplicate of this ruling</button>
+									@mergeOptions() {
+										<button type="submit" class="button" name="edit" value="1">Change this proposal into an edit of this ruling</button>
+									}
+									@closeDuplicate() {
+										<button type="submit" class="button" name="edit" value="">Close as a duplicate of this ruling</button>
+									}
 								</form>
 							} else if r.Endable && x.ID != r.Item.ID {
 								<form class="queue-actions ruling-merge" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/end") }>

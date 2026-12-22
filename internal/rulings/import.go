@@ -24,6 +24,10 @@ const (
 	// KindQuick is a quick answer of learn.keyforge.cards. It is never sent
 	// to Archon Arcana.
 	KindQuick = "quick"
+	// KindErrata is an official errata of the master rulebook. Its
+	// question is the name of the errata. It is never sent to Archon
+	// Arcana.
+	KindErrata = "errata"
 
 	// SectionGeneral and SectionCard are the FAQ sections of the master
 	// rulebook.

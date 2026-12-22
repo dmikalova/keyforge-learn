@@ -2,6 +2,7 @@ package content
 
 import (
 	"cmp"
+	"strings"
 
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
@@ -50,6 +51,33 @@ func Records(list []rulings.Ruling) map[string]Record {
 	return out
 }
 
+// darkness is the house of the Certain Darkness cards, which the gallery
+// puts after the other houses.
+const darkness = "darkness"
+
+// GalleryOrder compares two cards as the card gallery orders them: the
+// cards with a house first, by house, then by title.
+func GalleryOrder(houseA, titleA, houseB, titleB string) int {
+	return cmp.Or(
+		compareBool(houseA == "", houseB == ""),
+		compareBool(houseA == darkness, houseB == darkness),
+		cmp.Compare(houseA, houseB),
+		cmp.Compare(strings.ToLower(titleA), strings.ToLower(titleB)),
+	)
+}
+
+// compareBool orders false before true.
+func compareBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return 1
+	}
+
+	return -1
+}
+
 // EntryKind is the glossary kind of a ruling of the kind: a FAQ or an FFG
 // ruling with a card is a card FAQ.
 func EntryKind(kind string, card bool) string {
@@ -62,6 +90,8 @@ func EntryKind(kind string, card bool) string {
 		return KindQuick
 	case rulings.KindCommentary:
 		return KindCommentary
+	case rulings.KindErrata:
+		return KindErrata
 	}
 
 	if card {
@@ -77,7 +107,7 @@ func EntryTitle(kind string, c rulings.Content, card string) string {
 	q := rulings.Plain(c.Question)
 
 	switch kind {
-	case rulings.KindRule, rulings.KindQuick:
+	case rulings.KindRule, rulings.KindQuick, rulings.KindErrata:
 		return q
 	case rulings.KindTiming:
 		return rulings.TimingChart
