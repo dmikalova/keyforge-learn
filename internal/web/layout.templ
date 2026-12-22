@@ -12,6 +12,7 @@ templ page(v PageView) {
 		<main id="main">
 			{ children... }
 		</main>
+		@SourceViewDialog()
 	}
 }
 
@@ -55,3 +56,18 @@ templ aboutText() {
 	</p>
 }
 
+// SourceViewDialog shows a source image at full size.
+templ SourceViewDialog() {
+	<dialog id="source-view" class="mk-dialog source-view" aria-labelledby="source-view-title">
+		<div class="mk-dialog-head">
+			<h2 id="source-view-title">Source</h2>
+			<button type="button" class="mk-icon-btn mk-close" data-mk-close aria-label="Close" title="Close (Esc)">
+				@icons.Close(icons.Size(16))
+			</button>
+		</div>
+		<div class="mk-dialog-body">
+			<img alt=""/>
+			<p><a href="" target="_blank" rel="noopener">Open the image ↗</a></p>
+		</div>
+	</dialog>
+}

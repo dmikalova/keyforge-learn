@@ -96,6 +96,8 @@ type SourceRef struct {
 	Page string
 	URL  string
 	Text string
+	// Raw is the wikitext of the source.
+	Raw string
 }
 
 // SourceRefs are the sources of RulesSource wikitext, each as it is
@@ -107,19 +109,22 @@ func SourceRefs(wiki string) []SourceRef {
 	for _, p := range parts {
 		if m := wikiLink.FindStringSubmatch(p); m != nil && m[0] == p {
 			page := strings.TrimSpace(m[1])
-			out = append(out, SourceRef{Page: page, Text: cmpOr(strings.TrimSpace(m[2]), page)})
+			out = append(
+				out,
+				SourceRef{Page: page, Text: cmpOr(strings.TrimSpace(m[2]), page), Raw: p},
+			)
 
 			continue
 		}
 
 		if m := extLink.FindStringSubmatch(p); m != nil && m[0] == p {
-			out = append(out, SourceRef{URL: m[1], Text: cmpOr(Plain(m[2]), m[1])})
+			out = append(out, SourceRef{URL: m[1], Text: cmpOr(Plain(m[2]), m[1]), Raw: p})
 
 			continue
 		}
 
 		if t := Plain(p); t != "" {
-			out = append(out, SourceRef{Text: t})
+			out = append(out, SourceRef{Text: t, Raw: p})
 		}
 	}
 

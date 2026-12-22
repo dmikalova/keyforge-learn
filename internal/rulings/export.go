@@ -167,7 +167,9 @@ func (c Content) Wikitext() string {
 	}
 
 	return "{{RuleData\n|RulesText=" + text + "\n|RulesType=" + c.AAType + "\n|RulesDate=" + c.DateRaw +
-		"\n|RulesSource=" + c.AASource + "\n|RulesPages=" + c.AAPages +
+		"\n|RulesSource=" + FileLinks(
+		c.AASource,
+	) + "\n|RulesPages=" + c.AAPages +
 		"\n|RulesOption1=" + c.AAOption1 + "\n}}"
 }
 
@@ -178,7 +180,7 @@ func sameWikitext(rd RuleData, c Content) bool {
 
 	return sameText(q, c.Question) && sameText(a, c.Answer) && rd.Type == c.AAType &&
 		rd.Date == c.DateRaw &&
-		rd.Source == c.AASource &&
+		rd.Source == FileLinks(c.AASource) &&
 		rd.Pages == c.AAPages &&
 		rd.Option1 == c.AAOption1
 }

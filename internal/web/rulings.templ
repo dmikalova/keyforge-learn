@@ -272,7 +272,9 @@ templ revisionBody(rev RevisionItem) {
 					if i > 0 {
 						{ " • " }
 					}
-					if src.URL != "" {
+					if src.Thumb != "" {
+						@sourceThumb(src)
+					} else if src.URL != "" {
 						<a href={ templ.SafeURL(src.URL) }>{ src.Text }</a>
 					} else {
 						{ src.Text }
@@ -513,3 +515,18 @@ templ exportBlocks(e ExportView) {
 		}
 	}
 }
+
+// sourceThumb shows a file source as a thumbnail. A click on an image opens
+// it large in the source dialog. A PDF opens in a new tab.
+templ sourceThumb(src SourceItem) {
+	if src.PDF {
+		<a class="source-file" href={ templ.SafeURL(src.URL) } target="_blank" rel="noopener" title={ src.Text + " (PDF)" }>
+			<img src={ src.Thumb } alt={ src.Text } loading="lazy"/>
+		</a>
+	} else {
+		<a class="source-file" href={ templ.SafeURL(src.URL) } data-source-view title={ src.Text }>
+			<img src={ src.Thumb } alt={ src.Text } loading="lazy"/>
+		</a>
+	}
+}
+

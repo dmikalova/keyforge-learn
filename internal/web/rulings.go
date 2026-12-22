@@ -1078,6 +1078,10 @@ func revItem(v rulings.Revision, kind, title string, names Names) RevisionItem {
 // a record, a page of Archon Arcana, a URL or text.
 type SourceItem struct {
 	Text, URL string
+	// Thumb is the image of a file source, and PDF marks a URL that opens a
+	// PDF.
+	Thumb string
+	PDF   bool
 }
 
 // sourceItems are the sources of RulesSource wikitext. A page link to a
@@ -1087,6 +1091,15 @@ func sourceItems(wiki string, names Names) []SourceItem {
 	out := make([]SourceItem, 0, len(refs))
 
 	for _, r := range refs {
+		if f, ok := rulings.FileSource(r.Raw); ok {
+			out = append(
+				out,
+				SourceItem{Text: f.Name, URL: cmp.Or(f.Full, f.AA), Thumb: f.Thumb, PDF: f.PDF},
+			)
+
+			continue
+		}
+
 		switch {
 		case strings.HasPrefix(r.Page, rulings.RecordPrefix):
 			id := strings.TrimPrefix(r.Page, rulings.RecordPrefix)

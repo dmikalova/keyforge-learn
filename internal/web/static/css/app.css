@@ -2881,3 +2881,26 @@ ol.steps li::before {
     animation-duration: 2.4s;
   }
 }
+
+/* A source file shows as a thumbnail that opens the source dialog. */
+a.source-file img,
+.prose a > img[src*="/images/art/rulings/"] {
+  display: inline-block;
+  max-height: 96px;
+  max-width: 220px;
+  vertical-align: middle;
+  border: 1px solid var(--mk-border, currentColor);
+  border-radius: 4px;
+  cursor: zoom-in;
+}
+
+.source-view {
+  width: min(96vw, 1100px);
+}
+
+.source-view img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}

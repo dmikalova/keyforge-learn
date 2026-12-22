@@ -66,10 +66,10 @@ func TestSourceRefs(t *testing.T) {
 
 	got := SourceRefs("[[Upgrades]]•[[Elusive|the rule]]•[https://x.example/34 Issue #34]•Rulebook")
 	want := []SourceRef{
-		{Page: "Upgrades", Text: "Upgrades"},
-		{Page: "Elusive", Text: "the rule"},
-		{URL: "https://x.example/34", Text: "Issue #34"},
-		{Text: "Rulebook"},
+		{Page: "Upgrades", Text: "Upgrades", Raw: "[[Upgrades]]"},
+		{Page: "Elusive", Text: "the rule", Raw: "[[Elusive|the rule]]"},
+		{URL: "https://x.example/34", Text: "Issue #34", Raw: "[https://x.example/34 Issue #34]"},
+		{Text: "Rulebook", Raw: "Rulebook"},
 	}
 
 	if !slices.Equal(got, want) {

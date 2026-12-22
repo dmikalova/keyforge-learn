@@ -134,6 +134,14 @@ stub in `accountStubs` for a new live URL of a page.
   It maps `aa-faq`, `aa-ffg`, `aa-commentary`, `aa-glossary`, `kfc-rule`,
   `kfc-quick` and `mbr-errata` by `rulings.RecordID`. Without `-write` it
   prints the plan.
+- **A file source shows its copy from the public bucket.** A source such as
+  `Tentacus.jpg` or `[[:File:Tentacus.jpg]]` is an Archon Arcana file
+  (`rulings.FileSource`). The Codex shows the webp copy in
+  `images/art/rulings/` as a thumbnail. The export writes a bare file name
+  as `[[:File:…]]` (`rulings.FileLinks`), and the import treats the two
+  forms as the same. For a new file, add the copy to keyforge-data
+  `assets/art/rulings`, run `mage art:publish`, and add the name to
+  `sourceFiles`.
 - **A source cites a Codex record by its ID.** The source builder writes
   `[[record:<id>|<text>]]` (`rulings.RecordSource`). The manager links the
   review page, the glossary links the entry, and the export and the feed

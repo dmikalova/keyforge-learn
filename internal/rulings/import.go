@@ -158,7 +158,7 @@ func (c Content) Same(o Content) bool {
 	return sameDate && sameText(c.Question, o.Question) && sameText(c.Answer, o.Answer) &&
 		c.DateRaw == o.DateRaw &&
 		c.AAType == o.AAType &&
-		c.AASource == o.AASource &&
+		FileLinks(c.AASource) == FileLinks(o.AASource) &&
 		c.AAPages == o.AAPages &&
 		c.AAOption1 == o.AAOption1 &&
 		slices.Equal(c.Cards, o.Cards)

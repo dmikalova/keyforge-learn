@@ -1651,3 +1651,36 @@
     }
   });
 })();
+
+// A source file thumbnail opens large in the source dialog. A PDF opens in
+// a new tab. The glossary writes the thumbnails as Markdown, so the script
+// knows them by the image address, not by an attribute. The capture runs
+// before the mklv-ui click handler, which then opens the dialog.
+(() => {
+  "use strict";
+
+  const base = "https://storage.googleapis.com/mklv-keyforge-cards-public/images/art/rulings/";
+
+  document.addEventListener(
+    "click",
+    (e) => {
+      const a = e.target instanceof Element ? e.target.closest("a") : null;
+      if (!a || !a.querySelector(`img[src^="${base}"]`)) return;
+      if (a.pathname.endsWith(".pdf")) {
+        a.target = "_blank";
+        a.rel = "noopener";
+        return;
+      }
+      const d = document.getElementById("source-view");
+      if (!d) return;
+      const img = d.querySelector("img");
+      const name = a.querySelector("img").alt;
+      img.src = a.href;
+      img.alt = name;
+      d.querySelector("h2").textContent = name || "Source";
+      d.querySelector(".mk-dialog-body a").href = a.href;
+      a.dataset.mkOpen = "source-view";
+    },
+    true,
+  );
+})();
