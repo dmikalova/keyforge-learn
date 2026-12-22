@@ -173,7 +173,7 @@ func NewRulingPage(v PageView, n NewRulingView) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</textarea> <span class=\"small muted\">Optional. Write the question of an FAQ, an FFG ruling or a commentary that answers a question. The glossary shows it above the ruling. Archon Arcana shows a commentary question only as text before //.</span></label> <label>Ruling <textarea name=\"answer\" rows=\"4\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</textarea> <span class=\"small muted\">Optional. Write the question of an FAQ, an FFG ruling or a commentary that answers a question. The Codex gallery shows it above the ruling. Archon Arcana shows a commentary question only as text before //.</span></label> <label>Ruling <textarea name=\"answer\" rows=\"4\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

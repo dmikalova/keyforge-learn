@@ -1353,7 +1353,7 @@ func editForm(r RulingItem, from string, open, merges bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else if r.Kind == rulings.KindCommentary {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 109, "<label>Question <textarea name=\"question\" rows=\"2\"></textarea> <span class=\"small muted\">Optional. Give a commentary that answers a question its question, so that the glossary shows it as a question and an answer.</span></label> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 109, "<label>Question <textarea name=\"question\" rows=\"2\"></textarea> <span class=\"small muted\">Optional. Give a commentary that answers a question its question, so that the Codex gallery shows it as a question and an answer.</span></label> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

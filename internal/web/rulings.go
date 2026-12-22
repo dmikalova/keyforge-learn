@@ -762,9 +762,11 @@ type RevisionItem struct {
 	AASource string
 	AAPages  []WikiLink
 	Cards    []CardRef
-	// CodexURL is the address of the Codex glossary entry of the ruling,
+	// CodexURL is the address of the Codex gallery entry of the ruling,
 	// or "" for a ruling that the glossary does not show.
 	CodexURL string
+	// CodexTitle is the title of that entry.
+	CodexTitle string
 	// RawQuestion, RawAnswer and RawSource are the wikitext, for the edit
 	// form.
 	RawQuestion string
@@ -850,8 +852,14 @@ type Names struct {
 	Cards *cards.Snapshot
 	// Record gives the record of a glossary title. A nil Record finds none.
 	Record func(title string) (content.Record, bool)
-	// Entry gives the ID of the Codex glossary entry of a ruling ID, or "".
-	Entry func(id string) string
+	// Entry gives the Codex gallery entry of a ruling ID, or a zero
+	// EntryRef.
+	Entry func(id string) EntryRef
+}
+
+// EntryRef is a Codex gallery entry: its anchor ID and its title.
+type EntryRef struct {
+	ID, Title string
 }
 
 func (n Names) record(title string) (content.Record, bool) {
@@ -884,8 +892,9 @@ func NewRulingItem(r rulings.Ruling, names Names) RulingItem {
 	}
 
 	if names.Entry != nil {
-		if a := names.Entry(r.ID); a != "" {
-			it.Latest.CodexURL = "/#" + a
+		if e := names.Entry(r.ID); e.ID != "" {
+			it.Latest.CodexURL = "/#" + e.ID
+			it.Latest.CodexTitle = e.Title
 		}
 	}
 

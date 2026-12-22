@@ -67,7 +67,7 @@ func OverviewPage(v PageView, o OverviewView) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\">Codex glossary</a>, to the rulings feed of the other keyforge.cards sites, to the Discord bot, and through the export to Archon Arcana.</p><h2>The rulings</h2><p class=\"small muted\">Each count opens the list with that filter.</p><div class=\"overview-counts\" aria-label=\"Rulings by kind\"><a class=\"chip\" href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\">Codex gallery</a>, to the rulings feed of the other keyforge.cards sites, to the Discord bot, and through the export to Archon Arcana.</p><h2>The rulings</h2><p class=\"small muted\">Each count opens the list with that filter.</p><div class=\"overview-counts\" aria-label=\"Rulings by kind\"><a class=\"chip\" href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

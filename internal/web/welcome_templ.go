@@ -57,7 +57,7 @@ func WelcomePage(v PageView, signIn string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\">Codex glossary</a>. The rulings manager is only for the people who review them.</p><h2>Get access</h2><p>Codex gives its roles from the Discord roles of its judge servers. Connect Discord to your keyforge.cards account, and Codex gives you the role that your Discord roles allow. If you have no such Discord role, ask an admin of keyforge.cards for access.</p><p class=\"welcome-actions\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\">Codex gallery</a>. The rulings manager is only for the people who review them.</p><h2>Get access</h2><p>Codex gives its roles from the Discord roles of its judge servers. Connect Discord to your keyforge.cards account, and Codex gives you the role that your Discord roles allow. If you have no such Discord role, ask an admin of keyforge.cards for access.</p><p class=\"welcome-actions\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
