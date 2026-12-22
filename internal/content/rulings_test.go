@@ -49,7 +49,7 @@ func TestFromRulings(t *testing.T) {
 		"Tolas is fun to play with many creatures around.",
 	)
 	comment.Latest.Cards = []string{"tolas"}
-	comment.Latest.AASource = "[[Alpha]]"
+	comment.Latest.AASource = "[[Alpha]]•[[Crucible_Cast#Episode_4|Crucible Cast 4]]"
 
 	list := []rulings.Ruling{
 		comment,
@@ -124,7 +124,8 @@ func TestFromRulings(t *testing.T) {
 		"exhausted":          `<a href="/?q=Ready+and+Exhausted">`,
 		"does-tolas-trigger": `<a href="/?q=Tolas" data-mk-peek="https://gallery.keyforge.cards/peek/tolas" data-mk-peek-touch="tap">Tolas</a>`,
 		"tolas":              "<em>FFG ruling</em>",
-		"tolas-2":            `<em>Source: <a href="#alpha">Alpha</a></em>`,
+		"tolas-2": `<em>Source: <a href="#alpha">Alpha</a> • ` +
+			`<a href="https://www.archonarcana.com/wiki/Crucible_Cast#Episode_4">Crucible Cast 4 ↗</a></em>`,
 	} {
 		if !strings.Contains(string(byID[id].HTML), part) {
 			t.Errorf("%s = %s, want %s", id, byID[id].HTML, part)

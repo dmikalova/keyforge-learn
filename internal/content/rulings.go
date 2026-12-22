@@ -426,7 +426,16 @@ func glossaryMarkdown(wiki string, link func(string) string) string {
 // sourceLine is the source of a ruling under its answer, such as the rule
 // that a commentary comes from, or "" for a ruling without a source.
 func sourceLine(wiki string, link func(string) string) string {
-	src := strings.Join(strings.Fields(rulings.SourceMarkdown(wiki, link)), " ")
+	// A source page that only a search would find, such as an episode of
+	// Crucible Cast, links Archon Arcana instead.
+	srcLink := func(page string) string {
+		if to := link(page); to != SearchHref(page) {
+			return to
+		}
+
+		return ""
+	}
+	src := strings.Join(strings.Fields(rulings.SourceMarkdown(wiki, srcLink)), " ")
 	if src == "" {
 		return ""
 	}
