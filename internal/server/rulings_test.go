@@ -884,7 +884,7 @@ func TestRulingPageReview(t *testing.T) {
 
 	body := getAs(h, page, judge).Body.String()
 	for _, want := range []string{
-		"<h1>New Commentary</h1>",
+		"<h1>New Community Commentary</h1>",
 		`href="https://example.com/9"`,
 		"<p>A: Yes.</p>",
 		"Your approval as a judge is approval 2 of 2.",
@@ -1165,7 +1165,7 @@ func TestBotAssessments(t *testing.T) {
 		!strings.HasPrefix(out.Items[0].Why, "New ruling proposal.") ||
 		out.Items[0].OriginTitle != "Bad Penny Press: Issue #9" ||
 		out.Items[0].OriginURL != "https://example.com/9" ||
-		out.Items[0].Label != "New Commentary" || out.Items[0].Proposal != "new" ||
+		out.Items[0].Label != "New Community Commentary" || out.Items[0].Proposal != "new" ||
 		out.Items[0].Revision != 1 || out.Items[0].AnswerDiff != nil ||
 		len(out.Items[0].Reactions) != 1 || out.Items[0].Reactions[0].DiscordID != "d-judge" {
 		t.Errorf("items %+v", out.Items)
@@ -1727,7 +1727,7 @@ func TestRulingMerge(t *testing.T) {
 	body := getAs(h, page, judge).Body.String()
 	for _, want := range []string{
 		"Another ruling has nearly the same words", `id="related"`, "% the same words",
-		"Change this proposal into an edit of this ruling", "it closes at once",
+		"into aa-commentary:85</button>", "as a duplicate of aa-commentary:85</button>", "it closes at once",
 		"Mark as a duplicate and close", "Merge as an edit of the original",
 		`data-find="/manage/review/find"`,
 	} {

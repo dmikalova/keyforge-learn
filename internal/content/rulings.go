@@ -18,7 +18,7 @@ import (
 )
 
 // KindCommentary is a glossary entry of community commentary on a card.
-const KindCommentary = "Commentary"
+const KindCommentary = "Community Commentary"
 
 // splitHeadings are the rulebook FAQ headings that hold unrelated questions:
 // the glossary shows each of their rulings as its own entry.
@@ -443,7 +443,14 @@ func RulebookEntries() (mbr, quick []rulings.MBREntry, err error) {
 		)
 	}
 
-	return ParseRulebook(string(rb)), quick, nil
+	// errata.md has the card errata that the conversion of rulebook.md
+	// dropped.
+	eb, err := files.ReadFile("errata.md")
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return append(ParseRulebook(string(rb)), ParseRulebook(string(eb))...), quick, nil
 }
 
 // ParseRulebook returns the glossary, FAQ headings and timing chart of a

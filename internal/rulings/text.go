@@ -12,7 +12,11 @@ var (
 	breakTag  = regexp.MustCompile(`(?i)<\s*(br|/p|p)\s*/?>`)
 	htmlTag   = regexp.MustCompile(`</?[a-zA-Z][^>]*>`)
 	templates = strings.NewReplacer(
-		"{{Aember}}", "Æ", "{{aember}}", "Æ", "{{Damage}}", "damage",
+		"{{Aember}}", "Æ", "{{aember}}", "Æ",
+		// The other bonus icons read as their word, after the number.
+		"{{Damage}}", " damage", "{{damage}}", " damage", "{{Draw}}", " draw", "{{draw}}", " draw",
+		"{{Capture}}", " capture", "{{capture}}", " capture",
+		"{{Discard}}", " discard", "{{discard}}", " discard",
 		"{{House No Bg|House=", "",
 	)
 	manyLines = regexp.MustCompile(`\n{3,}`)

@@ -148,18 +148,12 @@ func run(args []string, out io.Writer) error {
 		)
 	}
 
+	cardErrata(gl, m)
+
 	all = append(all, gl...)
 
 	if *seed || *errata {
-		n := 0
-
-		for _, im := range gl {
-			if strings.HasPrefix(im.ImportKey, rulings.KeyMBRErrata+":") {
-				n++
-			}
-		}
-
-		_, _ = fmt.Fprintf(out, "%s: %d rulebook errata\n", rulings.KeyMBRErrata, n)
+		countErrata(gl, out)
 	}
 
 	if !*write {
@@ -397,4 +391,37 @@ func glossaryImports(
 		rulings.PageGlossary, len(pages), drafts, kfc, refs, len(quick), placed, faqs)
 
 	return gl, pages, nil
+}
+
+// cardErrata gives each card errata its card: the matcher finds it by the title.
+func cardErrata(gl []rulings.Imported, m *rulings.Matcher) {
+	for i := range gl {
+		if gl[i].Kind == rulings.KindErrata && len(gl[i].Revision.Cards) == 0 {
+			gl[i].Revision.Cards = m.Cards(
+				rulings.RuleData{Pages: "•" + gl[i].Revision.Question + "•"},
+			)
+		}
+	}
+}
+
+func countErrata(gl []rulings.Imported, out io.Writer) {
+	n, carded := 0, 0
+
+	for _, im := range gl {
+		if strings.HasPrefix(im.ImportKey, rulings.KeyMBRErrata+":") {
+			n++
+
+			if len(im.Revision.Cards) > 0 {
+				carded++
+			}
+		}
+	}
+
+	_, _ = fmt.Fprintf(
+		out,
+		"%s: %d rulebook errata, %d with a card\n",
+		rulings.KeyMBRErrata,
+		n,
+		carded,
+	)
 }

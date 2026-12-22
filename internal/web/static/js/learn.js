@@ -227,14 +227,14 @@
         // The card rulings are many and narrow: browse shows them only
         // under their own chip. A search finds them.
         for (const e of index.entries) {
-          const show = kind ? e.kind === kind : e.kind !== "Card FAQ";
+          const show = kind ? e.kind === kind : e.kind !== "MRB Card FAQ";
           e.el.hidden = !show;
           e.el.style.order = "";
           setTitle(e, esc(e.title));
         }
         const n = index.entries.filter((e) => !e.el.hidden).length;
         count.textContent = `${n} entries`;
-        setCounts(index.entries, index.entries.filter((e) => e.kind !== "Card FAQ").length);
+        setCounts(index.entries, index.entries.filter((e) => e.kind !== "MRB Card FAQ").length);
         empty.hidden = true;
         return;
       }

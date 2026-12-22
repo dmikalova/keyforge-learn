@@ -94,6 +94,10 @@ func aaKindLabel(k string) string {
 		return "Rule"
 	case rulings.KindQuick:
 		return "Quick answer"
+	case rulings.KindCommentary:
+		return "Commentary"
+	case rulings.KindTiming:
+		return "Timing chart"
 	}
 
 	return rulingKindLabel(k)

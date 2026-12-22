@@ -23,7 +23,7 @@ import (
 	"github.com/yuin/goldmark/renderer/html"
 )
 
-//go:embed rulebook.md quick.md reference.md guide/*.md
+//go:embed rulebook.md errata.md quick.md reference.md guide/*.md
 var files embed.FS
 
 // The kinds of glossary entry.
@@ -31,8 +31,8 @@ const (
 	KindRule    = "MRB Glossary"
 	KindQuick   = "Getting started"
 	KindFAQ     = "MRB General FAQ"
-	KindCardFAQ = "Card FAQ"
-	KindTiming  = "Timing"
+	KindCardFAQ = "MRB Card FAQ"
+	KindTiming  = "Timing Chart"
 	// KindErrata is an official errata of the rulebook.
 	KindErrata = "MRB Errata"
 )
@@ -108,8 +108,14 @@ func Load() (*Content, error) {
 		return nil, err
 	}
 
+	eb, err := fs.ReadFile(files, "errata.md")
+	if err != nil {
+		return nil, err
+	}
+
 	raw := parseQuick(string(qb))
 	raw = append(raw, parseRulebook(string(rb))...)
+	raw = append(raw, parseRulebook(string(eb))...)
 
 	c := &Content{byID: map[string]int{}}
 	titles := map[string]string{}

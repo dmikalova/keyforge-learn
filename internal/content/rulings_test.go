@@ -105,9 +105,9 @@ func TestFromRulings(t *testing.T) {
 		"MRB Glossary|exhausted|Exhausted|exhaust-exhausted",
 		"MRB General FAQ|can-i-play-mimicry|Can I play Mimicry?|alpha",
 		"MRB General FAQ|does-tolas-trigger|Does Tolas trigger?|timing",
-		"Card FAQ|tolas|Tolas|",
-		"Timing|timing-chart|Timing Chart|",
-		"Commentary|tolas-2|Tolas|",
+		"MRB Card FAQ|tolas|Tolas|",
+		"Timing Chart|timing-chart|Timing Chart|",
+		"Community Commentary|tolas-2|Tolas|",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("entries =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -145,5 +145,33 @@ func TestFromRulings(t *testing.T) {
 
 	if !strings.Contains(byID["exhausted"].Aliases, "tap") {
 		t.Errorf("exhausted aliases = %q", byID["exhausted"].Aliases)
+	}
+}
+
+func TestRulebookEntriesErrata(t *testing.T) {
+	mbr, _, err := RulebookEntries()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	n := 0
+	titles := map[string]bool{}
+
+	for _, e := range mbr {
+		if e.Kind == rulings.KindErrata {
+			n++
+			titles[e.Title] = true
+		}
+	}
+
+	// The rulebook has 2 general errata and 37 card errata on PDF pages 27 to 29.
+	if n != 39 {
+		t.Errorf("errata = %d, want 39", n)
+	}
+
+	for _, want := range []string{"Offering to Kiligog", "Library Access", "Reap Abilities"} {
+		if !titles[want] {
+			t.Errorf("no errata %q in %v", want, titles)
+		}
 	}
 }

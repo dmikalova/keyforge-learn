@@ -381,27 +381,8 @@ templ relatedList(r RulingView, from string) {
 				for _, x := range r.Related {
 					<li>
 						@rulingCard(x, true) {
-							if r.Mergeable {
-								<form class="queue-actions ruling-merge" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/end") }>
-									<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
-									<input type="hidden" name="from" value={ from }/>
-									<input type="hidden" name="change" value={ rulings.ChangeDuplicate }/>
-									<input type="hidden" name="original" value={ x.ID }/>
-									@mergeOptions() {
-										<button type="submit" class="button" name="edit" value="1">Change this proposal into an edit of this ruling</button>
-									}
-									@closeDuplicate() {
-										<button type="submit" class="button" name="edit" value="">Close as a duplicate of this ruling</button>
-									}
-								</form>
-							} else if r.Endable && x.ID != r.Item.ID {
-								<form class="queue-actions ruling-merge" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/end") }>
-									<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
-									<input type="hidden" name="from" value={ from }/>
-									<input type="hidden" name="change" value={ rulings.ChangeDuplicate }/>
-									<input type="hidden" name="original" value={ x.ID }/>
-									<button type="submit" class="button" name="edit" value="" title="The review decides: this ruling closes into the other one when an editor publishes it">Propose as a duplicate of this ruling</button>
-								</form>
+							if r.Mergeable || (r.Endable && x.ID != r.Item.ID) {
+								@mergeForm(r, x, from)
 							}
 						}
 					</li>
@@ -409,6 +390,28 @@ templ relatedList(r RulingView, from string) {
 			</ol>
 		</section>
 	}
+}
+
+// mergeForm merges the ruling of the page into another ruling x, as an
+// edit of x or as a duplicate of it. The buttons name both rulings, so it is
+// clear which one closes. For a ruling out of the open review, each is a
+// proposal that the review decides.
+templ mergeForm(r RulingView, x RulingItem, from string) {
+	<form class="queue-actions ruling-merge" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/end") }>
+		<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
+		<input type="hidden" name="from" value={ from }/>
+		<input type="hidden" name="change" value={ rulings.ChangeDuplicate }/>
+		<input type="hidden" name="original" value={ x.ID }/>
+		@mergeOptions() {
+			<button type="submit" class="button" name="edit" value="1">Merge { r.Item.RecordName() } into { x.RecordName() }</button>
+		}
+		@closeDuplicate() {
+			<button type="submit" class="button" name="edit" value="">Close { r.Item.RecordName() } as a duplicate of { x.RecordName() }</button>
+		}
+		if !r.Mergeable {
+			<p class="small muted">Each is a proposal: { r.Item.RecordName() } closes when an editor publishes it.</p>
+		}
+	</form>
 }
 
 // history is each revision of a ruling with its change, its note, its

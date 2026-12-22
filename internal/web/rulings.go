@@ -403,13 +403,13 @@ func rulingKindLabel(k string) string {
 	case rulings.KindRuling:
 		return "FFG Ruling"
 	case rulings.KindCommentary:
-		return "Commentary"
+		return "Community Commentary"
 	case rulings.KindRule:
 		return "MRB Glossary"
 	case rulings.KindErrata:
 		return "MRB Errata"
 	case rulings.KindTiming:
-		return "Timing chart"
+		return "Timing Chart"
 	case rulings.KindQuick:
 		return "Getting started"
 	}
@@ -512,6 +512,12 @@ func (r RulingItem) Heading() string {
 	}
 
 	return r.Label() + ": " + strings.Join(titles, ", ")
+}
+
+// RecordName names the ruling in a button: its import key, such as
+// aa-commentary:16, or its heading for a ruling without one.
+func (r RulingItem) RecordName() string {
+	return cmp.Or(r.ImportKey, r.Heading())
 }
 
 // waitText says why the review form is not there for the signed-in user.

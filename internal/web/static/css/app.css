@@ -613,10 +613,21 @@ ol.steps li::before {
 
 /* The Edit action of the glossary header shows its name beside the icon. */
 #mk-manage {
+  display: inline-flex;
+  align-items: center;
   width: auto;
+  height: 2.25rem;
   gap: 0.35rem;
-  padding-inline: 0.7rem;
+  padding-inline: 0.75rem;
   border-radius: 999px;
+  font-size: 0.9rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* The page shell keeps a hidden action hidden until its role check. */
+#mk-manage[hidden] {
+  display: none;
 }
 
 #mk-manage::after {
@@ -747,15 +758,15 @@ ol.steps li::before {
   --kind: var(--error);
 }
 
-.tag-card-faq {
+.tag-mrb-card-faq {
   --kind: color-mix(in srgb, var(--error) 50%, var(--secondary));
 }
 
-.tag-timing {
+.tag-timing-chart {
   --kind: color-mix(in srgb, var(--primary) 50%, var(--tertiary));
 }
 
-.tag-commentary {
+.tag-community-commentary {
   --kind: var(--outline);
 }
 

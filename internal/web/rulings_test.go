@@ -22,7 +22,7 @@ func TestRulingItemEdit(t *testing.T) {
 			Content: rulings.Content{Answer: "It steals 2 Æmber."}},
 	}, Names{})
 
-	if r.Label() != "Edit Commentary" || !r.Changes() ||
+	if r.Label() != "Edit Community Commentary" || !r.Changes() ||
 		!strings.Contains(r.Why(), "the Archon Arcana text (revision 1)") {
 		t.Fatalf("item %q %v %q", r.Label(), r.Changes(), r.Why())
 	}
@@ -69,7 +69,7 @@ func TestRulingItemEdit(t *testing.T) {
 	}
 
 	r.Status = rulings.StatusPublished
-	if r.Label() != "Commentary" {
+	if r.Label() != "Community Commentary" {
 		t.Errorf("published label %q", r.Label())
 	}
 
@@ -156,7 +156,7 @@ func TestOverviewPage(t *testing.T) {
 	for _, want := range []string{
 		`href="/manage/all">All <span>9</span>`,
 		`href="/manage/all?kind=faq">MRB FAQ <span>3</span>`,
-		`>Commentary <span>6</span>`,
+		`>Community Commentary <span>6</span>`,
 		`href="/manage/all?status=published">Published <span>7</span>`,
 		`>Draft <span>2</span>`, `>Proposal <span>0</span>`,
 		"The workflow of a ruling", "<dt>Ready to publish</dt>", "<dt>Judge</dt>",
