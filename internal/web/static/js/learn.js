@@ -612,7 +612,7 @@
         b.className = "find-match";
         const head = document.createElement("span");
         head.className = "small muted";
-        head.textContent = [m.label, m.status, m.key, m.cards].filter(Boolean).join(" · ");
+        head.textContent = [m.label, m.status, m.key || m.id, m.cards].filter(Boolean).join(" · ");
         const text = document.createElement("span");
         text.textContent = m.text;
         b.append(head, text);
@@ -1268,7 +1268,9 @@
           b.className = "find-match";
           const head = document.createElement("span");
           head.className = "small muted";
-          head.textContent = [m.label, m.status, m.cards].filter(Boolean).join(" · ");
+          head.textContent = [m.label, m.status, m.key || m.id, m.cards]
+            .filter(Boolean)
+            .join(" · ");
           const text = document.createElement("span");
           text.textContent = m.text;
           const cite = document.createElement("span");
