@@ -59,11 +59,11 @@ func TestAgenticPage(t *testing.T) {
 	judge := token(t, priv, client.RoleCodexJudge)
 
 	if rec := getAs(h, "/manage/agentic", both); rec.Code != http.StatusMovedPermanently ||
-		rec.Header().Get("Location") != "/manage/queue#agentic" {
+		rec.Header().Get("Location") != "/manage/queue" {
 		t.Errorf("the old agentic page: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 
-	if b := getAs(h, "/manage/queue", judge).Body.String(); strings.Contains(b, `id="agentic"`) {
+	if b := getAs(h, "/manage/queue", judge).Body.String(); strings.Contains(b, "rulebook v18.5") {
 		t.Error("a judge without the agentic role sees the agentic proposals")
 	}
 
@@ -71,7 +71,7 @@ func TestAgenticPage(t *testing.T) {
 	body := rec.Body.String()
 
 	for _, want := range []string{
-		`id="agentic"`, "rulebook v18.5", "ARCHON POWER", "Definition", "<ins>New", "Promote",
+		">Agentic</span>", "rulebook v18.5", "ARCHON POWER", "Definition", "<ins>New", ">Approve<",
 		">Review queue<",
 	} {
 		if !strings.Contains(body, want) {
@@ -80,18 +80,18 @@ func TestAgenticPage(t *testing.T) {
 	}
 
 	rec = getAs(h, "/manage/queue", agentic)
-	if b := rec.Body.String(); rec.Code != http.StatusOK || strings.Contains(b, ">Promote<") ||
-		!strings.Contains(b, `id="agentic"`) || strings.Contains(b, "No ruling waits for you") {
+	if b := rec.Body.String(); rec.Code != http.StatusOK || strings.Contains(b, ">Approve<") ||
+		!strings.Contains(b, "rulebook v18.5") || strings.Contains(b, "No ruling waits for you") {
 		t.Errorf("the agentic role alone: %d", rec.Code)
 	}
 
 	rec = postAs(h, "/manage/agentic/"+agenticID+"/promote", agentic, url.Values{}, "same-origin")
-	if loc := rec.Header().Get("Location"); loc != "/manage/queue?agentic_error=role#agentic" {
+	if loc := rec.Header().Get("Location"); loc != "/manage/queue?error=agentic_role" {
 		t.Errorf("promote without the judge role: %d %q", rec.Code, loc)
 	}
 
 	rec = postAs(h, "/manage/agentic/"+agenticID+"/promote", both, url.Values{}, "same-origin")
-	if loc := rec.Header().Get("Location"); loc != "/manage/queue?agentic_done=promoted#agentic" {
+	if loc := rec.Header().Get("Location"); loc != "/manage/queue?done=agentic_promoted" {
 		t.Errorf("promote: %d %q", rec.Code, loc)
 	}
 
@@ -104,5 +104,28 @@ func TestAgenticPage(t *testing.T) {
 
 	if strings.Join(decided, ",") != "promote "+agenticID+",discard "+agenticID {
 		t.Errorf("decided %q", decided)
+	}
+}
+
+func TestAgenticAfterDrafts(t *testing.T) {
+	store := fakeRulings{list: []rulings.Ruling{{
+		ID: rulingID, Kind: "faq", Authority: "mbr", Status: rulings.StatusDraft,
+		ImportKey: "mrb-faq:0", Revisions: 1,
+		Latest: rulings.Revision{Number: 1, Change: "wording", Content: rulings.Content{
+			Question: "Does Anger ready?", Answer: "Yes.",
+		}},
+	}}}
+
+	h, priv := reviewHandlerWith(t, store, fakeAgentic{decided: &[]string{}})
+	both := token(t, priv, client.RoleCodexJudgeAgentic, client.RoleCodexJudge)
+	b := getAs(h, "/manage/queue", both).Body.String()
+
+	if strings.Contains(b, "rulebook v18.5") || !strings.Contains(b, "Does Anger ready?") {
+		t.Error("the queue shows an agentic proposal before a draft")
+	}
+
+	if !strings.Contains(b, "2 rulings wait for you.") ||
+		!strings.Contains(b, "Agentic proposals come last.") {
+		t.Error("the queue count leaves out the agentic proposals")
 	}
 }

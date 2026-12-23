@@ -4,36 +4,22 @@ import (
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
-// agenticSection lists the open agentic proposals by review, in the
-// review queue. Only the agentic role sees them, until a promotion sends
-// one to the reviewers.
-templ agenticSection(a AgenticView) {
-	<section id="agentic" class="agentic">
-		<h2>Agentic proposals</h2>
-		<p class="small">
-			An agent wrote these proposals. Only the agentic reviewers see them. Promote a proposal to send it to the reviewers as your proposal, or discard it.
-		</p>
-		@notices(a.Error, a.Done)
-		if !a.Promoter {
-			<p class="review-notice" role="status">You can discard proposals. A promotion needs the judge role.</p>
-		}
-		if len(a.Batches) == 0 {
-			<p class="small">No open agentic proposals. Import a review with <code>cmd/agentic-import</code>.</p>
-		}
-		for _, b := range a.Batches {
-			<section class="agentic-batch">
-				<h3>{ b.Name } <span class="small muted">{ itoa(len(b.Items)) } open</span></h3>
-				for _, it := range b.Items {
-					@agenticItem(it, a.Promoter)
-				}
-			</section>
-		}
-	</section>
+// agenticStep shows the next agentic proposal in the review queue. Only
+// the agentic role sees it. An approval makes it a normal draft.
+templ agenticStep(a AgenticNext) {
+	<p class="small muted">
+		{ waitingText(a.Count) } An agent wrote this proposal. Only the agentic reviewers see it. Approve it to make it a draft under your name, which then waits for the judges. Reject it to discard it.
+	</p>
+	if !a.Promoter {
+		<p class="review-notice" role="status">You can reject proposals. An approval needs the judge role.</p>
+	}
+	@agenticItem(a.Item, a.Promoter)
 }
 
 templ agenticItem(it AgenticItem, promoter bool) {
 	<article class="agentic-item">
 		<header class="agentic-head">
+			<span class="tag status-tag">Agentic</span>
 			<span class="tag">{ agenticChange(it.Change) }</span>
 			if it.Change == rulings.ChangeNew {
 				<span class={ "tag", rulingKindClass(it.Kind) }>{ rulingKindLabel(it.Kind) }</span>
@@ -44,6 +30,7 @@ templ agenticItem(it AgenticItem, promoter bool) {
 			if it.Stale() {
 				<span class="tag status-tag status-withdrawn">Stale: the ruling changed</span>
 			}
+			<span class="small muted">{ it.Batch }</span>
 		</header>
 		<p class="agentic-note">{ it.Note }</p>
 		switch it.Change {
@@ -67,11 +54,11 @@ templ agenticItem(it AgenticItem, promoter bool) {
 		<div class="agentic-actions">
 			if promoter && !it.Stale() {
 				<form method="post" action={ templ.SafeURL(AgenticPath + "/" + it.ID + "/promote") }>
-					<button type="submit" class="button primary">Promote</button>
+					<button type="submit" class="button primary">Approve</button>
 				</form>
 			}
 			<form method="post" action={ templ.SafeURL(AgenticPath + "/" + it.ID + "/discard") }>
-				<button type="submit" class="button">Discard</button>
+				<button type="submit" class="button">Reject</button>
 			</form>
 		</div>
 	</article>

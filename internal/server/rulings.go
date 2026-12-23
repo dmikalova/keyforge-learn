@@ -304,7 +304,7 @@ func reviewer(r *http.Request) rulings.Reviewer {
 func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := web.QueueView{
-		Error:    web.QueueErrors[r.URL.Query().Get("error")],
+		Error:    web.QueueError(r.URL.Query().Get("error")),
 		Done:     web.DoneText(r.URL.Query().Get("done"), r.URL.Query().Get("name")),
 		Last:     r.URL.Query().Get("last"),
 		Tabs:     s.tabs(r, web.TabQueue),
@@ -327,7 +327,7 @@ func (s *Server) reviewQueue(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err == nil {
-		q.Agentic, err = s.agenticView(r)
+		q.Agentic, err = s.agenticNext(r)
 	}
 
 	if err == nil && !q.Empty {

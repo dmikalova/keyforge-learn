@@ -4,10 +4,11 @@ import (
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
-// AgenticPath is the page of the agentic proposals, for the agentic role.
+// AgenticPath is the root of the agentic decision forms, for the agentic
+// role.
 const AgenticPath = ManagePath + "/agentic"
 
-// AgenticItem is one agentic proposal as its page shows it.
+// AgenticItem is one agentic proposal as the review queue shows it.
 type AgenticItem struct {
 	rulings.Agentic
 	// Title names the ruling that the proposal changes.
@@ -16,73 +17,70 @@ type AgenticItem struct {
 	QuestionDiff, AnswerDiff []rulings.DiffPart
 }
 
-// AgenticBatch is the open proposals of one review.
-type AgenticBatch struct {
-	Name  string
-	Items []AgenticItem
-}
-
-// AgenticView is the page of the agentic proposals.
-type AgenticView struct {
-	Tabs    Tabs
-	Batches []AgenticBatch
-	Error   string
-	Done    string
-	// Promoter says whether the reader may promote: a promotion writes a
+// AgenticNext is the agentic step of the review queue: the next agentic
+// proposal and the number that wait. Agentic proposals come after every
+// draft, so the queue shows one only when no draft waits.
+type AgenticNext struct {
+	// Item is the next proposal. It is set only when Count > 0.
+	Item  AgenticItem
+	Count int
+	// Promoter says whether the reader may approve: an approval writes a
 	// proposal as the reader, which needs the judge role.
 	Promoter bool
 }
 
-// AgenticErrors are the messages of the error codes of a failed decision.
-var AgenticErrors = map[string]string{
-	"decided": "Somebody decided this proposal first.",
-	"stale":   "The ruling changed after the agent read it. Discard the proposal, or ask for a new one.",
-	"same":    "The proposal does not change the ruling.",
-	"step":    "The ruling does not take this change now, for example because it waits for review.",
-	"role":    "A promotion needs the judge role.",
-	"failed":  "The decision could not be saved. Try again.",
-}
+// agenticError and agenticDone are the queue messages of a decision on an
+// agentic proposal.
+var (
+	agenticError = map[string]string{
+		"agentic_decided": "Somebody decided this proposal first.",
+		"agentic_stale": "The ruling changed after the agent read it. " +
+			"Reject the proposal, or ask for a new one.",
+		"agentic_same": "The proposal does not change the ruling.",
+		"agentic_step": "The ruling does not take this change now, " +
+			"for example because it waits for review.",
+		"agentic_role":   "An approval needs the judge role.",
+		"agentic_failed": "The decision could not be saved. Try again.",
+	}
+	agenticDone = map[string]string{
+		"agentic_promoted": "Approved. The proposal is a draft now, and it waits for the judges.",
+		"agentic_rejected": "Rejected. The agentic proposal is discarded.",
+	}
+)
 
-// AgenticDone are the messages of a decision.
-var AgenticDone = map[string]string{
-	"promoted":  "Promoted. The proposal now waits for the reviewers.",
-	"discarded": "Discarded.",
-}
-
-// NewAgenticView groups the proposals by batch, in their order.
-func NewAgenticView(t Tabs, list []rulings.Agentic) AgenticView {
-	v := AgenticView{Tabs: t}
-
-	for _, a := range list {
-		it := AgenticItem{Agentic: a, Title: a.RulingMBRHeading}
-		if it.Title == "" {
-			it.Title = a.RulingQuestion
-		}
-
-		if a.Change == rulings.ChangeWording {
-			q := a.Question
-			if q == "" {
-				q = a.RulingQuestion
-			}
-
-			ans := a.Answer
-			if ans == "" {
-				ans = a.RulingAnswer
-			}
-
-			it.QuestionDiff = rulings.Diff(a.RulingQuestion, q)
-			it.AnswerDiff = rulings.Diff(a.RulingAnswer, ans)
-		}
-
-		if n := len(v.Batches); n == 0 || v.Batches[n-1].Name != a.Batch {
-			v.Batches = append(v.Batches, AgenticBatch{Name: a.Batch})
-		}
-
-		last := &v.Batches[len(v.Batches)-1]
-		last.Items = append(last.Items, it)
+// NewAgenticNext makes the agentic step from the open proposals, in queue
+// order.
+func NewAgenticNext(list []rulings.Agentic, promoter bool) AgenticNext {
+	v := AgenticNext{Count: len(list), Promoter: promoter}
+	if len(list) > 0 {
+		v.Item = newAgenticItem(list[0])
 	}
 
 	return v
+}
+
+func newAgenticItem(a rulings.Agentic) AgenticItem {
+	it := AgenticItem{Agentic: a, Title: a.RulingMBRHeading}
+	if it.Title == "" {
+		it.Title = a.RulingQuestion
+	}
+
+	if a.Change == rulings.ChangeWording {
+		q := a.Question
+		if q == "" {
+			q = a.RulingQuestion
+		}
+
+		ans := a.Answer
+		if ans == "" {
+			ans = a.RulingAnswer
+		}
+
+		it.QuestionDiff = rulings.Diff(a.RulingQuestion, q)
+		it.AnswerDiff = rulings.Diff(a.RulingAnswer, ans)
+	}
+
+	return it
 }
 
 func agenticChange(c string) string {

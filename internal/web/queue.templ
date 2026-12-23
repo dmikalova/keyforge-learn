@@ -9,25 +9,27 @@ templ QueuePage(v PageView, q QueueView) {
 		@codexNav(q.Tabs, NavQueue) {
 			<div class="review">
 			<h1>Review queue</h1>
-			if q.Reviewer {
+			if q.Reviewer || q.Agentic != nil {
 				@notices(q.Error, q.Done)
 				if q.Done != "" && rulings.IsUUID(q.Last) {
 					<p class="small"><a href={ templ.SafeURL(RulingURL(q.Last)) }>Open the ruling that you reviewed</a></p>
 				}
-				if q.Empty {
-					<p>No ruling waits for you. Thank you!</p>
-				} else {
+				if !q.Empty {
 					<p class="small muted">
-						{ waitingText(q.Waiting) } Rulings that are further along come first, then edits, then new proposals. Rulings that you put off come last.
+						{ waitingText(q.Waiting + q.agenticCount()) } Rulings that are further along come first, then edits, then new proposals. Rulings that you put off come after them.
+						if q.Agentic != nil {
+							Agentic proposals come last.
+						}
 					</p>
 					<p class="queue-links">
 						<a class="button" href={ templ.SafeURL(RulingURL(q.Ruling.Item.ID)) }>Open the review page of this ruling</a>
 					</p>
 					@rulingDetail(q.Ruling, "queue")
+				} else if q.agenticCount() > 0 {
+					@agenticStep(*q.Agentic)
+				} else {
+					<p>No ruling waits for you. Thank you!</p>
 				}
-			}
-			if q.Agentic != nil {
-				@agenticSection(*q.Agentic)
 			}
 			</div>
 		}

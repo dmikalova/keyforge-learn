@@ -256,7 +256,7 @@ func OverviewPage(v PageView, o OverviewView) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\">timing chart</a> is one document, not a list of rulings. A judge suggests an edit of the whole text. A timing chart editor publishes or rejects each suggestion. The published text goes to learn.keyforge.cards and, through its export, to Archon Arcana.</p><h2>Agentic proposals</h2><p>An agent can write proposals, such as wording fixes after a rulebook update. They wait in their own part of the review queue, and only an agentic reviewer sees them. A promoted proposal becomes a normal proposal under the name of the person who promoted it, and goes through the same workflow.</p><h2>Archon Arcana</h2><p>The <a href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\">timing chart</a> is one document, not a list of rulings. A judge suggests an edit of the whole text. A timing chart editor publishes or rejects each suggestion. The published text goes to learn.keyforge.cards and, through its export, to Archon Arcana.</p><h2>Agentic proposals</h2><p>An agent can write proposals, such as wording fixes after a rulebook update. They have the agentic status, before a draft, and only an agentic reviewer sees them. They come last in the review queue. An approved proposal becomes a normal draft under the name of the person who approved it, and goes through the same workflow. A rejected proposal is discarded.</p><h2>Archon Arcana</h2><p>The <a href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

@@ -1,9 +1,12 @@
 # Agentic reviews
 
-An agentic review is a set of ruling proposals that an agent writes. Only
-the `codex-judge-agentic` role sees them, in the review queue of Codex
-(`https://codex.keyforge.cards/manage/queue#agentic`).
-That role promotes each proposal to the reviewers or discards it.
+An agentic review is a set of ruling proposals that an agent writes. An
+agentic proposal has the agentic status, before a draft. Only the
+`codex-judge-agentic` role sees it. It comes last in the review queue of
+Codex (`https://codex.keyforge.cards/manage/queue`), after every draft.
+The agentic reviewer approves or rejects each proposal. An approved
+proposal is a normal draft, and it goes through the normal review. A
+rejected proposal is discarded.
 
 ## Steps
 
@@ -22,10 +25,10 @@ That role promotes each proposal to the reviewers or discards it.
    cd ~/Code/github.com/dmikalova/keyforge-learn && LEARN_DATABASE_URL=postgres://... go run ./cmd/agentic-import -file review.json -write
    ```
 
-5. Open the review queue on Codex. Promote or discard each proposal.
+5. Open the review queue on Codex. Approve or reject each proposal.
 
-A promotion needs the judge role too. The promotion writes the
-proposal as a normal proposal of the promoter. The note starts with
+An approval needs the judge role too. The approval writes the proposal
+as a normal draft of the approver. The note starts with
 "Agentic proposal (batch):".
 
 ## File format
@@ -54,11 +57,11 @@ proposal as a normal proposal of the promoter. The note starts with
 
 | Field | Use |
 | --- | --- |
-| `batch` | The name of the review. The page groups the proposals by it. |
+| `batch` | The name of the review. The queue shows it on each proposal. |
 | `change` | `new` (a new ruling), `wording` (new text) or `flag` (a review request with a note). |
 | `ruling` | For `wording` and `flag`: the ruling ID, the import key (such as `aa-faq:12`), or `mbr:` and the rulebook heading. |
 | `base` | The revision that the agent read. Leave it out for the newest. A newer revision makes the proposal stale. |
-| `kind` | For `new`: `faq`, `ruling`, `commentary`, `rule`, `timing` or `quick`. |
+| `kind` | For `new`: `faq`, `ruling`, `commentary`, `rule`, `timing`, `quick`, `errata` or `open_question`. |
 | `question`, `answer` | Wikitext. For a `wording`, an empty field keeps the old text. For a rule, the question is the name of the rule. |
 | `note` | Required. The reason for the proposal. |
 | `cards` | For `new`: dataset card IDs. |

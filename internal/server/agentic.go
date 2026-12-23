@@ -33,14 +33,14 @@ func (s *Server) agenticRoutes(mux *http.ServeMux) {
 	}
 
 	mux.Handle("GET "+web.AgenticPath, http.RedirectHandler(
-		web.QueuePath+"#agentic", http.StatusMovedPermanently))
+		web.QueuePath, http.StatusMovedPermanently))
 	mux.Handle("POST "+web.AgenticPath+"/{id}/promote", sameSite(guard(s.agenticPromote)))
 	mux.Handle("POST "+web.AgenticPath+"/{id}/discard", sameSite(guard(s.agenticDiscard)))
 }
 
-// agenticView is the agentic part of the review queue for the agentic
+// agenticNext is the agentic step of the review queue for the agentic
 // role, or nil for another reader.
-func (s *Server) agenticView(r *http.Request) (*web.AgenticView, error) {
+func (s *Server) agenticNext(r *http.Request) (*web.AgenticNext, error) {
 	if s.agentics == nil || !client.UserFrom(r.Context()).HasRole(client.RoleCodexJudgeAgentic) {
 		return nil, nil
 	}
@@ -50,10 +50,7 @@ func (s *Server) agenticView(r *http.Request) (*web.AgenticView, error) {
 		return nil, err
 	}
 
-	a := web.NewAgenticView(s.tabs(r, web.TabQueue), list)
-	a.Error = web.AgenticErrors[r.URL.Query().Get("agentic_error")]
-	a.Done = web.AgenticDone[r.URL.Query().Get("agentic_done")]
-	a.Promoter = canReview(r)
+	a := web.NewAgenticNext(list, client.UserFrom(r.Context()).HasRole(client.RoleCodexJudge))
 
 	return &a, nil
 }
@@ -65,12 +62,12 @@ func (s *Server) agenticPromote(w http.ResponseWriter, r *http.Request, store Ag
 
 func (s *Server) agenticDiscard(w http.ResponseWriter, r *http.Request, store Agentics) {
 	err := store.DiscardAgentic(r.Context(), r.PathValue("id"), reviewer(r))
-	s.agenticBack(w, r, "discarded", err)
+	s.agenticBack(w, r, "rejected", err)
 }
 
 // agenticBack sends the reader back to the review queue with the result.
 func (s *Server) agenticBack(w http.ResponseWriter, r *http.Request, done string, err error) {
-	q := "?agentic_done=" + done
+	q := "?done=agentic_" + done
 
 	switch {
 	case err == nil:
@@ -79,23 +76,23 @@ func (s *Server) agenticBack(w http.ResponseWriter, r *http.Request, done string
 
 		return
 	case errors.Is(err, rulings.ErrAgenticDecided):
-		q = "?agentic_error=decided"
+		q = "?error=agentic_decided"
 	case errors.Is(err, rulings.ErrStale):
-		q = "?agentic_error=stale"
+		q = "?error=agentic_stale"
 	case errors.Is(err, rulings.ErrNoChange):
-		q = "?agentic_error=same"
+		q = "?error=agentic_same"
 	case errors.Is(err, rulings.ErrNotValid) && !canReview(r):
-		q = "?agentic_error=role"
+		q = "?error=agentic_role"
 	case errors.Is(err, rulings.ErrNotYourStep):
-		q = "?agentic_error=step"
+		q = "?error=agentic_step"
 		if !canReview(r) {
-			q = "?agentic_error=role"
+			q = "?error=agentic_role"
 		}
 	default:
 		s.log.Error("decide an agentic proposal", "error", err)
 
-		q = "?agentic_error=failed"
+		q = "?error=agentic_failed"
 	}
 
-	http.Redirect(w, r, web.QueuePath+q+"#agentic", http.StatusSeeOther)
+	http.Redirect(w, r, web.QueuePath+q, http.StatusSeeOther)
 }

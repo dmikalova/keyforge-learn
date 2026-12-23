@@ -57,8 +57,17 @@ type QueueView struct {
 	Tabs Tabs
 	// Reviewer is true for a judge, who gets the next ruling.
 	Reviewer bool
-	// Agentic holds the agentic proposals for the agentic role, or nil.
-	Agentic *AgenticView
+	// Agentic is the agentic step for the agentic role, or nil.
+	Agentic *AgenticNext
+}
+
+// agenticCount is the number of agentic proposals that wait for the reader.
+func (q QueueView) agenticCount() int {
+	if q.Agentic == nil {
+		return 0
+	}
+
+	return q.Agentic.Count
 }
 
 // QueueErrors are the messages of the error codes of a failed verdict.
@@ -72,6 +81,15 @@ var QueueErrors = map[string]string{
 	"comment":  "Write why the ruling needs a review.",
 	"roles":    "Your roles could not be checked, so nothing changed. Send it again.",
 	"original": "The original ruling was not found. Paste its link or its ID, and not a deleted ruling or this ruling.",
+}
+
+// QueueError is the message of an error code of the queue page.
+func QueueError(code string) string {
+	if m, ok := QueueErrors[code]; ok {
+		return m
+	}
+
+	return agenticError[code]
 }
 
 // QueueDone are the messages of a verdict that worked.
@@ -154,7 +172,11 @@ func DoneText(done, name string) string {
 		return "Deleted " + name + "."
 	}
 
-	return QueueDone[done]
+	if m, ok := QueueDone[done]; ok {
+		return m
+	}
+
+	return agenticDone[done]
 }
 
 // nameWords is the most words of the text that RulingName shows.
