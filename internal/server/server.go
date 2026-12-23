@@ -2,21 +2,15 @@
 package server
 
 import (
-	"context"
-	"crypto/sha256"
-	"encoding/json"
 	"html/template"
 	"io"
 	"log/slog"
 	"net/http"
 	"slices"
-	"strings"
 	"sync/atomic"
 
 	"github.com/a-h/templ"
 	kfpreview "github.com/dmikalova/keyforge-ui/preview"
-	"github.com/dmikalova/login/client"
-	"github.com/dmikalova/login/idtoken"
 	"github.com/dmikalova/mklv-ui/feedback"
 	"github.com/dmikalova/mklv-ui/httpx"
 	"github.com/dmikalova/mklv-ui/layout"
@@ -27,7 +21,6 @@ import (
 
 	"github.com/dmikalova/keyforge-learn/internal/cards"
 	"github.com/dmikalova/keyforge-learn/internal/content"
-	"github.com/dmikalova/keyforge-learn/internal/rulings"
 	"github.com/dmikalova/keyforge-learn/internal/web"
 )
 
@@ -45,39 +38,12 @@ type Options struct {
 	// disabled handler turns the form off.
 	Submissions *feedback.Handler
 	Logger      *slog.Logger
-	// Rulings is the rulings store of the review. Nil turns the review off.
-	Rulings Rulings
-	// Auth checks the login token and the roles of the review. Nil is the
-	// production login service.
-	Auth *client.Client
-	// BotSecret is the bearer secret of the Discord bot for the bot API.
-	// Empty turns the API off.
-	BotSecret string
-	// LoginSecret is the bearer secret of the login service API. The bot
-	// verdicts need it to find the user of a Discord account.
-	LoginSecret string
-	// DiscordUsers finds the user of a Discord account. Nil is Auth.
-	DiscordUsers DiscordUsers
-	// AccountData checks the calls of the login service to the account data
-	// endpoints (AccountDataVerifier). Nil turns the endpoints off.
-	AccountData *idtoken.Verifier
-	// Documents is the store of the documents, such as the Comprehensive
-	// Timing Chart. Nil turns their review and their page off.
-	Documents Documents
-	// AASource reads the live Archon Arcana pages for the export diff. Nil
-	// reads them from Archon Arcana.
-	AASource AASource
-	// AAWiki saves the exports to Archon Arcana. Nil turns the save off.
-	AAWiki AAWiki
-	// Agentics is the store of the agentic proposals. Nil turns their page
-	// off.
-	Agentics Agentics
 	// PreviewImages loads the images of the chapter previews. Nil gets them
 	// from the public bucket; tests set it.
 	PreviewImages kfpreview.Images
 }
 
-// Server serves the guide and the glossary.
+// Server serves the guide.
 type Server struct {
 	content  *content.Content
 	feedback *feedback.Handler
@@ -86,74 +52,19 @@ type Server struct {
 	log      *slog.Logger
 	cards    Cards
 	pages    atomic.Pointer[pages]
-	// built is the glossary from the published rulings, or nil for the
-	// embedded rulebook.
-	built atomic.Pointer[builtGlossary]
-	// recordCards keeps the HTML of the cards of the records list.
-	recordCards cardCache
-	og          *chapterPreviews
-	rulings     Rulings
-	auth        *client.Client
-	botSecret   string
-	loginKey    string
-	discord     DiscordUsers
-	aa          AASource
-	aaWiki      AAWiki
-	agentics    Agentics
-	// aaForget drops the kept live source of a page after a save.
-	aaForget func(key string)
-	users    liveUsers
-	docs     Documents
-	// timing is the published Comprehensive Timing Chart, or nil.
-	timing atomic.Pointer[docState]
-	// accountData checks the calls of the login service to the account
-	// data endpoints. Nil turns them off.
-	accountData *idtoken.Verifier
-	// counts are the changes that wait for each export.
-	counts exportCounts
-}
-
-// DiscordUsers finds the user of a Discord account, the Discord accounts
-// of a role and the users of a role: client.Client does.
-type DiscordUsers interface {
-	DiscordUser(ctx context.Context, secret, discordID string) (client.ServiceUser, error)
-	UserByID(ctx context.Context, secret, userID string) (client.ServiceUser, error)
-	RoleUsers(ctx context.Context, secret, role string) ([]client.ServiceUser, error)
+	og       *chapterPreviews
 }
 
 // New returns a Server.
 func New(o Options) *Server {
 	s := &Server{
-		content:     o.Content,
-		feedback:    o.Feedback,
-		submit:      o.Submissions,
-		groups:      o.Groups,
-		log:         o.Logger,
-		cards:       o.Cards,
-		og:          newChapterPreviews(o.PreviewImages),
-		rulings:     o.Rulings,
-		botSecret:   o.BotSecret,
-		auth:        o.Auth,
-		loginKey:    o.LoginSecret,
-		accountData: o.AccountData,
-		discord:     o.DiscordUsers,
-		aa:          o.AASource,
-		aaWiki:      o.AAWiki,
-		agentics:    o.Agentics,
-		aaForget:    func(string) {},
-		docs:        o.Documents,
-	}
-
-	if s.aa == nil {
-		s.aa, s.aaForget = liveAA()
-	}
-
-	if s.auth == nil {
-		s.auth = client.New(client.Config{})
-	}
-
-	if s.discord == nil {
-		s.discord = s.auth
+		content:  o.Content,
+		feedback: o.Feedback,
+		submit:   o.Submissions,
+		groups:   o.Groups,
+		log:      o.Logger,
+		cards:    o.Cards,
+		og:       newChapterPreviews(o.PreviewImages),
 	}
 
 	if s.log == nil {
@@ -191,7 +102,6 @@ func (s *Server) Handler() http.Handler {
 			http.Redirect(w, r, "/learn/"+to, http.StatusMovedPermanently)
 		})
 	}
-	mux.HandleFunc("GET /glossary", s.glossary)
 	mux.HandleFunc("GET /reference", s.reference)
 	mux.HandleFunc("GET /local", s.local)
 	mux.HandleFunc("GET /og/local.jpg", s.ogLocal)
@@ -225,24 +135,16 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 
-	s.reviewRoutes(mux)
-	s.documentRoutes(mux)
-	s.agenticRoutes(mux)
-	s.accountDataRoutes(mux)
-	mux.HandleFunc("GET "+web.CardNamesPath, s.cardNames)
-	s.botRoutes(mux)
-
 	// Every other path gets the 404 page: the home page with a notice.
 	mux.Handle("GET /", s.notFound())
 
 	// Headers is the outer wrap, so the redirects get the headers too.
-	h := httpx.Headers(httpx.TrimSlash(codexHosts(mux)), httpx.WithFunc("X-Robots-Tag", robotsTag))
+	h := httpx.Headers(httpx.TrimSlash(toCodex(mux)), httpx.WithFunc("X-Robots-Tag", robotsTag))
 
 	return ratelimit.Wrap(compress.Wrap(h, compress.Default))
 }
 
-// robotsTag is the X-Robots-Tag of a request: the shared policy. A glossary
-// search (?q=) is not indexed. Its canonical URL is the glossary.
+// robotsTag is the X-Robots-Tag of a request: the shared policy.
 func robotsTag(r *http.Request) string { return robots.Tag(r) }
 
 // movedChapters sends the old address of a renamed chapter to the new one.
@@ -261,10 +163,9 @@ func (s *Server) view(r *http.Request, title, description, section string) web.P
 		Path:        r.URL.Path,
 		Section:     section,
 		Feedback:    s.feedback.Enabled(),
-		Codex:       codexPath(r.URL.Path),
 	}
 	// Each page under the home page has the breadcrumbs from the home page.
-	if title != "" && !v.Codex {
+	if title != "" {
 		v.Head = web.Breadcrumbs(title, r.URL.Path)
 	}
 
@@ -272,8 +173,8 @@ func (s *Server) view(r *http.Request, title, description, section string) web.P
 }
 
 // sitemapURLs lists the pages for search engines: the home page, each guide
-// chapter and the other learn pages. The glossary is on Codex. The content
-// has no dates, so no URL has a lastmod.
+// chapter and the other learn pages. The content has no dates, so no URL
+// has a lastmod.
 func (s *Server) sitemapURLs() []sitemap.URL {
 	urls := make([]sitemap.URL, 0, len(s.content.Chapters)+2)
 	urls = append(urls, sitemap.URL{Loc: web.Canonical("/")})
@@ -287,14 +188,6 @@ func (s *Server) sitemapURLs() []sitemap.URL {
 		sitemap.URL{Loc: web.Canonical("/local")},
 		sitemap.URL{Loc: web.Canonical("/reference")},
 	)
-
-	// The document pages need the database. A share path is the same page,
-	// so only the document page is listed.
-	if s.docs != nil {
-		for _, d := range rulings.Documents {
-			urls = append(urls, sitemap.URL{Loc: web.Canonical(web.DocPagePath(d.ID))})
-		}
-	}
 
 	return urls
 }
@@ -321,17 +214,6 @@ func (s *Server) chapter(w http.ResponseWriter, r *http.Request) {
 	v := s.view(r, ch.Title, ch.Description, "learn")
 	v.OGPath = web.ChapterOGPath(ch.Slug)
 	s.render(w, r, web.ChapterPage(v, s.current().chapters, i))
-}
-
-func (s *Server) glossary(w http.ResponseWriter, r *http.Request) {
-	v := s.view(r, web.RulesSearch, web.GlossaryDescription, "glossary")
-	v.Query = strings.TrimSpace(r.URL.Query().Get("q"))
-
-	// The glossary is the root of Codex, with the Codex header.
-	v.Codex, v.Path, v.Head = true, "/", nil
-
-	p := s.current()
-	s.render(w, r, web.GlossaryPage(v, p.entries, web.KindCounts(p.entries)))
 }
 
 func (s *Server) reference(w http.ResponseWriter, r *http.Request) {
@@ -362,13 +244,8 @@ type Cards interface {
 // pages is the content with its <kf-*> tags expanded for one dataset
 // version.
 type pages struct {
-	version string
-	// glossary is the glossary that the entries come from.
-	glossary *builtGlossary
-	// timing is the timing chart that the entries come from.
-	timing    *docState
+	version   string
 	chapters  []content.Chapter
-	entries   []content.Entry
 	reference template.HTML
 }
 
@@ -386,26 +263,13 @@ func (s *Server) current() *pages {
 		version = snap.Version
 	}
 
-	g := s.built.Load()
-	t := s.timing.Load()
-
-	if p := s.pages.Load(); p != nil && p.version == version && p.glossary == g && p.timing == t {
+	if p := s.pages.Load(); p != nil && p.version == version {
 		return p
 	}
 
-	entries := s.content.Entries
-	if g != nil {
-		entries = withRulebookTiming(g.entries, s.content)
-	}
-
-	entries = withDocEntries(entries, t)
-
 	p := &pages{
 		version:   version,
-		glossary:  g,
-		timing:    t,
 		chapters:  slices.Clone(s.content.Chapters),
-		entries:   slices.Clone(entries),
 		reference: web.Expand(s.content.Reference, snap),
 	}
 
@@ -413,142 +277,7 @@ func (s *Server) current() *pages {
 		p.chapters[i].HTML = web.Expand(p.chapters[i].HTML, snap)
 	}
 
-	for i := range p.entries {
-		p.entries[i].HTML = web.Expand(p.entries[i].HTML, snap)
-	}
-
 	s.pages.Store(p)
 
 	return p
-}
-
-// builtGlossary is one build of the glossary from the published rulings.
-type builtGlossary struct {
-	entries []content.Entry
-	// records are the records of the glossary titles (content.Records).
-	records map[string]content.Record
-	// anchors are the entries of the rulings.
-	anchors map[string]web.EntryRef
-	// sum is the hash of the rulings that it is built from.
-	sum [sha256.Size]byte
-}
-
-// SetRulings builds the glossary from the published rulings. Until the
-// rulings have the glossary rules, the glossary is the embedded rulebook.
-func (s *Server) SetRulings(list []rulings.Ruling) {
-	b, err := json.Marshal(list)
-	if err != nil {
-		s.log.Error("hash the rulings", "error", err)
-
-		return
-	}
-
-	sum := sha256.Sum256(b)
-	if g := s.built.Load(); g != nil && g.sum == sum {
-		return
-	}
-
-	var cards content.Cards
-
-	if s.cards != nil {
-		if snap := s.cards.Current(); snap != nil {
-			cards.Card = func(id string) (string, string, bool) {
-				c, ok := snap.Card(id)
-				if !ok {
-					return "", "", false
-				}
-
-				return c.Title, c.Image(""), true
-			}
-			// One map, so that the links of each entry do not scan
-			// every card.
-			byTitle := map[string]string{}
-
-			for id, t := range snap.Titles() {
-				k := strings.ToLower(t)
-				if old, ok := byTitle[k]; !ok || id < old {
-					byTitle[k] = id
-				}
-			}
-
-			cards.ID = func(title string) string {
-				return byTitle[strings.ToLower(strings.TrimSpace(title))]
-			}
-			cards.House = func(id string) string {
-				if c, ok := snap.Card(id); ok {
-					return c.House
-				}
-
-				return ""
-			}
-		}
-	}
-
-	entries, err := content.FromRulings(list, cards)
-	if err != nil {
-		s.log.Error("build the glossary", "error", err)
-
-		return
-	}
-
-	if entries == nil {
-		return
-	}
-
-	anchors := map[string]web.EntryRef{}
-
-	for i := range entries {
-		for _, id := range entries[i].Rulings {
-			anchors[id] = web.EntryRef{ID: entries[i].ID, Title: entries[i].Title}
-		}
-	}
-
-	s.built.Store(&builtGlossary{
-		entries: entries, records: content.Records(list), anchors: anchors, sum: sum,
-	})
-	s.log.Info("built the glossary from the rulings", "entries", len(entries))
-}
-
-// names finds the cards of a ruling in snap, and the published records of
-// the glossary titles that its sources link.
-func (s *Server) names(snap *cards.Snapshot) web.Names {
-	n := web.Names{Cards: snap}
-
-	if g := s.built.Load(); g != nil && len(g.records) > 0 {
-		n.Record = func(title string) (content.Record, bool) {
-			rec, ok := g.records[rulings.NormTitle(title)]
-
-			return rec, ok
-		}
-		n.Entry = func(id string) web.EntryRef { return g.anchors[id] }
-	}
-
-	return n
-}
-
-// withRulebookTiming puts the timing chart of the rulebook in the place of
-// the one from Archon Arcana: the rulebook is its source.
-func withRulebookTiming(entries []content.Entry, c *content.Content) []content.Entry {
-	rb, ok := c.Entry("timing-chart")
-	if !ok {
-		return entries
-	}
-
-	out := make([]content.Entry, 0, len(entries))
-	placed := false
-
-	for _, e := range entries {
-		if e.Kind != content.KindTiming {
-			out = append(out, e)
-		} else if !placed {
-			out = append(out, rb)
-			placed = true
-		}
-	}
-
-	if !placed {
-		out = append(out, rb)
-	}
-
-	return out
 }

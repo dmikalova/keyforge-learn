@@ -1,5 +1,5 @@
-// Command keyforge-learn serves the KeyForge learn-to-play guide and the
-// searchable rules glossary at learn.keyforge.cards.
+// Command keyforge-learn serves the KeyForge learn-to-play guide at
+// learn.keyforge.cards. The rules glossary is on Codex (keyforge-codex).
 package main
 
 import (
@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
@@ -18,9 +17,7 @@ import (
 
 	"github.com/dmikalova/keyforge-learn/internal/cards"
 	"github.com/dmikalova/keyforge-learn/internal/content"
-	"github.com/dmikalova/keyforge-learn/internal/feed"
 	"github.com/dmikalova/keyforge-learn/internal/groups"
-	"github.com/dmikalova/keyforge-learn/internal/rulings"
 	"github.com/dmikalova/keyforge-learn/internal/server"
 )
 
@@ -29,9 +26,6 @@ const (
 	shutdownTimeout   = 20 * time.Second
 	defaultPort       = "8080"
 	datasetTimeout    = 60 * time.Second
-	// feedPeriod is how often the rulings feed checks for a change that no
-	// request of this instance made, such as an import or another instance.
-	feedPeriod = 10 * time.Minute
 )
 
 func main() {
@@ -104,75 +98,14 @@ func run() error {
 
 	go groupList.Run(ctx)
 
-	// The rulings review reads Postgres. Without a database URL the review
-	// answers 503 and the rest of the site works.
-	var (
-		store server.Rulings
-		docs  server.Documents
-		agent server.Agentics
-		pub   *feed.Publisher
-	)
-
-	sec, err := readSecrets(feedback.DefaultSecretsPath)
-	if err != nil {
-		return err
-	}
-
-	if sec.DatabaseURL != "" {
-		rs, err := rulings.Open(ctx, sec.DatabaseURL)
-		if err != nil {
-			return err
-		}
-		defer rs.Close()
-
-		rs.WithCardTitles(func(id string) string {
-			if c, ok := loader.Current().Card(id); ok {
-				return c.Title
-			}
-
-			return ""
-		})
-
-		// The other keyforge.cards sites read the published rulings from
-		// the public bucket. Without a bucket, as in local work, the feed
-		// file is off, but the publisher still builds the glossary.
-		var sink feed.Sink
-		if bucket := os.Getenv("RULINGS_FEED_BUCKET"); bucket != "" {
-			sink = feed.GCS{Bucket: bucket}
-		}
-
-		pub = feed.NewPublisher(rs, sink, feedPeriod, log).
-			WithTitles(func() map[string]string { return loader.Current().Titles() })
-		store = server.NotifyChanges(rs, pub.Kick)
-		docs = rs
-		agent = rs
-	} else {
-		log.Warn("no database URL: the rulings review is off")
-	}
-
 	site := server.New(server.Options{
 		Content:     c,
 		Cards:       loader,
 		Feedback:    server.Feedback(webhook, log),
 		Groups:      groupList,
-		Rulings:     store,
-		Documents:   docs,
-		AAWiki:      server.NewAAWiki(sec.AAUser, sec.AAPassword),
-		Agentics:    agent,
-		BotSecret:   sec.BotSecret,
-		LoginSecret: sec.LoginSecret,
-		AccountData: server.AccountDataVerifier(accountDataCallers()),
 		Submissions: server.Submissions(webhook, log),
 		Logger:      log,
 	})
-
-	if pub != nil {
-		go pub.WithListener(site.SetRulings).Run(ctx)
-	}
-
-	if docs != nil {
-		go refreshDocuments(ctx, site)
-	}
 
 	srv := &http.Server{
 		Addr:              ":" + port,
@@ -183,7 +116,7 @@ func run() error {
 	errs := make(chan error, 1)
 
 	go func() {
-		log.Info("listening", "port", port, "entries", len(c.Entries), "chapters", len(c.Chapters))
+		log.Info("listening", "port", port, "chapters", len(c.Chapters))
 
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errs <- err
@@ -205,32 +138,4 @@ func run() error {
 	}
 
 	return nil
-}
-
-// accountDataCallersEnv lists the service account emails that may call the
-// account data endpoints: the login service. Empty turns every call away.
-const accountDataCallersEnv = "ACCOUNT_DATA_CALLERS"
-
-func accountDataCallers() []string {
-	return strings.FieldsFunc(strings.ToLower(os.Getenv(accountDataCallersEnv)),
-		func(r rune) bool { return r == ',' || r == ' ' })
-}
-
-// docPeriod is how often an instance reads the published documents, so that
-// a publish on another instance shows within it.
-const docPeriod = time.Minute
-
-func refreshDocuments(ctx context.Context, site *server.Server) {
-	t := time.NewTicker(docPeriod)
-	defer t.Stop()
-
-	for {
-		site.RefreshDocuments(ctx)
-
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-	}
 }

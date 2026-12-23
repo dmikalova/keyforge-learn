@@ -1,6 +1,6 @@
 // Command uicheck drives learn.keyforge.cards in headless Chrome and checks
 // the parts that the Go tests do not reach: the page frame, the layout at a
-// desk width and a phone width, the glossary search, the guide progress and
+// desk width and a phone width, the header search, the guide progress and
 // the tap targets. Run it with `mage ui:check`, which starts a local server.
 //
 // It is its own module, so the site's module does not depend on chromedp.
@@ -117,10 +117,6 @@ func run(base, out string, w width) bool {
 	c.header()
 	c.slashKey()
 	c.headerSearch()
-	c.glossarySearch()
-	c.emptySearch()
-	c.entryLinks()
-	c.kindChips()
 	c.progress()
 	c.confirmAsk()
 	c.themeDialog()
@@ -254,15 +250,6 @@ func (c *checker) key(k string) {
 	c.wait(300 * time.Millisecond)
 }
 
-// typeSearch types words into the focused search field, as a reader does.
-func (c *checker) typeSearch(q string) {
-	c.eval(fmt.Sprintf(
-		`(() => { const i = document.getElementById('q'); i.value = %q; i.dispatchEvent(new Event('input', {bubbles: true})); return '' })()`,
-		q,
-	))
-	c.wait(500 * time.Millisecond)
-}
-
 // noSideScroll checks that the page is not wider than the screen.
 func (c *checker) noSideScroll(label string) {
 	got := c.eval(
@@ -273,8 +260,7 @@ func (c *checker) noSideScroll(label string) {
 }
 
 // pagesRender checks that each page shows its real content: the chapter
-// list, the text of each chapter with its images, and the glossary
-// entries. It takes a screenshot of the whole page.
+// list and the text of each chapter with its images. It takes a screenshot of the whole page.
 func (c *checker) pagesRender() {
 	c.open("/")
 	got := c.eval(
@@ -293,17 +279,11 @@ func (c *checker) pagesRender() {
 		c.noSideScroll("chapter " + slug)
 		c.fullShot(fmt.Sprintf("chapter-%d-%s", i+1, slug))
 	}
-
-	c.open("/glossary")
-	n := c.eval(`String(document.querySelectorAll('#entries .entry:not([hidden])').length)`)
-	c.expect("glossary shows its entries", atoi(n) > 100, n)
-	c.noSideScroll("glossary")
-	c.shot("glossary")
 }
 
 // slashKey checks that / goes to the rules search on each page type.
 func (c *checker) slashKey() {
-	for _, p := range []string{"/", "/learn/setup", "/glossary"} {
+	for _, p := range []string{"/", "/learn/setup"} {
 		c.open(p)
 		c.eval(`(() => { document.activeElement?.blur(); return '' })()`)
 		c.key("/")
@@ -315,105 +295,14 @@ func (c *checker) slashKey() {
 }
 
 // headerSearch checks that the header search of a chapter sends the words
-// to the glossary.
+// to the glossary on Codex.
 func (c *checker) headerSearch() {
 	c.open("/learn/setup")
-	c.eval(
-		`(() => { const i = document.querySelector('[data-mk-search]'); i.value = 'elusive'; i.form.requestSubmit(); return '' })()`,
-	)
-	c.waitFor("the search loads the glossary", `location.pathname === '/glossary'`)
-	c.wait(700 * time.Millisecond)
 	got := c.eval(
-		`location.search + ' ' + document.getElementById('q').value + ' ' + ([...document.querySelectorAll('#entries .entry:not([hidden])')].sort((a, b) => a.style.order - b.style.order)[0]?.dataset.title || '')`,
+		`(() => { const i = document.querySelector('#mk-header [data-mk-search]'); return i.form.action + ' ' + i.form.method + ' ' + i.name })()`,
 	)
-	c.expect("the header search finds Elusive", got == "?q=elusive elusive Elusive", got)
-}
-
-// glossarySearch checks the live search: the best entry first and open,
-// the query in the URL, and Esc to clear it.
-func (c *checker) glossarySearch() {
-	c.open("/glossary")
-	c.typeSearch("taunt")
-	got := c.eval(
-		`(() => { const shown = [...document.querySelectorAll('#entries .entry:not([hidden])')].sort((a, b) => a.style.order - b.style.order); return (shown[0]?.dataset.title || 'none') + ' ' + shown[0]?.open + ' ' + location.search })()`,
-	)
-	c.expect("a search puts the best entry first, open, and in the URL",
-		got == "Taunt true ?q=taunt", got)
-	c.shot("glossary-taunt")
-
-	c.typeSearch("destoryed")
-	got = c.eval(
-		`(() => { const top = [...document.querySelectorAll('#entries .entry:not([hidden])')].sort((a, b) => a.style.order - b.style.order).slice(0, 3).map(e => e.dataset.title); return top.some(t => /destroy/i.test(t)) ? 'found' : 'missing: ' + top.join(', ') })()`,
-	)
-	c.expect("a typo still finds the entry", strings.HasPrefix(got, "found"), got)
-
-	c.typeSearch("ward")
-	got = c.eval(
-		`[...document.querySelectorAll('#entries .entry:not([hidden])')].map(e => e.dataset.title).filter(t => /^(Horseman of War|Into the Warp)$/.test(t)).join(', ') || 'none'`,
-	)
-	c.expect("a known word finds no near words", got == "none", got)
-
-	c.eval(
-		`(() => { const i = document.getElementById('q'); i.focus(); i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); return '' })()`,
-	)
-	c.wait(400 * time.Millisecond)
-	got = c.eval(
-		`document.getElementById('q').value + '|' + (document.activeElement?.id || '') + '|' + location.search`,
-	)
-	c.expect("Esc clears the search and keeps the focus", got == "|q|", got)
-}
-
-// emptySearch checks the message of a search that finds nothing.
-func (c *checker) emptySearch() {
-	c.open("/glossary?q=zzqqxxwv")
-	got := c.eval(
-		`(() => { const e = document.getElementById('empty'); return (e.hidden ? 'hidden' : 'shown') + ' ' + document.querySelectorAll('#entries .entry:not([hidden])').length })()`,
-	)
-	c.expect("a search with no match shows the empty message", got == "shown 0", got)
-
-	// The ask button opens the feedback form with the search. It is there
-	// only when the site has the feedback form.
-	if c.eval(`String(document.getElementById('ask') !== null)`) == "true" {
-		c.jsClick("#ask")
-		got = c.eval(
-			`document.getElementById('mk-feedback').open + ' ' + document.getElementById('feedback-text').value.includes('zzqqxxwv')`,
-		)
-		c.expect("ask opens the feedback form with the search", got == "true true", got)
-		c.eval(`(() => { document.getElementById('mk-feedback').close(); return '' })()`)
-	}
-
-	c.shot("glossary-empty")
-}
-
-// entryLinks checks that the links in the glossary entries are tap targets
-// of 24px or more, as WCAG 2.5.8 asks.
-func (c *checker) entryLinks() {
-	c.open("/glossary")
-	got := c.eval(
-		`(() => { for (const d of document.querySelectorAll('#entries .entry')) d.open = true; const small = [...document.querySelectorAll('#entries .entry .body a')].map(a => [a, Math.min(...[...a.getClientRects()].map(r => r.height))]).filter(([a, h]) => h > 0 && h < 24); return small.length ? small.length + ' small, such as ' + small[0][0].textContent.trim() + ' ' + small[0][1].toFixed(1) + 'px' : 'all 24px or more' })()`,
-	)
-	c.expect("glossary links are 24px tall or more", got == "all 24px or more", got)
-}
-
-// kindChips checks that a kind chip above the list and the kind chip of an
-// entry both show only the entries of that kind.
-func (c *checker) kindChips() {
-	c.open("/glossary")
-	only := `(() => { const k = document.querySelector('.kinds [data-kind]:not([data-kind=""])').dataset.kind; ` +
-		`%s; const shown = [...document.querySelectorAll('#entries .entry')].filter(e => !e.hidden); ` +
-		`return shown.length > 0 && shown.every(e => e.dataset.kind === k) ? 'only ' + k : shown.length + ' shown, kinds ' + [...new Set(shown.map(e => e.dataset.kind))].join(', ') })()`
-	got := c.eval(
-		fmt.Sprintf(only, `document.querySelector('.kinds [data-kind="' + k + '"]').click()`),
-	)
-	c.expect("a kind chip shows only its kind", strings.HasPrefix(got, "only "), got)
-	c.open("/glossary")
-	got = c.eval(
-		fmt.Sprintf(
-			only,
-			`document.querySelector('#entries [data-kind-filter="' + k + '"]').click()`,
-		),
-	)
-	c.expect("the kind chip of an entry shows only its kind", strings.HasPrefix(got, "only "), got)
+	c.expect("the header search goes to the Codex glossary",
+		got == "https://codex.keyforge.cards/ get q", got)
 }
 
 // progress checks the chapter gems: a chapter is done when the reader sees
@@ -465,19 +354,6 @@ func (c *checker) progress() {
 	c.expect("the lit gem of chapter 2 is gem 2 in color", got == "true none", got)
 	c.shot("home-progress")
 	c.eval(`(() => { localStorage.removeItem('learn.done'); return '' })()`)
-}
-
-func atoi(s string) int {
-	n := 0
-	for _, r := range s {
-		if r < '0' || r > '9' {
-			return n
-		}
-
-		n = n*10 + int(r-'0')
-	}
-
-	return n
 }
 
 // noLiveRequests fails the run for each live request that the guard

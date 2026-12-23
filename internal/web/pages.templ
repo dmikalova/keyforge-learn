@@ -3,9 +3,7 @@ package web
 import (
 	"html/template"
 	"strconv"
-	"strings"
 
-	"github.com/dmikalova/mklv-ui/icons"
 
 	"github.com/dmikalova/keyforge-learn/internal/content"
 )
@@ -20,7 +18,7 @@ templ HomePage(v PageView, chapters []content.Chapter) {
 			<p class="lede">Learn enough to play your first game with a friend in about ten minutes. Then search the rules whenever a card surprises you.</p>
 			<div class="hero-actions">
 				<a class="mk-button mk-primary" href={ templ.SafeURL("/learn/" + chapters[0].Slug) }>Start the guide</a>
-				<a class="mk-button" href="/glossary">Search the rules</a>
+				<a class="mk-button" href={ templ.SafeURL(GlossaryURL) }>Search the rules</a>
 			</div>
 		</section>
 		<section class="chapters" aria-label="Chapters">
@@ -75,7 +73,7 @@ templ ChapterPage(v PageView, chapters []content.Chapter, i int) {
 					if i+1 < len(chapters) {
 						<a class="mk-button mk-primary" rel="next" href={ templ.SafeURL("/learn/" + chapters[i+1].Slug) }>{ chapters[i+1].Title } →</a>
 					} else {
-						<a class="mk-button mk-primary" href="/glossary">Search the rules →</a>
+						<a class="mk-button mk-primary" href={ templ.SafeURL(GlossaryURL) }>Search the rules →</a>
 					}
 				</nav>
 			</article>
@@ -95,99 +93,5 @@ templ ReferencePage(v PageView, html template.HTML) {
 			</div>
 			<p class="reference-foot">learn.keyforge.cards · Our own summary. The official rules win.</p>
 		</article>
-	}
-}
-
-// GlossaryPage lists every glossary entry. learn.js filters and ranks them
-// as the player types.
-templ GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) {
-	@page(v) {
-		<div class="glossary">
-			<div class="search-bar">
-				<h1><label for="q">{ RulesSearch }</label></h1>
-				<p class="lede">
-					Every KeyForge rule, FAQ, ruling and commentary, from the <a href="https://keyforging.com/mrb" rel="noopener" target="_blank">Master Rulebook (MRB)<span class="mk-ext" aria-hidden="true"></span><span class="mk-sr"> (opens in a new tab)</span></a> and beyond.
-				</p>
-				<div class="search-sticky">
-				<form class="rules-search page-search" action="/" method="get" role="search">
-					@icons.Search(icons.Size(18))
-					<input
-						id="q"
-						name="q"
-						type="search"
-						value={ v.Query }
-						placeholder="Elusive, Ward, Little Rapscal…"
-						autocomplete="off"
-						autofocus
-						enterkeyhint="search"
-						aria-controls="entries"
-						data-mk-search
-					/>
-				</form>
-				<div class="kinds" role="group" aria-label="Show the kind">
-					<button type="button" data-kind="" class="mk-chip" aria-pressed="true" title="Every record but the card FAQ. A search finds those too.">All <span class="mk-n">{ strconv.Itoa(BrowseCount(kinds)) }</span></button>
-					for _, k := range kinds {
-						<button type="button" data-kind={ k.Kind } class={ "mk-chip", "kind-chip", kindClass(k.Kind) } aria-pressed="false" title={ content.KindMeaning(k.Kind) }>{ k.Kind } <span class="mk-n">{ strconv.Itoa(k.Count) }</span></button>
-					}
-				</div>
-				<p id="count" class="mk-sr" role="status" aria-live="polite">{ strconv.Itoa(BrowseCount(kinds)) } records</p>
-				</div>
-			</div>
-			if v.Query != "" {
-				// learn.js ranks the entries for the query in the URL, then
-				// shows the list. So the list does not move after the first
-				// paint. Without scripts the list shows at once.
-				<noscript><style>.entries.pending { visibility: visible; }</style></noscript>
-			}
-			<div id="entries" class={ "entries", templ.KV("pending", v.Query != "") }>
-				for _, e := range entries {
-					<details id={ e.ID } class="entry mk-fold" data-kind={ e.Kind } data-title={ e.Title } data-alias={ e.Aliases } data-ids={ strings.Join(e.AltIDs, " ") }>
-						<summary>
-							<span class="title">{ e.Title }</span>
-							<span class="entry-actions">
-								<button type="button" class={ "mk-chip", "kind-chip", kindClass(e.Kind) } data-kind-filter={ e.Kind } title={ "Show only " + e.Kind }>{ e.Kind }</button>
-								<a class="mk-icon-btn mk-small" href={ templ.SafeURL("#" + e.ID) } data-entry-link title="Copy the link to this record" aria-label={ "Copy the link to " + e.Title }>
-									@icons.Link(icons.Size(16))
-								</a>
-								if len(e.Rulings) > 0 {
-									<a class="mk-icon-btn mk-small" href={ templ.SafeURL(RulingURL(e.Rulings[0])) } title="Open in the manager" aria-label={ "Open " + e.Title + " in the manager" } hidden data-mk-role={ managerRoles }>
-										@icons.Edit(icons.Size(16))
-									</a>
-								}
-							</span>
-						</summary>
-						<div class={ "body prose", templ.KV("doc-body", e.Kind == content.KindTiming) }>
-							if e.Kind == content.KindOpen {
-								<p class="mk-notice mk-warn open-notice" role="note"><strong>Open question.</strong> The rulebook does not resolve this game state, and there is more than one reasonable way to read it. Agree on one with your opponent or ask the judge of your event.</p>
-							}
-							@templ.Raw(string(e.HTML))
-							@entryCards(e.Cards)
-						</div>
-					</details>
-				}
-			</div>
-			<p id="empty" class="empty" hidden>
-				if v.Feedback {
-					No match. Try one word, such as a keyword or a card name, or <button type="button" id="ask" class="link">tell us what you were looking for</button>.
-				} else {
-					No match. Try one word, such as a keyword or a card name.
-				}
-			</p>
-		</div>
-	}
-}
-
-// entryCards are the images of the cards of a glossary entry. Each shows
-// its card view on a hover and opens it on a tap.
-templ entryCards(cs []content.EntryCard) {
-	if len(cs) > 0 {
-		<div class="ruling-card-images entry-cards">
-			for _, c := range cs {
-				{{ v := CardRef{ID: c.ID, Title: c.Title, Image: c.Image}.View() }}
-				<a href={ templ.SafeURL(content.SearchHref(c.Title)) } title={ c.Title } { v.peekAttrs()... }>
-					<img src={ c.Image } alt={ c.Title } loading="lazy" width="120" height="168"/>
-				</a>
-			}
-		</div>
 	}
 }

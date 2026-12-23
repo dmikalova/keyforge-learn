@@ -182,7 +182,7 @@ func (c *checker) modes() {
 		c.clearCookies()
 		c.scheme(mode)
 
-		for _, p := range []string{"/", "/learn/your-turn", "/glossary?q=elusive"} {
+		for _, p := range []string{"/", "/learn/your-turn", "/reference"} {
 			c.open(p)
 			got := c.eval(`document.documentElement.dataset.mode`)
 			c.expect(fmt.Sprintf("system %s mode on %s", mode, p), got == mode, got)
@@ -202,8 +202,8 @@ func (c *checker) modes() {
 		c.shot("home-" + mode)
 		c.open("/learn/your-turn")
 		c.fullShot("your-turn-" + mode)
-		c.open("/glossary?q=elusive")
-		c.shot("glossary-" + mode)
+		c.open("/reference")
+		c.shot("reference-" + mode)
 	}
 
 	c.scheme("dark")
@@ -248,11 +248,11 @@ func (c *checker) notFound() {
 // scrolledHeader checks that the phone header keeps its two lines after a
 // scroll down, and that it stays at the top.
 func (c *checker) scrolledHeader() {
-	c.open("/glossary")
+	c.open("/learn/using-cards")
 	c.eval(`(() => { window.scrollTo(0, 900); return '' })()`)
 	c.wait(400 * time.Millisecond)
 	got := c.eval(
-		`(() => { const b = document.querySelector('.mk-brand'); const q = document.getElementById('q').getBoundingClientRect(); const m = document.getElementById('mk-menu-button').getBoundingClientRect(); const h = document.getElementById('mk-header').getBoundingClientRect(); return (b.offsetParent === null ? 'hidden' : 'shown') + ' ' + (Math.abs((q.top + q.bottom) / 2 - (m.top + m.bottom) / 2) < 6 ? 'inline' : 'apart') + ' ' + (Math.abs(h.top) < 1 ? 'top' : 'moved ' + h.top) + ' ' + (q.width >= 120 ? 'wide' : 'narrow ' + q.width) })()`,
+		`(() => { const b = document.querySelector('.mk-brand'); const q = document.querySelector('#mk-header [data-mk-search]').getBoundingClientRect(); const m = document.getElementById('mk-menu-button').getBoundingClientRect(); const h = document.getElementById('mk-header').getBoundingClientRect(); return (b.offsetParent === null ? 'hidden' : 'shown') + ' ' + (Math.abs((q.top + q.bottom) / 2 - (m.top + m.bottom) / 2) < 6 ? 'inline' : 'apart') + ' ' + (Math.abs(h.top) < 1 ? 'top' : 'moved ' + h.top) + ' ' + (q.width >= 120 ? 'wide' : 'narrow ' + q.width) })()`,
 	)
 	c.expect(
 		"scrolled phone header keeps its two lines at the top",

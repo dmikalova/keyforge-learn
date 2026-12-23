@@ -179,6 +179,6 @@ Damage stays. Armor comes back each turn.
   Reap: ability.
 - Discard the cards you cannot use. You draw new ones in step 5.
 - Do not forget the bonus icons, or to flip your key.
-- Look up a card word in the [glossary](/glossary).
+- Look up a card word in the [glossary](https://codex.keyforge.cards/).
 
 </section>

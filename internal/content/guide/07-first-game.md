@@ -48,7 +48,7 @@ Some cards change the key cost from 6. For the table, print the one-page
 - Do not save a card for the perfect turn. If it helps now, play it now.
 - Play one card at a time. Say what it does, and finish it before you play
   the next card.
-- When you do not know a word, search the [glossary](/glossary). It has the
+- When you do not know a word, search the [glossary](https://codex.keyforge.cards/). It has the
   whole Master Rulebook glossary and FAQ, searchable as you type.
 
 ## Teach a friend

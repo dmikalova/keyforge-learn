@@ -60,7 +60,7 @@ An ability starts with a word that tells you **when** it happens:
 
 **Bold words** in the text, such as **Taunt** or **Elusive**, are
 **keywords**. The next chapter covers the common ones. Any card text you do not
-know is in the [glossary](/glossary).
+know is in the [glossary](https://codex.keyforge.cards/).
 
 ## Four rules for all card text
 

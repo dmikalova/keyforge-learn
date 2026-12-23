@@ -1,7 +1,6 @@
 package web
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -9,8 +8,6 @@ import (
 	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/mklv-ui/icons"
 	"github.com/dmikalova/mklv-ui/layout"
-
-	"github.com/dmikalova/keyforge-learn/internal/content"
 )
 
 // PageView is what every page adds to the frame.
@@ -23,10 +20,8 @@ type PageView struct {
 	// Path.
 	Path string
 	// Section marks the current part of the site in the header: "learn" or
-	// "glossary".
+	// "local".
 	Section string
-	// Query is the glossary search from the URL.
-	Query string
 	// Feedback shows the feedback form.
 	Feedback bool
 	// Head is more content for the head, such as JSON-LD.
@@ -37,18 +32,18 @@ type PageView struct {
 	// NoOGImage leaves the image out of the link preview, so that a chat
 	// shows the text of the page as a compact card.
 	NoOGImage bool
-	// Codex is a page of Codex, the rulings manager: its own header, with
-	// no guide links.
-	Codex bool
 }
 
 // Origin is the scheme and host of the production site. A canonical URL
 // always uses it, never the request host: a Cloud Run host must not leak.
 const Origin = "https://learn.keyforge.cards"
 
-// CodexOrigin is the origin of Codex, the rulings manager. The learn service
-// serves it too, by the host.
+// CodexOrigin is the origin of Codex: the rules glossary and the rulings
+// manager (keyforge-codex).
 const CodexOrigin = "https://codex.keyforge.cards"
+
+// GlossaryURL is the rules glossary at the root of Codex.
+const GlossaryURL = CodexOrigin + "/"
 
 // Canonical returns the canonical URL of a routed path. No query parameter
 // picks the content of a page, so the URL has no query.
@@ -63,10 +58,6 @@ const (
 	HomeDescription = "Learn to play KeyForge in about ten minutes with a short " +
 		"illustrated guide. Then search the Master Rulebook, the FAQ and quick " +
 		"answers as you play."
-	// GlossaryDescription is the description of the glossary.
-	GlossaryDescription = "Search every KeyForge rule, keyword, timing step and " +
-		"FAQ of the Master Rulebook. The search finds the answer as you type, " +
-		"also with a typo."
 	// ReferenceDescription is the description of the quick reference.
 	ReferenceDescription = "A one-page KeyForge quick reference to print: set " +
 		"up, the turn steps, card types, fighting, keywords, bonus icons, " +
@@ -74,24 +65,8 @@ const (
 )
 
 // frame returns the part of the page shell that the page gives: the title,
-// the canonical path, the link preview and the header middle. A Codex page
-// has the Codex header and no guide links.
+// the canonical path, the link preview and the header middle.
 func frame(v PageView) layout.Page {
-	if v.Codex {
-		p := layout.Page{
-			Title: v.Title, Description: v.Description, Path: v.Path, Wide: true,
-		}
-		if v.Section == "glossary" {
-			p.Actions = []layout.Action{manageAction}
-		}
-
-		if strings.HasPrefix(v.Path, ManagePath) {
-			p.Crumb = "Manage"
-		}
-
-		return p
-	}
-
 	return layout.Page{
 		Title:       v.Title,
 		Description: v.Description,
@@ -103,9 +78,6 @@ func frame(v PageView) layout.Page {
 		Actions:     []layout.Action{rulingsAction},
 	}
 }
-
-// RulesSearch is the title of the glossary, the public page of Codex.
-const RulesSearch = "KeyForge rules search"
 
 // RulingsManager is the name of the rulings manager in the menu of learn.
 const RulingsManager = "Codex"
@@ -123,20 +95,9 @@ var rulingsAction = layout.Action{
 	ItemID:   "mk-rulings",
 	Label:    RulingsManager,
 	Icon:     icons.Document(icons.Size(18)),
-	Href:     CodexOrigin + OverviewPath,
+	Href:     CodexOrigin + "/manage",
 	MenuOnly: true,
 	Attrs:    templ.Attributes{"hidden": true, "data-mk-role": managerRoles},
-}
-
-// manageAction is the Manage button of the Codex glossary, at the top right.
-var manageAction = layout.Action{
-	ID:    "mk-manage",
-	Label: "Manage",
-	Title: "Open the Codex manager",
-	Icon:  icons.Gear(icons.Size(18)),
-	Href:  OverviewPath,
-	Text:  true,
-	Attrs: templ.Attributes{"hidden": true, "data-mk-role": managerRoles},
 }
 
 // Breadcrumbs returns the BreadcrumbList JSON-LD of a chapter: the home
@@ -157,61 +118,6 @@ func HomeJSONLD() templ.Component {
 		HomeDescription,
 		GlossaryURL+"?q={search_term_string}",
 	))
-}
-
-// KindCount is one filter chip of the glossary.
-type KindCount struct {
-	Kind  string
-	Count int
-}
-
-// KindCounts counts the entries of each kind, in a fixed order.
-func KindCounts(entries []content.Entry) []KindCount {
-	order := []string{
-		content.KindQuick,
-		content.KindRule,
-		content.KindErrata,
-		content.KindFAQ,
-		content.KindCardFAQ,
-		content.KindFFG,
-		content.KindCommentary,
-		content.KindOpen,
-		content.KindTiming,
-	}
-	n := map[string]int{}
-
-	for _, e := range entries {
-		n[e.Kind]++
-	}
-
-	out := make([]KindCount, 0, len(order))
-
-	for _, k := range order {
-		if n[k] > 0 {
-			out = append(out, KindCount{Kind: k, Count: n[k]})
-		}
-	}
-
-	return out
-}
-
-// BrowseCount is the number of entries that the glossary shows before a
-// search: every kind but the Card FAQ, which shows on a search or its chip.
-func BrowseCount(kinds []KindCount) int {
-	n := 0
-
-	for _, k := range kinds {
-		if k.Kind != content.KindCardFAQ {
-			n += k.Count
-		}
-	}
-
-	return n
-}
-
-// kindClass is the CSS class of a kind tag.
-func kindClass(kind string) string {
-	return "tag-" + strings.ReplaceAll(strings.ToLower(kind), " ", "-")
 }
 
 // ariaCurrent is the aria-current value of a navigation link.
@@ -256,14 +162,3 @@ func pageOG(v PageView) layout.OG {
 
 // ChapterOGPath is the path of the link preview of a chapter.
 func ChapterOGPath(slug string) string { return "/og/c/" + slug + ".jpg" }
-
-// sectionTag returns the labeled section tag of a MediaWiki page.
-func sectionTag(side, name string) string {
-	return fmt.Sprintf("<section %s=%q />", side, name)
-}
-
-// rulingKindClass is the CSS class of the tag of a ruling kind: the color
-// of its glossary kind.
-func rulingKindClass(kind string) string {
-	return kindClass(content.EntryKind(kind, false))
-}

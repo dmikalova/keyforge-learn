@@ -29,8 +29,6 @@ func TestCanonical(t *testing.T) {
 		{"/?utm_source=x", "https://learn.keyforge.cards/"},
 		{"/learn/setup", "https://learn.keyforge.cards/learn/setup"},
 		{"/learn/setup?utm_source=x&fbclid=y", "https://learn.keyforge.cards/learn/setup"},
-		{"/glossary", "https://codex.keyforge.cards/"},
-		{"/glossary?q=taunt&utm_source=x", "https://codex.keyforge.cards/"},
 	}
 
 	for _, c := range cases {
@@ -71,7 +69,7 @@ func TestNotFoundHasNoCanonical(t *testing.T) {
 }
 
 // TestSitemap checks that the sitemap is XML with the home page, each
-// chapter and the other learn pages. The glossary is on Codex.
+// chapter and the other learn pages.
 func TestSitemap(t *testing.T) {
 	rec := httptest.NewRecorder()
 	newHandler(
@@ -206,9 +204,9 @@ func TestBreadcrumbs(t *testing.T) {
 	}
 
 	// Every learn page under the home page has breadcrumbs. The home page
-	// and the glossary, which is on Codex, have none.
+	// has none.
 	for p, want := range map[string]bool{
-		"/": false, "/glossary": false, "/reference": true, "/local": true,
+		"/": false, "/reference": true, "/local": true,
 	} {
 		if _, body := get(t, h, p); strings.Contains(body, "BreadcrumbList") != want {
 			t.Errorf("GET %s: breadcrumbs %v, want %v", p, !want, want)

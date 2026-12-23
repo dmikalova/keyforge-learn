@@ -66,14 +66,12 @@ func TestRoutes(t *testing.T) {
 		{"/learn/your-turn", http.StatusOK, "Choose a house"},
 		{"/learn/first-game", http.StatusOK, "Search the rules →"},
 		{"/learn/nope", http.StatusNotFound, "Page not found"},
-		{"/glossary", http.StatusOK, `id="elusive"`},
 		{"/reference", http.StatusOK, "<h2>Fighting</h2>"},
 		{
 			"/reference",
 			http.StatusOK,
 			`<link rel="canonical" href="https://learn.keyforge.cards/reference">`,
 		},
-		{"/glossary?q=taunt", http.StatusOK, `value="taunt"`},
 		{"/robots.txt", http.StatusOK, "User-agent"},
 		{"/health", http.StatusOK, "ok"},
 		{"/favicon.svg", http.StatusOK, "<svg"},
@@ -135,13 +133,12 @@ func (s *sender) Send(_ context.Context, m feedback.Message) error {
 	return nil
 }
 
-// TestFeedback checks that the feedback form, the ask button of the
-// glossary and the privacy line show only with a webhook, and that the post
-// is 503 without one.
+// TestFeedback checks that the feedback form and the privacy line show
+// only with a webhook, and that the post is 503 without one.
 func TestFeedback(t *testing.T) {
 	off := newHandler(t, nil)
 
-	for _, p := range []string{"/", "/glossary"} {
+	for _, p := range []string{"/", "/learn/setup"} {
 		_, body := get(t, off, p)
 		for _, s := range []string{`id="mk-feedback"`, `id="ask"`, "Discord"} {
 			if strings.Contains(body, s) {
@@ -163,15 +160,15 @@ func TestFeedback(t *testing.T) {
 	s := &sender{}
 	on := newHandler(t, feedback.New(feedback.Config{Site: "learn.keyforge.cards", Sender: s}))
 
-	_, body := get(t, on, "/glossary")
-	for _, want := range []string{`id="mk-feedback"`, `id="ask"`} {
+	_, body := get(t, on, "/learn/setup")
+	for _, want := range []string{`id="mk-feedback"`} {
 		if !strings.Contains(body, want) {
-			t.Errorf("GET /glossary has no %q with a webhook", want)
+			t.Errorf("GET /learn/setup has no %q with a webhook", want)
 		}
 	}
 
 	req := httptest.NewRequest(http.MethodPost, "/api/feedback",
-		strings.NewReader(`{"message":"hi","page":"https://learn.keyforge.cards/glossary"}`))
+		strings.NewReader(`{"message":"hi","page":"https://learn.keyforge.cards/learn/setup"}`))
 	req.Header.Set("Content-Type", "application/json")
 
 	rec = httptest.NewRecorder()
@@ -191,9 +188,7 @@ func TestImagesExist(t *testing.T) {
 	}
 
 	var all strings.Builder
-	for _, e := range c.Entries {
-		all.WriteString(string(e.HTML))
-	}
+	all.WriteString(string(c.Reference))
 
 	for _, ch := range c.Chapters {
 		all.WriteString(string(ch.HTML))
@@ -217,5 +212,32 @@ func TestMovedChapterRedirects(t *testing.T) {
 	if rec.Code != http.StatusMovedPermanently ||
 		rec.Header().Get("Location") != "/learn/using-cards" {
 		t.Errorf("GET /learn/creatures = %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
+// TestToCodex checks that the old Codex addresses on learn go to Codex, with
+// the query, and that a form post keeps its method.
+func TestToCodex(t *testing.T) {
+	h := newHandler(t, nil)
+
+	for _, c := range []struct {
+		method, path string
+		code         int
+		to           string
+	}{
+		{"GET", "/glossary?q=ward", 301, "https://codex.keyforge.cards/?q=ward"},
+		{"GET", "/rulings/review/abc", 301, "https://codex.keyforge.cards/rulings/review/abc"},
+		{"GET", "/manage/queue", 301, "https://codex.keyforge.cards/manage/queue"},
+		{"POST", "/review/abc/edit", 308, "https://codex.keyforge.cards/review/abc/edit"},
+		{"GET", "/comprehensive-timing-chart/t4a", 301, "https://codex.keyforge.cards/comprehensive-timing-chart/t4a"},
+		{"GET", "/learn/setup", 200, ""},
+		{"GET", "/manager", 404, ""},
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(c.method, c.path, http.NoBody))
+
+		if rec.Code != c.code || rec.Header().Get("Location") != c.to {
+			t.Errorf("%s %s = %d %q", c.method, c.path, rec.Code, rec.Header().Get("Location"))
+		}
 	}
 }
