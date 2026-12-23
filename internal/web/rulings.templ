@@ -80,22 +80,26 @@ templ ReviewPage(v PageView, l ReviewList) {
 templ filterChips(l ReviewList) {
 	<div class="filter-chips" role="group" aria-label="Kind">
 		<span class="filter-name">Kind</span>
-		@filterChip(l, "kind", "", "All", l.KindTotal(), "Show every kind")
-		for _, k := range ReviewKinds {
-			if l.KindCounts[k] > 0 || l.Kind == k {
-				@filterChip(l, "kind", k, rulingKindLabel(k), l.KindCounts[k], kindMeaning(k))
+		<div class="chip-row">
+			@filterChip(l, "kind", "", "All", l.KindTotal(), "Show every kind")
+			for _, k := range ReviewKinds {
+				if l.KindCounts[k] > 0 || l.Kind == k {
+					@filterChip(l, "kind", k, rulingKindLabel(k), l.KindCounts[k], kindMeaning(k))
+				}
 			}
-		}
+		</div>
 	</div>
 	<div class="filter-chips" role="group" aria-label="Status">
 		<span class="filter-name">Status</span>
-		@filterChip(l, "status", "", "All", l.StatusTotal(), "Show every status but the deleted and merged records")
-		@filterChip(l, "status", rulings.StatusOpen, "Drafts and proposals", l.StatusCounts[rulings.StatusOpen], "Show the records that are not published yet")
-		for _, st := range ReviewStatuses {
-			if l.StatusCounts[st] > 0 || l.Status == st {
-				@filterChip(l, "status", st, statusLabel(st), l.StatusCounts[st], statusMeaning(st))
+		<div class="chip-row">
+			@filterChip(l, "status", "", "All", l.StatusTotal(), "Show every status but the deleted and merged records")
+			@filterChip(l, "status", rulings.StatusOpen, "Drafts and proposals", l.StatusCounts[rulings.StatusOpen], "Show the records that are not published yet")
+			for _, st := range ReviewStatuses {
+				if l.StatusCounts[st] > 0 || l.Status == st {
+					@filterChip(l, "status", st, statusLabel(st), l.StatusCounts[st], statusMeaning(st))
+				}
 			}
-		}
+		</div>
 	</div>
 }
 
@@ -261,7 +265,7 @@ templ recordTools(r RulingView) {
 				</button>
 			}
 			if r.Endable {
-				<button type="button" class="mk-icon-btn" data-mk-reveal="duplicate-form" aria-controls="duplicate-form" aria-expanded="false" title="Merge into another record, or close as its duplicate" aria-label="Merge into another record">
+				<button type="button" class="mk-icon-btn" data-mk-open="merge-dialog" title="Merge into another record, or close as its duplicate" aria-label="Merge into another record">
 					@icons.Merge(icons.Size(18))
 				</button>
 			}
@@ -324,11 +328,11 @@ templ changeForms(r RulingView, from string) {
 	if r.Flaggable {
 		@flagForm(r.Item, from)
 	}
-	if r.Endable {
-		@duplicateForm(r, from)
-		if !r.Deletable {
-			@endForm(r.Item, from)
-		}
+	if r.Endable || r.Mergeable {
+		@mergeDialog(r, from)
+	}
+	if r.Endable && !r.Deletable {
+		@endForm(r.Item, from)
 	}
 }
 

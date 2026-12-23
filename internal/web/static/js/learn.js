@@ -1629,3 +1629,27 @@ document.addEventListener("DOMContentLoaded", () => {
     addEventListener("load", restore, { once: true });
   }
 })();
+
+// A merge button of a related record opens the merge dialog with that
+// record as the original.
+(() => {
+  "use strict";
+
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-merge-into]");
+    const input = document.getElementById("merge-original");
+    if (!b || !input) return;
+    input.value = b.dataset.mergeInto;
+    const title = document.getElementById("merge-title");
+    if (title) title.textContent = "Merge into " + b.dataset.mergeName;
+  });
+
+  for (const b of document.querySelectorAll(
+    '[data-mk-open="merge-dialog"]:not([data-merge-into])',
+  )) {
+    b.addEventListener("click", () => {
+      const title = document.getElementById("merge-title");
+      if (title) title.textContent = "Merge into another record";
+    });
+  }
+})();

@@ -35,16 +35,20 @@ templ OverviewPage(v PageView, o OverviewView) {
 				</section>
 				<div class="overview-counts" role="group" aria-label="Records by kind">
 					<span class="filter-name">Kind</span>
-					<a class="mk-chip" href={ templ.SafeURL(ListPath) } title="List every record">All <span class="mk-n">{ itoa(o.Counts.Total("")) }</span></a>
-					for _, k := range ReviewKinds {
-						<a class="mk-chip" href={ templ.SafeURL(kindListURL(k)) } title={ kindMeaning(k) }>{ rulingKindLabel(k) } <span class="mk-n">{ itoa(o.Counts.Total(k)) }</span></a>
-					}
+					<div class="chip-row">
+						<a class="mk-chip" href={ templ.SafeURL(ListPath) } title="List every record">All <span class="mk-n">{ itoa(o.Counts.Total("")) }</span></a>
+						for _, k := range ReviewKinds {
+							<a class="mk-chip" href={ templ.SafeURL(kindListURL(k)) } title={ kindMeaning(k) }>{ rulingKindLabel(k) } <span class="mk-n">{ itoa(o.Counts.Total(k)) }</span></a>
+						}
+					</div>
 				</div>
 				<div class="overview-counts" role="group" aria-label="Records by status">
 					<span class="filter-name">Status</span>
-					for _, s := range ReviewStatuses {
-						<a class="mk-chip" href={ templ.SafeURL(statusListURL(s)) } title={ statusMeaning(s) }>{ statusLabel(s) } <span class="mk-n">{ itoa(o.Counts.StatusTotal(s)) }</span></a>
-					}
+					<div class="chip-row">
+						for _, s := range ReviewStatuses {
+							<a class="mk-chip" href={ templ.SafeURL(statusListURL(s)) } title={ statusMeaning(s) }>{ statusLabel(s) } <span class="mk-n">{ itoa(o.Counts.StatusTotal(s)) }</span></a>
+						}
+					</div>
 				</div>
 				<h2 id="how">How Codex works</h2>
 				<p>

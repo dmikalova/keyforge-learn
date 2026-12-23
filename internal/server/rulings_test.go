@@ -1020,7 +1020,7 @@ func TestRulingEnd(t *testing.T) {
 
 	body := getAs(h, page, judge).Body.String()
 	for _, want := range []string{
-		"Withdraw or delete", "Mark as a duplicate", `id="end-form"`, `id="duplicate-form"`,
+		"Withdraw or delete", "Merge into another record", `id="end-form"`, `id="merge-dialog"`,
 		`value="withdraw" checked`, `action="/manage/review/` + rulingID + `/end"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -1739,8 +1739,8 @@ func TestRulingMerge(t *testing.T) {
 	body := getAs(h, page, judge).Body.String()
 	for _, want := range []string{
 		"Another ruling has nearly the same words", `id="related"`, "% the same<",
-		"into community-commentary:85</button>", "as a duplicate of community-commentary:85</button>", "it closes at once",
-		"Mark as a duplicate and close", "Merge as an edit of the original",
+		`data-merge-into="`, `data-merge-name="community-commentary:85"`, "Merge into this</button>",
+		"it closes at once", "Close as a duplicate.", "Merge as an edit.",
 		`data-find="/manage/review/find"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -2070,7 +2070,7 @@ func TestRulingPendingEnd(t *testing.T) {
 		token(t, priv, client.RoleCodexJudge),
 	).Body.String()
 
-	for _, gone := range []string{"Withdraw or delete", "Mark as a duplicate"} {
+	for _, gone := range []string{"Withdraw or delete", "Merge into another record"} {
 		if strings.Contains(body, gone) {
 			t.Errorf("the page offers %q while a deletion waits", gone)
 		}

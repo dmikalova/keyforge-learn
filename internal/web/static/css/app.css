@@ -1950,16 +1950,25 @@ ol.steps li::before {
   opacity: 0.6;
 }
 
-.filter-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+/* A chip row keeps its name in a column of its own, so that the chips of a
+   second line start under the first chip. */
+.filter-chips,
+.overview-counts {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  align-items: start;
   gap: 0.4rem;
   margin: 0.5rem 0;
 }
 
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
 .filter-name {
-  min-width: 4rem;
+  padding-top: 0.3rem;
   font-size: 0.9rem;
   color: var(--on-surface-variant);
 }
@@ -1979,8 +1988,7 @@ ol.steps li::before {
 }
 
 .review-filters label.check,
-.queue-form label.check,
-.merge-options label.check {
+.queue-form label.check {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -2266,10 +2274,42 @@ ol.steps li::before {
   gap: 0.5rem;
 }
 
-.ruling-merge {
-  margin-top: 0.75rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--line);
+.merge-choice {
+  display: grid;
+  gap: 0.5rem;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.merge-choice legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.merge-choice label.check {
+  display: flex;
+  align-items: start;
+  gap: 0.5rem;
+}
+
+.merge-choice:not(:has(input[name="edit"][value="1"]:checked)) .merge-checks {
+  display: none;
+}
+
+.merge-dialog .mk-dialog-body {
+  display: grid;
+  gap: 1rem;
+}
+
+.merge-checks {
+  display: none;
+}
+
+.merge-dialog .mk-dialog-body {
+  display: grid;
+  gap: 1rem;
 }
 
 /* The merge as an edit is one box: its options and its button. The close
@@ -2297,16 +2337,7 @@ ol.steps li::before {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
-}
-
-.merge-close {
-  display: grid;
-  gap: 0.25rem;
-  width: 100%;
-}
-
-.merge-close p {
-  margin: 0;
+  margin-left: 1.6rem;
 }
 
 .review-verdicts li + li {
@@ -2895,13 +2926,6 @@ body:has([data-mk-reveal][aria-expanded="true"]) .verdict-approve {
 }
 
 /* The rulings counts of the Codex overview: chips that open the list. */
-.overview-counts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0.5rem 0;
-}
 
 .overview-steps li + li {
   margin-top: 0.4rem;

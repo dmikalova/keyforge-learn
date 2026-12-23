@@ -1,6 +1,10 @@
 package web
 
-import "github.com/dmikalova/keyforge-learn/internal/rulings"
+import (
+	"github.com/dmikalova/mklv-ui/icons"
+
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
+)
 
 // QueuePage shows the next ruling for the signed-in reviewer, with the
 // verdict form.
@@ -108,82 +112,75 @@ templ endForm(r RulingItem, from string) {
 	</form>
 }
 
-// duplicateForm merges the ruling into another one: it closes as a
-// duplicate, and its text can become an edit of the original.
-templ duplicateForm(r RulingView, from string) {
-	<form id="duplicate-form" class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/end") } hidden>
-		<h2>Mark as a duplicate</h2>
-		<p class="small muted">
-			The original ruling stays, and this ruling goes into its history.
-			if r.Mergeable {
-				This proposal was never published, so it closes at once.
-			} else {
-				It closes when { itoa(rulings.JudgeApprovals) } judges approve.
-			}
-			"Merge as an edit" also proposes the text of this ruling as an edit of the original, which needs its own review.
-		</p>
-		<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
-		<input type="hidden" name="from" value={ from }/>
-		<input type="hidden" name="change" value={ rulings.ChangeDuplicate }/>
-		<label>
-			Original ruling
-			<input
-				name="original"
-				type="search"
-				placeholder="Search the words or the cards, or paste a link, an ID or a key such as community-commentary:85"
-				autocomplete="off"
-				required
-				data-find={ FindPath }
-				data-find-not={ r.Item.ID }
-				aria-controls="find-results"
-			/>
-		</label>
-		<ul id="find-results" class="find-results" hidden></ul>
-		<label>
-			Why
-			<input name="note" type="text" placeholder="Optional" autocomplete="off"/>
-		</label>
-		@mergeOptions() {
-			<button type="submit" class="mk-button" name="edit" value="1">Merge as an edit of the original</button>
-		}
-		@closeDuplicate() {
-			<button type="submit" class="mk-button mk-primary" name="edit" value="">Mark as a duplicate and close</button>
-		}
-		<div class="queue-actions">
-			<button type="button" class="mk-button" data-mk-reveal="duplicate-form" aria-controls="duplicate-form">Cancel</button>
+// mergeDialog merges the record into another one. It closes as a
+// duplicate, or its text also becomes an edit of the original. The merge
+// button of a related record opens it with that record as the original.
+templ mergeDialog(r RulingView, from string) {
+	<dialog id="merge-dialog" class="mk-dialog merge-dialog" aria-labelledby="merge-title">
+		<div class="mk-dialog-head">
+			<h2 id="merge-title">Merge into another record</h2>
+			<button type="button" class="mk-icon-btn mk-close" data-mk-close aria-label="Close" title="Close (Esc)">
+				@icons.Close(icons.Size(16))
+			</button>
 		</div>
-	</form>
-}
-
-// mergeOptions is the merge as an edit: the parts of this ruling that the
-// edit adds to the original, and the button that children give. The
-// checkboxes apply only to that button, so they share its box.
-templ mergeOptions() {
-	<input type="hidden" name="merge-options" value="1"/>
-	<fieldset class="merge-options">
-		<legend>Merge as an edit</legend>
-		<p class="small muted">The edit adds to the original:</p>
-		<div class="merge-checks">
-			<label class="check"><input type="checkbox" name="merge-question" value="1" checked/> The question</label>
-			<label class="check"><input type="checkbox" name="merge-answer" value="1" checked/> The answer</label>
-			<label class="check"><input type="checkbox" name="merge-cards" value="1" checked/> The cards</label>
-			<label class="check"><input type="checkbox" name="merge-sources" value="1" checked/> The sources</label>
-		</div>
-		<div class="queue-actions">
-			{ children... }
-		</div>
-	</fieldset>
-}
-
-// closeDuplicate is the close as a duplicate, apart from the merge options:
-// it does not change the original.
-templ closeDuplicate() {
-	<div class="merge-close">
-		<div class="queue-actions">
-			{ children... }
-		</div>
-		<p class="small muted">The original stays as it is.</p>
-	</div>
+		<form class="mk-dialog-body queue-form" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/end") } data-mk-busy="Merging…">
+			<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
+			<input type="hidden" name="from" value={ from }/>
+			<input type="hidden" name="change" value={ rulings.ChangeDuplicate }/>
+			<input type="hidden" name="merge-options" value="1"/>
+			<div class="mk-float">
+				<input
+					id="merge-original"
+					name="original"
+					type="search"
+					placeholder=" "
+					autocomplete="off"
+					required
+					data-find={ FindPath }
+					data-find-not={ r.Item.ID }
+					aria-controls="find-results"
+					title="Search the words or the cards, or paste a link, an ID or a key such as community-commentary:85"
+				/>
+				<label for="merge-original">Original record</label>
+			</div>
+			<ul id="find-results" class="find-results" hidden></ul>
+			<fieldset class="merge-choice">
+				<legend>What happens to { r.Item.RecordName() }?</legend>
+				<label class="check">
+					<input type="radio" name="edit" value="" checked/>
+					<span><strong>Close as a duplicate.</strong> The original stays as it is.</span>
+				</label>
+				<label class="check">
+					<input type="radio" name="edit" value="1"/>
+					<span><strong>Merge as an edit.</strong> Its text becomes an edit of the original, which needs its own review.</span>
+				</label>
+				<div class="merge-checks" role="group" aria-label="The parts that the edit adds">
+					<label class="check"><input type="checkbox" name="merge-question" value="1" checked/> The question</label>
+					<label class="check"><input type="checkbox" name="merge-answer" value="1" checked/> The answer</label>
+					<label class="check"><input type="checkbox" name="merge-cards" value="1" checked/> The cards</label>
+					<label class="check"><input type="checkbox" name="merge-sources" value="1" checked/> The sources</label>
+				</div>
+			</fieldset>
+			<div class="mk-float">
+				<input id="merge-note" name="note" type="text" placeholder=" " autocomplete="off"/>
+				<label for="merge-note">Why (optional)</label>
+			</div>
+			<p class="small muted">
+				if r.Mergeable {
+					This record was never published, so it closes at once.
+				} else {
+					It closes when { itoa(rulings.JudgeApprovals) } judges approve.
+				}
+			</p>
+			<div class="queue-actions">
+				<button type="submit" class="mk-button mk-primary">
+					@icons.Merge()
+					Merge
+				</button>
+				<button type="button" class="mk-button" data-mk-close>Cancel</button>
+			</div>
+		</form>
+	</dialog>
 }
 
 // editForm saves new wording as a new revision. It is open after an error
@@ -250,48 +247,37 @@ templ editForm(r RulingItem, from string, open, merges bool) {
 	</form>
 }
 
-// relatedList shows the other rulings on the cards of a ruling, and the
-// rulings with nearly the same words first. An open proposal can become an
-// edit of one of them.
+// relatedList shows the other records on the cards of a record, and the
+// records with nearly the same words first. It starts open. An open
+// proposal can merge into one of them.
 templ relatedList(r RulingView, from string) {
 	if len(r.Related) > 0 {
-		<section class="ruling-related" id="related">
-			<h2>Other rulings</h2>
+		<details class="ruling-fold ruling-related mk-fold" id="related" open>
+			<summary>
+				<h2>Related records</h2>
+				<span class="muted small">{ itoa(len(r.Related)) }</span>
+			</summary>
 			<ol class="ruling-list">
 				for _, x := range r.Related {
 					<li>
 						@rulingCard(x, true) {
 							if r.Mergeable || (r.Endable && x.ID != r.Item.ID) {
-								@mergeForm(r, x, from)
+								@mergeButton(x)
 							}
 						}
 					</li>
 				}
 			</ol>
-		</section>
+		</details>
 	}
 }
 
-// mergeForm merges the ruling of the page into another ruling x, as an
-// edit of x or as a duplicate of it. The buttons name both rulings, so it is
-// clear which one closes. For a ruling out of the open review, each is a
-// proposal that the review decides.
-templ mergeForm(r RulingView, x RulingItem, from string) {
-	<form class="queue-actions ruling-merge" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/end") }>
-		<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
-		<input type="hidden" name="from" value={ from }/>
-		<input type="hidden" name="change" value={ rulings.ChangeDuplicate }/>
-		<input type="hidden" name="original" value={ x.ID }/>
-		@mergeOptions() {
-			<button type="submit" class="mk-button" name="edit" value="1">Merge { r.Item.RecordName() } into { x.RecordName() }</button>
-		}
-		@closeDuplicate() {
-			<button type="submit" class="mk-button" name="edit" value="">Close { r.Item.RecordName() } as a duplicate of { x.RecordName() }</button>
-		}
-		if !r.Mergeable {
-			<p class="small muted">Each is a proposal: { r.Item.RecordName() } closes when { itoa(rulings.JudgeApprovals) } judges approve it.</p>
-		}
-	</form>
+// mergeButton opens the merge dialog with x as the original.
+templ mergeButton(x RulingItem) {
+	<button type="button" class="mk-button" data-mk-open="merge-dialog" data-merge-into={ x.ID } data-merge-name={ x.RecordName() } title={ "Merge this record into " + x.RecordName() }>
+		@icons.Merge()
+		Merge into this
+	</button>
 }
 
 // history is each revision of a ruling with its change, its note, its
