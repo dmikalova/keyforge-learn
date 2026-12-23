@@ -60,12 +60,11 @@ templ exportHunks(hs []rulings.Hunk, old, cur string) {
 // save confirmation and the full wikitext.
 templ exportFoot(text string, save AASave) {
 	<div class="queue-actions export-copy">
-		<button type="button" class="button primary" data-copy="export-text">Copy the wikitext</button>
+		<button type="button" class="mk-button mk-primary" data-mk-copy="export-text">Copy the wikitext</button>
 		@aaSaveButton(save)
-		<span class="small muted" data-copy-status role="status"></span>
 	</div>
 	@aaSaveDialog(save)
-	<details class="ruling-fold">
+	<details class="ruling-fold mk-fold">
 		<summary><h2>Full wikitext</h2></summary>
 		<textarea id="export-text" class="export-text" readonly rows="30" spellcheck="false" aria-label="Wikitext">{ text }</textarea>
 	</details>

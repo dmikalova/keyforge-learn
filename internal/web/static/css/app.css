@@ -55,41 +55,22 @@ textarea {
   color: var(--muted);
 }
 
-/* Buttons */
+/* Buttons: mklv-ui mk-button. The manager chips that are still plain
+   links (.chip) look like mk-chip. */
 
-.button,
 .chip {
   cursor: pointer;
   background: var(--card-high);
   color: var(--on-surface);
   border: 1px solid var(--outline);
   border-radius: 999px;
-  padding: 0.5rem 1.1rem;
+  padding: 0.3rem 0.8rem;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 0.4rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
-}
-
-.button.primary {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--on-primary);
-}
-
-.button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.confirm-ask {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
 }
 
 button.link {
@@ -2023,8 +2004,134 @@ ol.steps li::before {
   background: color-mix(in srgb, #1f9a9a 30%, var(--card));
 }
 
-.ruling-meta .approvals {
+/* A status chip has the color of its status, in the order of the process. */
+.status-chip.status-idea {
+  --mk-chip: #3b7dd8;
+}
+
+.status-chip.status-draft {
+  --mk-chip: #e0a020;
+}
+
+.status-chip.status-in_review {
+  --mk-chip: #8a4fd0;
+}
+
+.status-chip.status-published {
+  --mk-chip: #2e9d4a;
+}
+
+.status-chip.status-withdrawn {
+  --mk-chip: #888;
+}
+
+.status-chip.status-deleted {
+  --mk-chip: #d0453b;
+}
+
+.status-chip.status-duplicate {
+  --mk-chip: #1f9a9a;
+}
+
+/* The head of a record: what it is on the left, its review facts on the
+   right. */
+.ruling-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+}
+
+.ruling-tags,
+.ruling-info {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ruling-head .mk-chip {
+  font-size: 0.78rem;
+}
+
+.ruling-key {
+  font-family: ui-monospace, monospace;
+}
+
+/* The judge approvals as dots: a filled dot for each approval. */
+.approval-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   font-weight: 600;
+}
+
+.approval-dots {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+
+.approval-dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 2px solid #2e9d4a;
+  border-radius: 50%;
+}
+
+.approval-dot.on {
+  background: #2e9d4a;
+}
+
+.entry-preview a.title {
+  color: inherit;
+}
+
+/* The review box: its heading with the approvals, then one row with the
+   decisions on the left and the record tools on the right. */
+.act-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.act-head h2 {
+  margin: 0;
+}
+
+.act-state {
+  margin: 0.5rem 0;
+  color: var(--muted);
+}
+
+.act-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.act-decide,
+.act-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.act-tools {
+  margin-left: auto;
+}
+
+.act-tools .mk-icon-btn[aria-expanded="true"] {
+  border-color: var(--primary);
+  background: var(--secondary-container);
 }
 
 .ruling-card-images {
@@ -2057,39 +2164,12 @@ ol.steps li::before {
   margin: 1.5rem 0;
 }
 
-.ruling-fold > summary {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  cursor: pointer;
-}
-
-.ruling-fold > summary::before {
-  content: "▸";
-  color: var(--muted);
-  transition: transform 0.15s;
-}
-
-.ruling-fold[open] > summary::before {
-  transform: rotate(90deg);
-}
-
-.ruling-fold > summary::-webkit-details-marker {
-  display: none;
-}
-
 .ruling-fold > summary h2 {
   display: inline;
-  margin: 0;
 }
 
-.ruling-fold[open] > summary {
-  margin-bottom: 1rem;
-}
-
-.ruling-progress,
 .ruling-ask {
-  margin: 0.25rem 0;
+  margin: 0.5rem 0;
 }
 
 /* The note of an open revision says why it was proposed. */
@@ -2172,13 +2252,6 @@ ol.steps li::before {
   margin: 0;
 }
 
-.review-done {
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-}
-
 .review-verdicts li + li {
   margin-top: 0.4rem;
 }
@@ -2226,13 +2299,6 @@ ol.steps li::before {
   overflow-wrap: anywhere;
 }
 
-.review-notice {
-  padding: 0.5rem 0.75rem;
-  border-radius: var(--radius);
-  background: var(--tertiary-container);
-  color: var(--on-tertiary-container);
-}
-
 .ruling-list,
 .revision-list {
   list-style: none;
@@ -2259,11 +2325,6 @@ ol.steps li::before {
   align-items: center;
   gap: 0.5rem;
   margin: 0 0 0.5rem;
-}
-
-.ruling-open {
-  margin-left: auto;
-  font-weight: 600;
 }
 
 .ruling-act {
@@ -2332,16 +2393,16 @@ ol.steps li::before {
   margin-top: 0;
 }
 
-.button[aria-expanded="true"] {
+.mk-button[aria-expanded="true"] {
   background: var(--primary-container);
   color: var(--on-primary-container);
 }
 
 /* An open change form is the action now, so the approve button steps
    back to a plain button: the page has one highlighted action. */
-body:has([data-reveal][aria-expanded="true"]) .verdict-approve {
-  background: var(--card-high);
+body:has([data-mk-reveal][aria-expanded="true"]) .verdict-approve {
   border-color: var(--outline);
+  background: var(--surface-container-high);
   color: var(--on-surface);
 }
 
@@ -2796,25 +2857,6 @@ body:has([data-reveal][aria-expanded="true"]) .verdict-approve {
   text-align: center;
 }
 
-/* A submit button of a form that sends: see data-busy in learn.js. */
-.button.is-busy {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5em;
-  opacity: 0.6;
-  cursor: progress;
-  pointer-events: none;
-}
-
-.spinner {
-  width: 1em;
-  height: 1em;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -2822,9 +2864,6 @@ body:has([data-reveal][aria-expanded="true"]) .verdict-approve {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation-duration: 2.4s;
-  }
 }
 
 /* A source file shows as a thumbnail that opens the source dialog. */

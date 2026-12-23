@@ -71,7 +71,7 @@ templ docList(info rulings.DocumentInfo, items []DocItem) {
 	<ul class="doc-list">
 		for _, it := range items {
 			<li>
-				<a class="button" href={ templ.SafeURL(DocReviewPath(info.ID) + "/" + itoa(it.Number)) }>Revision { itoa(it.Number) }</a>
+				<a class="mk-button" href={ templ.SafeURL(DocReviewPath(info.ID) + "/" + itoa(it.Number)) }>Revision { itoa(it.Number) }</a>
 				<span class={ "tag", docStateClass(it.State) }>{ DocStateLabel(it.State) }</span>
 				<span class="small">{ it.Author } · { it.Created } · { pluralLines(it.Changed) }</span>
 				if it.Note != "" {
@@ -115,7 +115,7 @@ templ DocRevisionPage(v PageView, d DocRevisionView) {
 				</p>
 			}
 			if len(d.Stale) > 0 {
-				<div class="review-notice" role="status">
+				<div class="mk-notice" role="status">
 					<p>Revision { itoa(d.Published) } was published after this suggestion started. Continue the edit from it to bring in these published changes, then publish the new revision:</p>
 					@hunks(d.Stale, "Base", "Published")
 				</div>
@@ -139,20 +139,20 @@ templ DocRevisionPage(v PageView, d DocRevisionView) {
 						}
 						<div class="queue-actions">
 							if d.CanPublish() && len(d.Stale) == 0 {
-								<button type="submit" class="button primary" name="verdict" value="publish">Publish</button>
+								<button type="submit" class="mk-button mk-primary" name="verdict" value="publish">Publish</button>
 							}
 							if d.CanPublish() {
-								<button type="submit" class="button" name="verdict" value="reject">Reject</button>
+								<button type="submit" class="mk-button" name="verdict" value="reject">Reject</button>
 							}
 							if d.CanPromote() {
-								<button type="submit" class="button primary" name="verdict" value="promote">Send to the reviewers</button>
-								<button type="submit" class="button" name="verdict" value="reject">Discard</button>
+								<button type="submit" class="mk-button mk-primary" name="verdict" value="promote">Send to the reviewers</button>
+								<button type="submit" class="mk-button" name="verdict" value="reject">Discard</button>
 							}
 							if d.CanWithdraw() && !d.CanPromote() {
-								<button type="submit" class="button" name="verdict" value="withdraw">Withdraw</button>
+								<button type="submit" class="mk-button" name="verdict" value="withdraw">Withdraw</button>
 							}
 							if d.CanContinue() {
-								<a class="button" href={ templ.SafeURL(DocReviewPath(d.Info.ID) + "/edit?from=" + itoa(d.Item.Number)) }>Continue the edit</a>
+								<a class="mk-button" href={ templ.SafeURL(DocReviewPath(d.Info.ID) + "/edit?from=" + itoa(d.Item.Number)) }>Continue the edit</a>
 							}
 						</div>
 					</form>
@@ -191,7 +191,7 @@ templ DocEditPage(v PageView, d DocEditView) {
 				</p>
 			}
 			if len(d.Stale) > 0 {
-				<div class="review-notice" role="status">
+				<div class="mk-notice" role="status">
 					<p>These changes were published after revision { itoa(d.From) } started. The text below does not have them yet. Add them again if they still apply:</p>
 					@hunks(d.Stale, "Start of the edit", "Published")
 				</div>
@@ -227,8 +227,8 @@ templ DocEditPage(v PageView, d DocEditView) {
 					</label>
 				}
 				<div class="queue-actions">
-					<button type="submit" class="button primary">Submit the suggestion</button>
-					<button type="submit" class="button" name="preview" value="1" formaction={ templ.SafeURL(DocReviewPath(d.Info.ID) + "/edit#preview") }>Preview</button>
+					<button type="submit" class="mk-button mk-primary">Submit the suggestion</button>
+					<button type="submit" class="mk-button" name="preview" value="1" formaction={ templ.SafeURL(DocReviewPath(d.Info.ID) + "/edit#preview") }>Preview</button>
 				</div>
 			</form>
 			if d.Previewed {
@@ -284,7 +284,7 @@ templ docExportBody(d DocExportView) {
 // aaSaveButton opens the confirmation of a direct save to Archon Arcana.
 templ aaSaveButton(a AASave) {
 	if a.Allowed {
-		<button type="button" class="button" data-mk-open="aa-save">Save to Archon Arcana</button>
+		<button type="button" class="mk-button" data-mk-open="aa-save">Save to Archon Arcana</button>
 	}
 }
 
@@ -310,10 +310,10 @@ templ aaSaveDialog(a AASave) {
 						<li>{ countText(a.Kept, a.LostWhat) } on Archon Arcana { verbAre(a.Kept) } not imported. The save keeps them.</li>
 					}
 				</ul>
-				<form method="post" action={ templ.SafeURL(a.Action) } class="queue-actions" data-busy="Saving…">
+				<form method="post" action={ templ.SafeURL(a.Action) } class="queue-actions" data-mk-busy="Saving…">
 					<input type="hidden" name="live" value={ a.LiveSum }/>
-					<button type="submit" class="button primary">Save</button>
-					<button type="button" class="button" data-mk-close>Cancel</button>
+					<button type="submit" class="mk-button mk-primary">Save</button>
+					<button type="button" class="mk-button" data-mk-close>Cancel</button>
 				</form>
 			</div>
 		</dialog>
@@ -342,9 +342,9 @@ templ TimingChartExportPage(v PageView, d DocExportView) {
 templ exportDrift(d DocExportView) {
 	switch {
 		case !d.Live:
-			<p class="review-notice" role="status">Archon Arcana could not be read now, so the drift check is off. Try again later.</p>
+			<p class="mk-notice" role="status">Archon Arcana could not be read now, so the drift check is off. Try again later.</p>
 		case d.Missing:
-			<p class="review-notice" role="status">The page does not exist on Archon Arcana yet. Create it with the wikitext below.</p>
+			<p class="mk-notice" role="status">The page does not exist on Archon Arcana yet. Create it with the wikitext below.</p>
 		case len(d.Drift) > 0:
 			<p class="small" role="status">
 				{ countText(len(d.Drift), "change") } against the live page. The export overwrites an edit made on Archon Arcana: bring it into the rulebook source first.

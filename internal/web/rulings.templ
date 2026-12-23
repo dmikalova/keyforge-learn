@@ -3,6 +3,7 @@ package web
 import (
 	"cmp"
 	"github.com/dmikalova/mklv-ui/diffview"
+	"github.com/dmikalova/mklv-ui/icons"
 	"strings"
 
 	"github.com/dmikalova/login/client"
@@ -67,11 +68,11 @@ templ ReviewPage(v PageView, l ReviewList) {
 					<input name="notaa" type="checkbox" value="1" checked?={ l.NotOnAA }/>
 					Rule not on Archon Arcana
 				</label>
-				<button type="submit" class="button primary">Search</button>
-				<a class="button" href={ templ.SafeURL(ListPath) }>Clear</a>
+				<button type="submit" class="mk-button mk-primary">Search</button>
+				<a class="mk-button" href={ templ.SafeURL(ListPath) }>Clear</a>
 			</form>
 			if len(l.MissingCards) > 0 {
-				<p class="review-notice" role="status">No card has the title { strings.Join(l.MissingCards, ", ") }.</p>
+				<p class="mk-notice" role="status">No card has the title { strings.Join(l.MissingCards, ", ") }.</p>
 			}
 			<p class="small" role="status">{ itoa(len(l.Items)) } records match.</p>
 			<ol class="ruling-list" data-record-list>
@@ -94,13 +95,13 @@ templ discordFollow(on bool) {
 				<p class="small">The bot adds you to each assessments post, so that the posts show in your Discord channel list. Discord notifies you of each add.</p>
 				<input type="hidden" name="follow" value="off"/>
 				<div class="queue-actions">
-					<button type="submit" class="button">Stop adding me</button>
+					<button type="submit" class="mk-button">Stop adding me</button>
 				</div>
 			} else {
 				<p class="small">The bot can add you to each assessments post, so that the posts show in your Discord channel list. Discord notifies you of each add.</p>
 				<input type="hidden" name="follow" value="on"/>
 				<div class="queue-actions">
-					<button type="submit" class="button">Add me to each post</button>
+					<button type="submit" class="mk-button">Add me to each post</button>
 				</div>
 			}
 		</form>
@@ -138,62 +139,202 @@ templ RulingPage(v PageView, r RulingView) {
 templ rulingDetail(r RulingView, from string) {
 	@rulingCard(r.Item, from != "ruling")
 	if n := r.SimilarCount(); n > 0 {
-		<p class="review-notice similar-notice">
+		<p class="mk-notice similar-notice">
 			{ similarText(n) }
 			<a href="#related">See the other rulings</a>
 		</p>
 	}
-	<section class="ruling-act" aria-label={ reviewHeading(r.Step) }>
-		<h2>{ reviewHeading(r.Step) }</h2>
-		for _, line := range progressLines(r) {
-			<p class="ruling-progress">{ line }</p>
-		}
+	<section class="ruling-act" aria-labelledby="review-heading">
+		<div class="act-head">
+			<h2 id="review-heading">Review</h2>
+			@approvalMeter(r.Item.Status, r.Progress.Approvers)
+		</div>
 		for _, a := range r.Progress.Asks {
-			<p class="ruling-ask"><strong>{ a.Name } asked for changes</strong>{ askNote(a.Note) }</p>
+			<p class="mk-notice mk-warn ruling-ask"><strong>{ a.Name } asked for changes</strong>{ askNote(a.Note) }</p>
 		}
-		if r.Step.Mine != "" {
-			@retractForm(r, from)
-		} else if r.Step.Role != "" {
-			@stepLine(r.Step.Approvals)
-			@verdictForm(r, r.Step.Role, from)
-		} else if r.Step.Changes && r.Editable && r.Viewer.Judge {
-			@dismissForm(r.Item, from)
-		} else {
-			<p class="small muted">{ waitText(r) }</p>
+		if s := actState(r); s != "" {
+			<p class="act-state">{ s }</p>
 		}
+		if r.Step.Role != "" && r.Step.Mine == "" {
+			<form id="verdict-form" class="queue-form" method="post" action={ templ.SafeURL(QueuePath + "/" + r.Item.ID) }>
+				<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
+				<input type="hidden" name="from" value={ from }/>
+				<div class="mk-float">
+					<textarea id="verdict-note" name="note" rows="2" placeholder=" "></textarea>
+					<label for="verdict-note">Note to the author (optional)</label>
+				</div>
+			</form>
+		}
+		<div class="act-row">
+			<div class="act-decide">
+				@decisions(r)
+			</div>
+			@recordTools(r)
+		</div>
+		@actForms(r, from)
+		@changeForms(r, from)
 	</section>
-	@rulingTools(r, from, r.Step.Mine != "" || r.Step.Role == "")
 	@history(r.History)
 	@relatedList(r, from)
 }
 
+// approvalMeter shows the judge approvals of the newest revision of a draft
+// as dots, with the names of the judges on a hover.
+templ approvalMeter(status string, approvers []string) {
+	if status == rulings.StatusDraft || status == rulings.StatusInReview {
+		<span class="approval-meter" title={ approvalTitle(approvers) }>
+			<span class="approval-dots" aria-hidden="true">
+				for i := range rulings.JudgeApprovals {
+					<span class={ "approval-dot", templ.KV("on", i < len(approvers)) }></span>
+				}
+			</span>
+			<span>{ approvalCount(len(approvers)) }</span>
+		</span>
+	}
+}
+
+// decisions are the buttons of the verdict of the reviewer, or the way to
+// take it back, and the close actions of an open change.
+templ decisions(r RulingView) {
+	if r.Step.Mine != "" {
+		if r.Retractable() {
+			<button type="submit" form="retract-form" class="mk-button" title="Take back your verdict, so that you can review again">
+				@icons.Undo(icons.Size(16))
+				Undo verdict
+			</button>
+		}
+	} else if r.Step.Role != "" {
+		<button type="submit" form="verdict-form" class="mk-button mk-primary verdict-approve" name="verdict" value="approve" title={ approveTitle(r) }>
+			@icons.Check(icons.Size(16))
+			{ approveLabel(r.Item, r.Step.Approvals) }
+		</button>
+		<button type="submit" form="verdict-form" class="mk-button" name="verdict" value="changes" title="Send it back to the author. Say what to change in the note.">Ask for changes</button>
+		<button type="submit" form="verdict-form" class="mk-button mk-quiet" name="verdict" value="skip" title="Put it off: it moves to the end of your queue" aria-keyshortcuts="n">
+			@icons.Skip(icons.Size(16))
+			Later <kbd>n</kbd>
+		</button>
+	} else if r.Step.Changes && r.Editable && r.Viewer.Judge {
+		<button type="submit" form="dismiss-form" class="mk-button" title="The draft is fine as it is: it goes back into the queue">Dismiss the ask</button>
+	}
+	if r.Discardable {
+		<button type="submit" form="discard-form" class="mk-button mk-danger" title={ discardTitle(r.Item) }>{ discardLabel(r.Item) }</button>
+	}
+}
+
+// recordTools are the icon buttons that change the record: each opens its
+// form under the row, or, for a delete of an own proposal, asks first.
+templ recordTools(r RulingView) {
+	if r.Editable || r.Flaggable || r.Endable || r.Deletable {
+		<div class="act-tools" role="group" aria-label="Change the record" data-mk-reveal-group>
+			if r.Editable {
+				<button type="button" class="mk-icon-btn" data-mk-reveal="edit-form" aria-controls="edit-form" aria-expanded={ boolText(r.EditOpen) } title={ r.Item.EditLabel() + " (e)" } aria-label={ r.Item.EditLabel() } aria-keyshortcuts="e">
+					@icons.Edit(icons.Size(18))
+				</button>
+			}
+			if r.Flaggable {
+				<button type="button" class="mk-icon-btn" data-mk-reveal="flag-form" aria-controls="flag-form" aria-expanded="false" title="Bring up for review: say what is wrong" aria-label="Bring up for review">
+					@icons.Flag(icons.Size(18))
+				</button>
+			}
+			if r.Endable {
+				<button type="button" class="mk-icon-btn" data-mk-reveal="duplicate-form" aria-controls="duplicate-form" aria-expanded="false" title="Merge into another record, or close as its duplicate" aria-label="Merge into another record">
+					@icons.Merge(icons.Size(18))
+				</button>
+			}
+			if r.Endable && !r.Deletable {
+				if canWithdraw(r.Item) {
+					<button type="button" class="mk-icon-btn" data-mk-reveal="end-form" aria-controls="end-form" aria-expanded="false" title="Propose to withdraw or delete" aria-label="Withdraw or delete">
+						@icons.Archive(icons.Size(18))
+					</button>
+				} else {
+					<button type="button" class="mk-icon-btn mk-danger" data-mk-reveal="end-form" aria-controls="end-form" aria-expanded="false" title="Propose to delete" aria-label="Propose to delete">
+						@icons.Trash(icons.Size(18))
+					</button>
+				}
+			}
+			if r.Deletable {
+				<button type="submit" form="delete-form" class="mk-icon-btn mk-danger" title="Delete your proposal now: nobody else worked on it" aria-label="Delete your proposal">
+					@icons.Trash(icons.Size(18))
+				</button>
+			}
+		</div>
+	}
+}
+
+// actForms are the forms that the buttons of the review row send with
+// their form attribute. They hold only hidden fields.
+templ actForms(r RulingView, from string) {
+	if r.Step.Mine != "" && r.Retractable() {
+		<form id="retract-form" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/retract") } hidden>
+			<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
+			<input type="hidden" name="from" value={ from }/>
+		</form>
+	}
+	if r.Step.Mine == "" && r.Step.Role == "" && r.Step.Changes && r.Editable && r.Viewer.Judge {
+		<form id="dismiss-form" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/dismiss") } hidden>
+			<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
+			<input type="hidden" name="from" value={ from }/>
+		</form>
+	}
+	if r.Discardable {
+		<form id="discard-form" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/discard") } data-mk-confirm={ discardTitle(r.Item) + "?" } hidden>
+			<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
+			<input type="hidden" name="from" value={ from }/>
+			if r.Item.Latest.Change == rulings.ChangeFlag {
+				<input type="hidden" name="change" value={ rulings.ChangeFlag }/>
+			}
+		</form>
+	}
+	if r.Deletable {
+		<form id="delete-form" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/delete") } data-mk-confirm="Delete this proposal? It cannot come back." hidden>
+			<input type="hidden" name="from" value={ from }/>
+		</form>
+	}
+}
+
+// changeForms are the forms that the record tools open.
+templ changeForms(r RulingView, from string) {
+	if r.Editable {
+		@editForm(r.Item, from, r.EditOpen, r.Merges)
+	}
+	if r.Flaggable {
+		@flagForm(r.Item, from)
+	}
+	if r.Endable {
+		@duplicateForm(r, from)
+		if !r.Deletable {
+			@endForm(r.Item, from)
+		}
+	}
+}
+
 templ rulingCard(r RulingItem, link bool) {
 	<article class={ "ruling", "status-" + r.Status } data-mk-peek-group>
-		<p class="ruling-meta small">
-			<span class={ "tag", kindClass(r.Latest.EntryKind) }>{ r.Label() }</span>
-			<span class={ "tag", "status-tag", "status-" + r.Status }>{ statusLabel(r.Status) }</span>
-			if a := r.ApprovalText(); a != "" {
-				<span class="approvals">{ a }</span>
-			}
-			if r.Similar > 0 {
-				<span class="tag similar-tag">{ itoa(r.Similar) }% the same words</span>
-			}
-			<span>{ authorityLabel(r.Authority) }</span>
-			if len(r.Editors) > 0 {
-				<span class="muted">Edited by { strings.Join(r.Editors, ", ") }</span>
-			}
-			if r.Revisions > 1 {
-				<span class="muted">{ itoa(r.Revisions) } revisions</span>
-			}
-			if r.ImportKey != "" {
-				<span class="muted ruling-key">{ r.ImportKey }</span>
-			}
-			if link {
-				<a class="ruling-open" href={ templ.SafeURL(RulingURL(r.ID)) }>Open</a>
-			}
-		</p>
+		<header class="ruling-head">
+			<span class="ruling-tags">
+				<span class={ "mk-chip", "kind-chip", kindClass(r.Latest.EntryKind) } title={ kindMeaning(r.Kind) + " Authority: " + authorityLabel(r.Authority) + "." }>{ r.Label() }</span>
+				<span class={ "mk-chip", "status-chip", "status-" + r.Status } title={ statusMeaning(r.Status) }>{ statusLabel(r.Status) }</span>
+				if r.Similar > 0 {
+					<span class="mk-chip similar-chip" title="Another record has nearly the same words">{ itoa(r.Similar) }% the same</span>
+				}
+			</span>
+			<span class="ruling-info">
+				if link {
+					@approvalMeter(r.Status, r.Approvers)
+				}
+				if r.Revisions > 1 {
+					<span class="muted" title={ editorsTitle(r) }>{ itoa(r.Revisions) } revisions</span>
+				}
+				if r.ImportKey != "" {
+					<button type="button" class="mk-chip ruling-key" data-mk-copy-text={ r.ImportKey } data-mk-copied="Record ID copied." title="Copy the record ID">
+						@icons.Copy(icons.Size(12))
+						{ r.ImportKey }
+					</button>
+				}
+			</span>
+		</header>
 		if n := r.EndNotice(); n != "" {
-			<p class="review-notice">
+			<p class="mk-notice">
 				{ n }
 				if r.Latest.DuplicateOf != "" {
 					<a href={ templ.SafeURL(RulingURL(r.Latest.DuplicateOf)) }>Open the original ruling</a>
@@ -203,7 +344,11 @@ templ rulingCard(r RulingItem, link bool) {
 		if n := r.OpenNote(); n != "" {
 			<p class="ruling-note small"><strong>{ noteBy(r.Latest.Author) }</strong> { n }</p>
 		}
-		@revisionBody(r.Latest)
+		if link {
+			@revisionBodyLink(r.Latest, RulingURL(r.ID))
+		} else {
+			@revisionBody(r.Latest)
+		}
 		{ children... }
 	</article>
 }
@@ -234,13 +379,22 @@ templ cardImages(cs []CardRef) {
 }
 
 templ revisionBody(rev RevisionItem) {
+	@revisionBodyLink(rev, "")
+}
+
+// revisionBodyLink is a revision whose title links to href, the record
+// page, in a list. An empty href leaves the title as text.
+templ revisionBodyLink(rev RevisionItem, href string) {
 	if rev.Body != "" {
 		// The record as its glossary entry shows it, in its own box apart
 		// from the notes and the status of the record.
 		<div class="entry entry-preview">
 			<div class="entry-head">
-				<span class="title">{ rev.EntryTitle }</span>
-				<span class={ "tag", kindClass(rev.EntryKind) }>{ rev.EntryKind }</span>
+				if href != "" {
+					<a class="title" href={ templ.SafeURL(href) }>{ rev.EntryTitle }</a>
+				} else {
+					<span class="title">{ rev.EntryTitle }</span>
+				}
 			</div>
 			<div class="body prose">
 				@templ.Raw(string(rev.Body))
@@ -335,29 +489,29 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 			<div class="review">
 			<h1>Export to Archon Arcana</h1>
 			if e.Missing {
-				<p class="review-notice" role="status">No import saved the glossary pages yet. Run the rulings import with -write.</p>
+				<p class="mk-notice" role="status">No import saved the glossary pages yet. Run the rulings import with -write.</p>
 			} else {
 				<p>
 					Each glossary rule is its own Archon Arcana page. This list has each published rule whose text differs from its live page, and each rulebook rule that has no page yet. A save replaces the live text, also an edit made on Archon Arcana. For each one, copy the wikitext, open the editor of the page, select all of its text, paste, then check "Show changes" before you save.
 				</p>
 				<p class="small" role="status">{ countText(len(e.Changes), "page") } to update.</p>
 				if e.Saved > 0 {
-					<p class="review-done" role="status">{ countText(e.Saved, "page") } saved to Archon Arcana.</p>
+					<p class="mk-notice mk-ok" role="status">{ countText(e.Saved, "page") } saved to Archon Arcana.</p>
 				}
 				if len(e.Changed) > 0 {
-					<p class="review-notice" role="alert">Archon Arcana changed these pages after this page was loaded, so they are not saved: { strings.Join(e.Changed, ", ") }. Check the new changes below, then save again.</p>
+					<p class="mk-notice mk-error" role="alert">Archon Arcana changed these pages after this page was loaded, so they are not saved: { strings.Join(e.Changed, ", ") }. Check the new changes below, then save again.</p>
 				}
 				if len(e.Failed) > 0 {
-					<p class="review-notice" role="alert">These pages could not be saved: { strings.Join(e.Failed, ", ") }. Try again later.</p>
+					<p class="mk-notice mk-error" role="alert">These pages could not be saved: { strings.Join(e.Failed, ", ") }. Try again later.</p>
 				}
 				if e.Save && len(e.Changes) > 0 {
-					<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary + "/save") } data-busy="Saving…">
+					<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary + "/save") } data-mk-busy="Saving…">
 						for _, c := range e.Changes {
 							if c.LiveSum != "" {
 								<input type="hidden" name={ "sum:" + c.Title } value={ c.LiveSum }/>
 							}
 						}
-						<button type="submit" class="button primary">Save { countText(len(e.Changes), "page") } to Archon Arcana</button>
+						<button type="submit" class="mk-button mk-primary">Save { countText(len(e.Changes), "page") } to Archon Arcana</button>
 					</form>
 				}
 				@exportChanges(glossaryEmpty(e)) {
@@ -372,23 +526,22 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 							<p class="small">Archon Arcana changed this page after the import. The save replaces that change with the review text.</p>
 						}
 						if c.LiveError {
-							<p class="review-notice" role="alert">The live page could not be read, so this diff shows the page at the last import. Reload this page to save it.</p>
+							<p class="mk-notice mk-error" role="alert">The live page could not be read, so this diff shows the page at the last import. Reload this page to save it.</p>
 						}
 						@diffview.Panes(diffview.Side{Title: "Archon Arcana now", Hide: c.New}, diffview.Side{Title: "Review"}, c.Diff)
 						if e.Save && c.LiveSum != "" {
-							<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary + "/save") } data-busy="Saving…">
+							<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary + "/save") } data-mk-busy="Saving…">
 								<input type="hidden" name="title" value={ c.Title }/>
 								<input type="hidden" name={ "sum:" + c.Title } value={ c.LiveSum }/>
-								<button type="submit" class="button">Save this page to Archon Arcana</button>
+								<button type="submit" class="mk-button">Save this page to Archon Arcana</button>
 							</form>
 						}
-						<details class="export-full">
+						<details class="export-full mk-fold">
 							<summary class="small">Wikitext to paste by hand</summary>
 							<textarea id={ "glossary-text-" + itoa(i) } class="export-text" readonly rows="8" spellcheck="false" aria-label={ "Wikitext of " + c.Title }>{ c.Text }</textarea>
 							<div class="queue-actions export-copy">
-								<button type="button" class="button" data-copy={ "glossary-text-" + itoa(i) }>Copy the wikitext</button>
-								<a class="button" href={ templ.SafeURL(c.EditURL()) } rel="noopener" target="_blank">Open the editor</a>
-								<span class="small muted" data-copy-status role="status"></span>
+								<button type="button" class="mk-button" data-mk-copy={ "glossary-text-" + itoa(i) }>Copy the wikitext</button>
+								<a class="mk-button" href={ templ.SafeURL(c.EditURL()) } rel="noopener" target="_blank">Open the editor</a>
 							</div>
 						</details>
 					}
@@ -408,34 +561,34 @@ templ ExportPage(v PageView, e ExportView) {
 			<div class="review">
 			<h1>Export to Archon Arcana</h1>
 			if e.Missing {
-				<p class="review-notice" role="status">No import saved this page yet. Run the rulings import with -write.</p>
+				<p class="mk-notice" role="status">No import saved this page yet. Run the rulings import with -write.</p>
 			} else {
 				<p>
 					This is the source of the Archon Arcana page <a href={ templ.SafeURL(e.Page.URL()) }>{ e.Page.Title }</a> as it is now, with the published rulings of the review. A ruling that only the review changed replaces its block. A ruling that only Archon Arcana changed keeps the Archon Arcana text. New published rulings go at the end.
 				</p>
 				if e.Taken {
-					<p class="review-notice" role="status">The Archon Arcana text is now the newest revision of the ruling.</p>
+					<p class="mk-notice" role="status">The Archon Arcana text is now the newest revision of the ruling.</p>
 				}
 				if e.Saved {
-					<p class="review-done" role="status">The export is saved to Archon Arcana.</p>
+					<p class="mk-notice mk-ok" role="status">The export is saved to Archon Arcana.</p>
 				}
 				if e.SaveError != "" {
-					<p class="review-notice" role="alert">{ e.SaveError }</p>
+					<p class="mk-notice mk-error" role="alert">{ e.SaveError }</p>
 				}
 				if e.Kept {
-					<p class="review-notice" role="status">The export now writes the Codex text over the Archon Arcana edit.</p>
+					<p class="mk-notice" role="status">The export now writes the Codex text over the Archon Arcana edit.</p>
 				}
 				if e.Linked {
-					<p class="review-notice" role="status">The ruling is linked to its Archon Arcana block.</p>
+					<p class="mk-notice" role="status">The ruling is linked to its Archon Arcana block.</p>
 				}
 				if e.Closed {
-					<p class="review-notice" role="status">The ruling is imported, and the proposal is in its history.</p>
+					<p class="mk-notice" role="status">The ruling is imported, and the proposal is in its history.</p>
 				}
 				if e.LiveError {
-					<p class="review-notice" role="status">Archon Arcana could not be read now, so the export starts from the import of { e.Imported }. Reload the page to try again.</p>
+					<p class="mk-notice" role="status">Archon Arcana could not be read now, so the export starts from the import of { e.Imported }. Reload the page to try again.</p>
 				}
 				if e.Unimported > 0 {
-					<p class="review-notice" role="status">Archon Arcana has { countText(e.Unimported, "ruling") } that the import of { e.Imported } does not have. The export keeps them. Import each one below.</p>
+					<p class="mk-notice" role="status">Archon Arcana has { countText(e.Unimported, "ruling") } that the import of { e.Imported } does not have. The export keeps them. Import each one below.</p>
 				}
 				<p class="small" role="status">
 					{ countText(e.Count(rulings.BlockOurs), "review change") },
@@ -447,7 +600,7 @@ templ ExportPage(v PageView, e ExportView) {
 				@exportSteps(e.Page.Title, e.Page.EditURL())
 				@exportBlocks(e)
 				if len(e.Spacing) > 0 {
-					<details class="ruling-fold">
+					<details class="ruling-fold mk-fold">
 						<summary><h2>Whitespace changes ({ itoa(len(e.Spacing)) })</h2></summary>
 						<p class="small">The export puts a blank line between rulings.</p>
 						@exportHunks(e.Spacing, "Archon Arcana now", "Export")
@@ -477,9 +630,9 @@ templ exportBlocks(e ExportView) {
 						if b.State == rulings.BlockAALink {
 							<input type="hidden" name="link" value={ b.RulingID }/>
 						}
-						<button type="submit" class="button">{ takeLabel(b.State) }</button>
+						<button type="submit" class="mk-button">{ takeLabel(b.State) }</button>
 						if b.State == rulings.BlockAA {
-							<button type="submit" class="button" name="keep" value="1">Keep the Codex text</button>
+							<button type="submit" class="mk-button" name="keep" value="1">Keep the Codex text</button>
 						}
 					</form>
 				}
@@ -494,7 +647,7 @@ templ exportBlocks(e ExportView) {
 									<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + e.Page.Key + "/take") }>
 										<input type="hidden" name="index" value={ itoa(b.Index) }/>
 										<input type="hidden" name="link" value={ x.ID }/>
-										<button type="submit" class="button">Link this block to the ruling</button>
+										<button type="submit" class="mk-button">Link this block to the ruling</button>
 									</form>
 								</li>
 							}
@@ -512,7 +665,7 @@ templ exportBlocks(e ExportView) {
 									<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + e.Page.Key + "/take") }>
 										<input type="hidden" name="index" value={ itoa(b.Index) }/>
 										<input type="hidden" name="close" value={ x.ID }/>
-										<button type="submit" class="button">Import and close this proposal</button>
+										<button type="submit" class="mk-button">Import and close this proposal</button>
 									</form>
 								</li>
 							}

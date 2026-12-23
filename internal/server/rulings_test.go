@@ -808,7 +808,7 @@ func TestReviewQueue(t *testing.T) {
 	body := rec.Body.String()
 
 	if rec.Code != http.StatusOK || !strings.Contains(body, "Anger readies.") ||
-		!strings.Contains(body, "Your approval as a judge is approval 2 of 2.") ||
+		!strings.Contains(body, "it publishes now") ||
 		!strings.Contains(body, `action="/manage/queue/`+rulingID+`"`) ||
 		!strings.Contains(body, "<strong>Judge One</strong> (judge) approved") {
 		t.Fatalf("queue page %d:\n%s", rec.Code, body)
@@ -894,13 +894,13 @@ func TestRulingPageReview(t *testing.T) {
 		"<h1>New Community Commentary</h1>",
 		`href="https://example.com/9"`,
 		"<p>A: Yes.</p>",
-		"Your approval as a judge is approval 2 of 2.",
-		"Judge approvals: 1 of 2: ✅ Judge One",
-		"<h2>Judge review</h2>",
+		"it publishes now",
+		`title="Approved by Judge One. The second approval publishes it."`,
+		`<h2 id="review-heading">Review</h2>`,
 		`action="/manage/queue/` + rulingID + `"`,
 		`name="from" value="ruling"`,
-		">Later</button>",
-		"Edit draft",
+		"Later <kbd>n</kbd>",
+		`aria-label="Edit draft"`,
 		`action="/manage/review/` + rulingID + `/edit"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -1413,7 +1413,7 @@ func TestExportDiff(t *testing.T) {
 	}{
 		{"same as the import", src, nil,
 			[]string{"Review change", "<mark>No</mark>", "<mark>Yes</mark>",
-				`data-copy="export-text"`, `id="export-text"`},
+				`data-mk-copy="export-text"`, `id="export-text"`},
 			[]string{"Take the Archon Arcana text", "Whitespace changes", "after the import"}},
 		{
 			"edited on AA",
@@ -1738,7 +1738,7 @@ func TestRulingMerge(t *testing.T) {
 
 	body := getAs(h, page, judge).Body.String()
 	for _, want := range []string{
-		"Another ruling has nearly the same words", `id="related"`, "% the same words",
+		"Another ruling has nearly the same words", `id="related"`, "% the same<",
 		"into community-commentary:85</button>", "as a duplicate of community-commentary:85</button>", "it closes at once",
 		"Mark as a duplicate and close", "Merge as an edit of the original",
 		`data-find="/manage/review/find"`,
@@ -1961,7 +1961,7 @@ func TestGlossaryExport(t *testing.T) {
 		"<mark>rulebook</mark>",
 		"{{SEO}}\nThe rulebook text.\n\n[[Category:Glossary]]",
 		`href="https://www.archonarcana.com/w143/index.php?action=edit&amp;title=Elusive"`,
-		`data-copy="glossary-text-0"`,
+		`data-mk-copy="glossary-text-0"`,
 	} {
 		if !bytes.Contains(rec.Body.Bytes(), []byte(part)) {
 			t.Errorf("body has no %q", part)

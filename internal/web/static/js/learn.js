@@ -593,42 +593,6 @@
   });
 })();
 
-// A button with data-reveal="<id>" shows or hides the element with that id,
-// such as the edit form of a ruling. The opener hides while the form shows,
-// except in a [data-reveal-group] toolbar: there it stays, and opening one
-// form closes the others of the group.
-(() => {
-  "use strict";
-
-  const set = (id, open) => {
-    const target = document.getElementById(id);
-    if (!target) return null;
-    target.hidden = !open;
-    for (const x of document.querySelectorAll(`[data-reveal="${id}"]`)) {
-      if (!x.hasAttribute("aria-expanded")) continue;
-      x.setAttribute("aria-expanded", String(open));
-      x.hidden = open && !x.closest("[data-reveal-group]");
-    }
-    return target;
-  };
-
-  for (const b of document.querySelectorAll("[data-reveal]")) {
-    b.addEventListener("click", () => {
-      const target = document.getElementById(b.dataset.reveal);
-      if (!target) return;
-      const open = target.hidden;
-      const group = b.closest("[data-reveal-group]");
-      if (open && group) {
-        for (const o of group.querySelectorAll("[data-reveal][aria-expanded=true]")) {
-          if (o.dataset.reveal !== b.dataset.reveal) set(o.dataset.reveal, false);
-        }
-      }
-      set(b.dataset.reveal, open);
-      if (open) target.querySelector("textarea, input:not([type=hidden])")?.focus();
-    });
-  }
-})();
-
 // A field with data-find="<url>" searches the rulings as the reviewer
 // types, and a pick of a match puts its ID into the field.
 (() => {
@@ -714,27 +678,6 @@
   }
 })();
 
-// A button with data-copy="<id>" copies the value of that field, such as
-// the export wikitext, even while the field is in a closed fold.
-(() => {
-  "use strict";
-
-  for (const b of document.querySelectorAll("[data-copy]")) {
-    b.addEventListener("click", async () => {
-      const field = document.getElementById(b.dataset.copy);
-      const status = b.parentElement.querySelector("[data-copy-status]");
-      if (!field) return;
-      try {
-        await navigator.clipboard.writeText(field.value);
-        if (status) status.textContent = "Copied.";
-      } catch {
-        if (status)
-          status.textContent = "The copy failed. Open the full wikitext and copy it by hand.";
-      }
-    });
-  }
-})();
-
 // The review forms keep their text in local storage as the reviewer types,
 // and a reload or a sign-in brings it back. The access token lasts 15
 // minutes, so a post renews it first: a long edit then posts signed in.
@@ -809,7 +752,7 @@
       note.textContent = "Your unsaved text is back from this browser.";
       form.prepend(note);
       const box = form.closest("[id]");
-      if (box?.hidden) document.querySelector(`[data-reveal="${box.id}"]`)?.click();
+      if (box?.hidden) document.querySelector(`[data-mk-reveal="${box.id}"]`)?.click();
     }
 
     let timer = 0;
@@ -844,83 +787,6 @@
       form.requestSubmit(submitter);
     });
   }
-})();
-
-// A form with data-confirm asks in the page before it sends. The first
-// submit shows the question next to the button. The confirm button sends the
-// form. It listens in the capture phase, so it runs before the draft keeper,
-// which sends the form again.
-(() => {
-  "use strict";
-
-  const ask = (form, submitter) => {
-    const button = submitter || form.querySelector('[type="submit"]');
-    const box = document.createElement("span");
-    box.className = "confirm-ask";
-    box.setAttribute("role", "status");
-    box.setAttribute("aria-live", "polite");
-
-    const q = document.createElement("span");
-    q.textContent = form.dataset.confirm;
-
-    const yes = document.createElement("button");
-    yes.type = "button";
-    yes.className = "button primary";
-    yes.textContent = "Confirm";
-
-    const no = document.createElement("button");
-    no.type = "button";
-    no.className = "button";
-    no.textContent = "Cancel";
-
-    const close = () => {
-      box.remove();
-      if (button) {
-        button.hidden = false;
-        button.focus();
-      }
-    };
-    yes.addEventListener("click", () => {
-      form.dataset.confirmed = "1";
-      box.remove();
-      if (button) {
-        button.hidden = false;
-      }
-      form.requestSubmit(button);
-    });
-    no.addEventListener("click", close);
-    box.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        close();
-      }
-    });
-
-    box.append(q, yes, no);
-    if (button) {
-      button.hidden = true;
-      button.after(box);
-    } else {
-      form.append(box);
-    }
-    yes.focus();
-  };
-
-  document.addEventListener(
-    "submit",
-    (e) => {
-      const f = e.target;
-      if (!(f instanceof HTMLFormElement) || !f.dataset.confirm || f.dataset.confirmed) {
-        return;
-      }
-
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      if (!f.querySelector(".confirm-ask")) {
-        ask(f, e.submitter);
-      }
-    },
-    true,
-  );
 })();
 
 // The cards field of the ruling forms: each card is a chip with a remove
@@ -1262,7 +1128,7 @@
 
     const add = document.createElement("button");
     add.type = "button";
-    add.className = "button source-add";
+    add.className = "mk-button source-add";
     add.textContent = "+ Add a source";
     add.setAttribute("aria-expanded", "false");
     add.setAttribute("aria-controls", id);
@@ -1287,11 +1153,11 @@
     actions.className = "queue-actions";
     const ok = document.createElement("button");
     ok.type = "button";
-    ok.className = "button primary";
+    ok.className = "mk-button mk-primary";
     ok.textContent = "Add";
     const cancel = document.createElement("button");
     cancel.type = "button";
-    cancel.className = "button";
+    cancel.className = "mk-button";
     cancel.textContent = "Cancel";
     actions.append(ok, cancel);
 
@@ -1596,13 +1462,13 @@
     if (!href) {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "button";
+      b.className = "mk-button";
       b.disabled = true;
       b.textContent = text;
       return b;
     }
     const a = document.createElement("a");
-    a.className = "button";
+    a.className = "mk-button";
     a.href = href;
     a.textContent = text;
     if (rel) a.rel = rel;
@@ -1619,49 +1485,6 @@
     button(saved.list, "Back to the list"),
   );
   nav.hidden = false;
-})();
-
-// A form with data-busy shows that it sends: the submit button mutes, shows
-// a spinner and the data-busy text, and a second submit does nothing. A save
-// to Archon Arcana takes some seconds.
-(() => {
-  "use strict";
-
-  document.addEventListener("submit", (e) => {
-    const f = e.target;
-    if (!(f instanceof HTMLFormElement) || !f.dataset.busy || e.defaultPrevented) {
-      return;
-    }
-    if (f.getAttribute("aria-busy") === "true") {
-      e.preventDefault();
-      return;
-    }
-
-    f.setAttribute("aria-busy", "true");
-    const button = e.submitter || f.querySelector('[type="submit"]');
-    if (!button) return;
-
-    button.dataset.label = button.textContent;
-    button.classList.add("is-busy");
-    button.setAttribute("aria-disabled", "true");
-    const spin = document.createElement("span");
-    spin.className = "spinner";
-    spin.setAttribute("aria-hidden", "true");
-    button.replaceChildren(spin, document.createTextNode(f.dataset.busy));
-  });
-
-  // The back button can show the page from the cache with the busy form.
-  window.addEventListener("pageshow", (e) => {
-    if (!e.persisted) return;
-    for (const f of document.querySelectorAll('form[data-busy][aria-busy="true"]')) {
-      f.removeAttribute("aria-busy");
-      for (const b of f.querySelectorAll(".is-busy")) {
-        b.classList.remove("is-busy");
-        b.removeAttribute("aria-disabled");
-        b.textContent = b.dataset.label || b.textContent;
-      }
-    }
-  });
 })();
 
 // A source file thumbnail opens large in the source dialog. A PDF opens in
@@ -1738,12 +1561,12 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!keys || !location.pathname.startsWith("/manage")) return;
 
   keys.n = () => {
-    const later = document.querySelector('.queue-form button[value="skip"]');
+    const later = document.querySelector('button[value="skip"]');
     if (location.pathname === "/manage/queue" && later) later.click();
     else location.href = "/manage/queue";
   };
   keys.e = () => {
-    const edit = document.querySelector('button[data-reveal="edit-form"]');
+    const edit = document.querySelector('button[data-mk-reveal="edit-form"]');
     if (!edit) return;
     if (edit.getAttribute("aria-expanded") !== "true") edit.click();
     document.querySelector("#edit-form textarea, #edit-form input:not([type=hidden])")?.focus();

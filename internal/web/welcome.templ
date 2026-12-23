@@ -21,9 +21,9 @@ templ WelcomePage(v PageView, signIn string) {
 			</p>
 			<p class="welcome-actions">
 				if signIn != "" {
-					<a class="button primary" href={ templ.SafeURL(signIn) }>Sign in</a>
+					<a class="mk-button mk-primary" href={ templ.SafeURL(signIn) }>Sign in</a>
 				} else {
-					<a class="button primary" href={ templ.SafeURL(client.DefaultLoginURL + "/account") }>Connect Discord on your account page</a>
+					<a class="mk-button mk-primary" href={ templ.SafeURL(client.DefaultLoginURL + "/account") }>Connect Discord on your account page</a>
 				}
 			</p>
 			if signIn == "" {

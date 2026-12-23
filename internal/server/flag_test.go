@@ -57,7 +57,7 @@ func TestRulingFlag(t *testing.T) {
 	h2, priv2 := reviewHandler(t, fakeRulings{list: []rulings.Ruling{flagged}})
 
 	body = getAs(h2, page, token(t, priv2, client.RoleCodexJudge)).Body.String()
-	if !strings.Contains(body, "Close with no change") ||
+	if !strings.Contains(body, ">Close request<") ||
 		strings.Contains(body, "Bring up for review") ||
 		!strings.Contains(body, ">Proposal<") {
 		t.Error("a review request has no close button")
@@ -84,7 +84,14 @@ func TestRulingDeleteOwn(t *testing.T) {
 	judge := token(t, priv, client.RoleCodexJudge)
 	page := "/manage/review/" + rulingID
 
-	if body := getAs(h, page, judge).Body.String(); !strings.Contains(body, "Delete my proposal") {
+	if body := getAs(
+		h,
+		page,
+		judge,
+	).Body.String(); !strings.Contains(
+		body,
+		`aria-label="Delete your proposal"`,
+	) {
 		t.Error("the author has no delete button")
 	}
 

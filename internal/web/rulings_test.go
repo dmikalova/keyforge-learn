@@ -123,10 +123,11 @@ func TestRulingDetailLastJudgeStep(t *testing.T) {
 	out := renderToString(t, rulingDetail(v, "ruling"))
 
 	for _, want := range []string{
-		"<h2>Judge review</h2>",
-		"Judge approvals: 1 of 2: ✅ Ann",
-		"It publishes the ruling.",
-		">Publish new community commentary</button>",
+		`<h2 id="review-heading">Review</h2>`,
+		`title="Approved by Ann. The second approval publishes it."`,
+		"1 of 2 approvals",
+		"it publishes now",
+		"Publish draft</button>",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q", want)
@@ -137,10 +138,13 @@ func TestRulingDetailLastJudgeStep(t *testing.T) {
 		t.Error("the page restates the role of the editor")
 	}
 
-	_, row, _ := strings.Cut(out, `value="approve"`)
-	row, _, _ = strings.Cut(row, "</form>")
+	_, row, _ := strings.Cut(out, `class="act-row"`)
+	row, _, _ = strings.Cut(row, `id="edit-form"`)
 
-	for _, want := range []string{"Ask for changes", ">Later<", "Edit draft", "Mark as a duplicate", "Withdraw or delete"} {
+	for _, want := range []string{
+		"Ask for changes", "Later <kbd>n</kbd>", `aria-label="Edit draft"`,
+		`aria-label="Merge into another record"`, `aria-label="Withdraw or delete"`,
+	} {
 		if !strings.Contains(row, want) {
 			t.Errorf("the verdict row has no %q", want)
 		}

@@ -541,63 +541,112 @@ func (r RulingItem) RecordName() string {
 func waitText(r RulingView) string {
 	switch r.Item.Status {
 	case rulings.StatusIdea:
-		return "It is a proposal. Edit the draft with its full wording to make it a draft for the judges."
-	case rulings.StatusDraft:
+		return "A proposal: it needs its wording before the judges review it."
+	case rulings.StatusDraft, rulings.StatusInReview:
 		return "It waits for judge approvals."
 	case rulings.StatusWithdrawn:
-		return "It is withdrawn."
+		return "Withdrawn."
 	case rulings.StatusDeleted:
-		return "It is deleted."
+		return "Deleted."
 	case rulings.StatusDuplicate:
-		return "It is a duplicate of another ruling."
+		return "A duplicate of another record."
 	}
 
-	return "It is published. Edit the draft to start a new revision, or bring it up for review with a comment."
+	if r.Progress.Publisher != "" {
+		return "Published by " + r.Progress.Publisher + "."
+	}
+
+	return "Published."
 }
 
-// progressLines say how far the newest revision got and who reviewed it.
-func progressLines(r RulingView) []string {
-	p := r.Progress
-
-	var out []string
-
-	sep := ": "
-
-	switch r.Item.Status {
-	case rulings.StatusPublished:
-		if p.Publisher != "" {
-			out = append(out, "Published by "+p.Publisher+".")
-		}
-	case rulings.StatusDraft, rulings.StatusInReview:
-		line := "Judge approvals: " + itoa(len(p.Approvers)) + " of " + itoa(rulings.JudgeApprovals)
-		if len(p.Approvers) == 0 {
-			out = append(out, line+".")
-
-			break
-		}
-
-		for _, name := range p.Approvers {
-			line += sep + "\u2705 " + name
-			sep = " "
-		}
-
-		out = append(out, line)
+// editorsTitle is the hover text of the revision count: who edited.
+func editorsTitle(r RulingItem) string {
+	if len(r.Editors) == 0 {
+		return "The history has each revision"
 	}
 
-	return out
+	return "Edited by " + strings.Join(r.Editors, ", ")
 }
 
-// reviewHeading names the review box after the role that the reviewer has
-// on the ruling.
-func reviewHeading(s rulings.Step) string {
-	switch s.Role {
-	case rulings.RoleJudge:
-		return "Judge review"
-	case "":
-		return "Your review"
+// approvalTitle is the hover text of the approval meter: who approved.
+func approvalTitle(approvers []string) string {
+	if len(approvers) == 0 {
+		return "No judge approved this revision yet. The " + ordinal(rulings.JudgeApprovals) +
+			" approval publishes it."
 	}
 
-	return strings.ToUpper(s.Role[:1]) + s.Role[1:] + " review"
+	return "Approved by " + strings.Join(approvers, ", ") + ". The " +
+		ordinal(rulings.JudgeApprovals) + " approval publishes it."
+}
+
+// approvalCount is the text of the approval meter, such as "1 of 2
+// approvals".
+func approvalCount(n int) string {
+	return itoa(n) + " of " + itoa(rulings.JudgeApprovals) + " approvals"
+}
+
+// ordinal is a small number as a word of order, such as "second".
+func ordinal(n int) string {
+	switch n {
+	case 1:
+		return "first"
+	case 2:
+		return "second"
+	case 3:
+		return "third"
+	}
+
+	return itoa(n) + "th"
+}
+
+// approveTitle is the hover text of the approve button.
+func approveTitle(r RulingView) string {
+	if r.Step.Approvals+1 >= rulings.JudgeApprovals {
+		return "Yours is the last approval it needs: it publishes now"
+	}
+
+	return "Approve this revision. It needs " + itoa(
+		rulings.JudgeApprovals,
+	) + " approvals to publish."
+}
+
+// actState says where the record stands for the reader, when the review
+// row has no verdict buttons for them.
+func actState(r RulingView) string {
+	if r.Step.Mine != "" {
+		return mineText(r)
+	}
+
+	if r.Step.Role != "" {
+		return ""
+	}
+
+	return waitText(r)
+}
+
+// discardLabel names the close of an open change: a review request, a
+// proposal to end the record, or an edit from Archon Arcana.
+func discardLabel(r RulingItem) string {
+	switch {
+	case r.Latest.Change == rulings.ChangeFlag:
+		return "Close request"
+	case rulings.Ends(r.Latest.Change):
+		return "Withdraw proposal"
+	}
+
+	return "Discard change"
+}
+
+// discardTitle says what the close of an open change does.
+func discardTitle(r RulingItem) string {
+	switch {
+	case r.Latest.Change == rulings.ChangeFlag:
+		return "Close the review request and keep the published text"
+	case rulings.Ends(r.Latest.Change):
+		return "Close the proposal and keep the record as it was"
+	}
+
+	return "Discard this change and keep the Archon Arcana text"
 }
 
 // askNote is the note of an ask for changes after the name of who asked.

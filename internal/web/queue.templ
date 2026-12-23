@@ -22,7 +22,7 @@ templ QueuePage(v PageView, q QueueView) {
 						}
 					</p>
 					<p class="queue-links">
-						<a class="button" href={ templ.SafeURL(RulingURL(q.Ruling.Item.ID)) }>Open the review page of this ruling</a>
+						<a class="mk-button" href={ templ.SafeURL(RulingURL(q.Ruling.Item.ID)) }>Open the review page of this ruling</a>
 					</p>
 					@rulingDetail(q.Ruling, "queue")
 				} else if q.agenticCount() > 0 {
@@ -36,22 +36,15 @@ templ QueuePage(v PageView, q QueueView) {
 	}
 }
 
+// notices show an error of a form in the page, and a done message as a
+// toast (data-mk-toast of mklv-ui).
 templ notices(err, done string) {
 	if err != "" {
-		<p class="review-notice" role="alert">{ err }</p>
+		<p class="mk-notice mk-error" role="alert">{ err }</p>
 	}
 	if done != "" {
-		<p class="review-done" role="status">{ done }</p>
+		<div hidden data-mk-toast={ done }></div>
 	}
-}
-
-templ stepLine(approvals int) {
-	<p class="queue-step">
-		Your approval as a judge is approval { itoa(approvals + 1) } of { itoa(rulings.JudgeApprovals) }.
-		if approvals+1 >= rulings.JudgeApprovals {
-			It publishes the ruling.
-		}
-	</p>
 }
 
 templ diffText(parts []rulings.DiffPart) {
@@ -67,100 +60,6 @@ templ diffText(parts []rulings.DiffPart) {
 	}
 }
 
-// verdictForm records a verdict on the newest revision. role is the step of
-// the reviewer: the last judge approval publishes. from is the page to
-// come back to: "queue" or "ruling". The buttons of the change forms of the
-// ruling follow the verdict buttons in the same row.
-templ verdictForm(r RulingView, role, from string) {
-	<form class="queue-form" method="post" action={ templ.SafeURL(QueuePath + "/" + r.Item.ID) }>
-		<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
-		<input type="hidden" name="from" value={ from }/>
-		<label>
-			Note
-			<textarea name="note" rows="3" placeholder="Optional. Say what to change, or why it is good."></textarea>
-		</label>
-		<div class="queue-actions" data-reveal-group>
-			<button type="submit" class="button primary verdict-approve" name="verdict" value="approve">{ approveLabel(r.Item, r.Step.Approvals) }</button>
-			<button type="submit" class="button" name="verdict" value="changes">Ask for changes</button>
-			<button type="submit" class="button" name="verdict" value="skip" title="Move this ruling to the back of your queue (n)" aria-keyshortcuts="n">Later</button>
-			@toolOpeners(r)
-		</div>
-	</form>
-}
-
-// toolOpeners are the buttons that open the forms to change the ruling: an
-// edit, a bring-up, an end, or a merge into another ruling. A form is open
-// after an error of it.
-templ toolOpeners(r RulingView) {
-	if r.Editable {
-		<button type="button" class="button" data-reveal="edit-form" aria-controls="edit-form" aria-expanded={ boolText(r.EditOpen) } title="Edit (e)" aria-keyshortcuts="e">{ r.Item.EditLabel() }</button>
-	}
-	if r.Flaggable {
-		<button type="button" class="button" data-reveal="flag-form" aria-controls="flag-form" aria-expanded="false">Bring up for review</button>
-	}
-	if r.Endable {
-		<button type="button" class="button" data-reveal="duplicate-form" aria-controls="duplicate-form" aria-expanded="false">Mark as a duplicate</button>
-	}
-	if r.Endable && !r.Deletable {
-		<button type="button" class="button" data-reveal="end-form" aria-controls="end-form" aria-expanded="false">
-			if canWithdraw(r.Item) {
-				Withdraw or delete
-			} else {
-				Delete
-			}
-		</button>
-	}
-}
-
-// rulingTools holds the change forms of the ruling. With openers, it also
-// holds the buttons that open them. Without openers, the verdict row holds
-// those buttons.
-templ rulingTools(r RulingView, from string, openers bool) {
-	if r.Editable || r.Endable || r.Discardable || r.Flaggable || r.Deletable {
-		<section class="ruling-tools" aria-label="Change the ruling">
-			if openers || r.Deletable || r.Discardable {
-				<div class="queue-actions" data-reveal-group>
-					if openers {
-						@toolOpeners(r)
-					}
-					if r.Deletable {
-						<form method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/delete") } data-confirm="Delete this ruling? It cannot come back.">
-							<input type="hidden" name="from" value={ from }/>
-							<button type="submit" class="button" title="Only you worked on it, so it goes at once">Delete my proposal</button>
-						</form>
-					}
-					if r.Discardable {
-						<form method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/discard") }>
-							<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
-							<input type="hidden" name="from" value={ from }/>
-							if r.Item.Latest.Change == rulings.ChangeFlag {
-								<input type="hidden" name="change" value={ rulings.ChangeFlag }/>
-								<button type="submit" class="button" title="Close the review request and keep the published text">Close with no change</button>
-							} else if rulings.Ends(r.Item.Latest.Change) {
-								<button type="submit" class="button" title="Keep the record as it was before the proposal">Withdraw the proposal to close it</button>
-							} else {
-								<button type="submit" class="button" title="End the proposed change and keep the Archon Arcana text">Discard this change</button>
-							}
-						</form>
-					}
-				</div>
-			}
-			if r.Editable {
-				@editForm(r.Item, from, r.EditOpen, r.Merges)
-			}
-			if r.Flaggable {
-				@flagForm(r.Item, from)
-			}
-			if r.Endable {
-				@duplicateForm(r, from)
-				if !r.Deletable {
-					@endForm(r.Item, from)
-				}
-			}
-		</section>
-	}
-}
-
 // flagForm brings a published ruling up for review with only a comment.
 templ flagForm(r RulingItem, from string) {
 	<form id="flag-form" class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/flag") } hidden>
@@ -173,8 +72,8 @@ templ flagForm(r RulingItem, from string) {
 			<textarea name="note" rows="3" placeholder="Such as: this conflicts with the new rulebook text on exalt" required></textarea>
 		</label>
 		<div class="queue-actions">
-			<button type="submit" class="button primary">Bring it up</button>
-			<button type="button" class="button" data-reveal="flag-form" aria-controls="flag-form">Cancel</button>
+			<button type="submit" class="mk-button mk-primary">Bring it up</button>
+			<button type="button" class="mk-button" data-mk-reveal="flag-form" aria-controls="flag-form">Cancel</button>
 		</div>
 	</form>
 }
@@ -203,8 +102,8 @@ templ endForm(r RulingItem, from string) {
 			<input name="note" type="text" placeholder="Such as: a test ruling" autocomplete="off" required/>
 		</label>
 		<div class="queue-actions">
-			<button type="submit" class="button primary">Propose it</button>
-			<button type="button" class="button" data-reveal="end-form" aria-controls="end-form">Cancel</button>
+			<button type="submit" class="mk-button mk-primary">Propose it</button>
+			<button type="button" class="mk-button" data-mk-reveal="end-form" aria-controls="end-form">Cancel</button>
 		</div>
 	</form>
 }
@@ -245,13 +144,13 @@ templ duplicateForm(r RulingView, from string) {
 			<input name="note" type="text" placeholder="Optional" autocomplete="off"/>
 		</label>
 		@mergeOptions() {
-			<button type="submit" class="button" name="edit" value="1">Merge as an edit of the original</button>
+			<button type="submit" class="mk-button" name="edit" value="1">Merge as an edit of the original</button>
 		}
 		@closeDuplicate() {
-			<button type="submit" class="button primary" name="edit" value="">Mark as a duplicate and close</button>
+			<button type="submit" class="mk-button mk-primary" name="edit" value="">Mark as a duplicate and close</button>
 		}
 		<div class="queue-actions">
-			<button type="button" class="button" data-reveal="duplicate-form" aria-controls="duplicate-form">Cancel</button>
+			<button type="button" class="mk-button" data-mk-reveal="duplicate-form" aria-controls="duplicate-form">Cancel</button>
 		</div>
 	</form>
 }
@@ -345,34 +244,8 @@ templ editForm(r RulingItem, from string, open, merges bool) {
 			}
 		</label>
 		<div class="queue-actions">
-			<button type="submit" class="button primary">Save the change</button>
-			<button type="button" class="button" data-reveal="edit-form" aria-controls="edit-form">Cancel</button>
-		</div>
-	</form>
-}
-
-// retractForm says what the reviewer did and lets them take it back.
-templ retractForm(r RulingView, from string) {
-	<form class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.Item.ID) + "/retract") }>
-		<input type="hidden" name="revision" value={ itoa(r.Item.Latest.Number) }/>
-		<input type="hidden" name="from" value={ from }/>
-		<p class="queue-step">{ mineText(r) }</p>
-		if r.Retractable() {
-			<div class="queue-actions">
-				<button type="submit" class="button" title="Remove your verdict so that you can review again">Take back</button>
-			</div>
-		}
-	</form>
-}
-
-// dismissForm dismisses the requests for changes of the newest revision.
-templ dismissForm(r RulingItem, from string) {
-	<form class="queue-form" method="post" action={ templ.SafeURL(RulingURL(r.ID) + "/dismiss") }>
-		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
-		<input type="hidden" name="from" value={ from }/>
-		<p class="queue-step">The ruling waits until somebody edits the draft, or dismisses the ask if the ruling is fine as it is.</p>
-		<div class="queue-actions">
-			<button type="submit" class="button">Dismiss the request for changes</button>
+			<button type="submit" class="mk-button mk-primary">Save the change</button>
+			<button type="button" class="mk-button" data-mk-reveal="edit-form" aria-controls="edit-form">Cancel</button>
 		</div>
 	</form>
 }
@@ -410,10 +283,10 @@ templ mergeForm(r RulingView, x RulingItem, from string) {
 		<input type="hidden" name="change" value={ rulings.ChangeDuplicate }/>
 		<input type="hidden" name="original" value={ x.ID }/>
 		@mergeOptions() {
-			<button type="submit" class="button" name="edit" value="1">Merge { r.Item.RecordName() } into { x.RecordName() }</button>
+			<button type="submit" class="mk-button" name="edit" value="1">Merge { r.Item.RecordName() } into { x.RecordName() }</button>
 		}
 		@closeDuplicate() {
-			<button type="submit" class="button" name="edit" value="">Close { r.Item.RecordName() } as a duplicate of { x.RecordName() }</button>
+			<button type="submit" class="mk-button" name="edit" value="">Close { r.Item.RecordName() } as a duplicate of { x.RecordName() }</button>
 		}
 		if !r.Mergeable {
 			<p class="small muted">Each is a proposal: { r.Item.RecordName() } closes when { itoa(rulings.JudgeApprovals) } judges approve it.</p>
@@ -424,7 +297,7 @@ templ mergeForm(r RulingView, x RulingItem, from string) {
 // history is each revision of a ruling with its change, its note, its
 // source and its reviews, the newest first. It starts folded.
 templ history(h []HistoryEntry) {
-	<details class="ruling-fold">
+	<details class="ruling-fold mk-fold">
 		<summary>
 			<h2>History</h2>
 			<span class="muted small">{ countText(revisionCount(h), "revision") }, { countText(reviewCount(h), "review") }</span>

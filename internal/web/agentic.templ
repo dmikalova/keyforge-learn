@@ -11,7 +11,7 @@ templ agenticStep(a AgenticNext) {
 		{ waitingText(a.Count) } An agent wrote this proposal. Only the agentic reviewers see it. Approve it to make it a draft under your name, which then waits for the judges. Reject it to discard it.
 	</p>
 	if !a.Promoter {
-		<p class="review-notice" role="status">You can reject proposals. An approval needs the judge role.</p>
+		<p class="mk-notice" role="status">You can reject proposals. An approval needs the judge role.</p>
 	}
 	@agenticItem(a.Item, a.Promoter)
 }
@@ -54,11 +54,11 @@ templ agenticItem(it AgenticItem, promoter bool) {
 		<div class="agentic-actions">
 			if promoter && !it.Stale() {
 				<form method="post" action={ templ.SafeURL(AgenticPath + "/" + it.ID + "/promote") }>
-					<button type="submit" class="button primary">Approve</button>
+					<button type="submit" class="mk-button mk-primary">Approve</button>
 				</form>
 			}
 			<form method="post" action={ templ.SafeURL(AgenticPath + "/" + it.ID + "/discard") }>
-				<button type="submit" class="button">Reject</button>
+				<button type="submit" class="mk-button">Reject</button>
 			</form>
 		</div>
 	</article>

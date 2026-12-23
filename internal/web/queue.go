@@ -159,7 +159,7 @@ func approveLabel(r RulingItem, approvals int) string {
 	}
 
 	if r.Proposal == "new" {
-		return verb + " new " + strings.ToLower(rulingKindLabel(r.Kind))
+		return verb + " draft"
 	}
 
 	return verb + " edit"

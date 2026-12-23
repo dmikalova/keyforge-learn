@@ -51,7 +51,7 @@ func TestApproveLabel(t *testing.T) {
 		{0, rulings.ChangeWithdraw, "edit", "Approve withdrawal"},
 		{0, rulings.ChangeDelete, "edit", "Approve deletion"},
 		{0, rulings.ChangeWording, "edit", "Approve edit"},
-		{0, rulings.ChangeNew, "new", "Approve new community commentary"},
+		{0, rulings.ChangeNew, "new", "Approve draft"},
 		{1, rulings.ChangeWording, "edit", "Publish edit"},
 		{1, rulings.ChangeWithdraw, "edit", "Publish withdrawal"},
 	} {

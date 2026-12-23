@@ -207,7 +207,7 @@ func NewRulingPage(v PageView, n NewRulingView) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</textarea></label><div class=\"queue-actions\"><button type=\"submit\" class=\"button primary\">Save the draft</button></div></form></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</textarea></label><div class=\"queue-actions\"><button type=\"submit\" class=\"mk-button mk-primary\">Save the draft</button></div></form></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
