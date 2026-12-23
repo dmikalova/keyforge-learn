@@ -607,15 +607,16 @@ templ ExportPage(v PageView, e ExportView) {
 					<p class="mk-notice" role="status">Archon Arcana could not be read now, so the export starts from the import of { e.Imported }. Reload the page to try again.</p>
 				}
 				if e.Unimported > 0 {
-					<p class="mk-notice" role="status">Archon Arcana has { countText(e.Unimported, "ruling") } that the import of { e.Imported } does not have. The export keeps them. Import each one below.</p>
+					<p class="mk-notice" role="status">Archon Arcana has { countText(e.Unimported, "record") } that the import of { e.Imported } does not have. The export keeps them. Import each one below.</p>
 				}
-				<p class="small" role="status">
-					{ countText(e.Count(rulings.BlockOurs), "review change") },
-					{ countText(e.Count(rulings.BlockNew), "new ruling") },
-					{ countText(e.Count(rulings.BlockAA), "Archon Arcana change") },
-					{ countText(e.Count(rulings.BlockBoth), "conflict") },
-					{ countText(e.Count(rulings.BlockAANew), "new Archon Arcana ruling") }.
-				</p>
+				<div class="filter-chips" role="group" aria-label="Show the blocks of a state" data-export-filter>
+					<span class="filter-name">Show</span>
+					<div class="chip-row">
+						for _, c := range exportStates(e) {
+							<button type="button" class="mk-chip" aria-pressed="false" data-state={ c.State } title={ blockNote(c.State) }>{ c.Label } <span class="mk-n">{ itoa(c.N) }</span></button>
+						}
+					</div>
+				</div>
 				@exportSteps(e.Page.Title, e.Page.EditURL())
 				@exportBlocks(e)
 				if len(e.Spacing) > 0 {
@@ -639,19 +640,15 @@ templ exportBlocks(e ExportView) {
 		for _, b := range e.Blocks {
 			@exportBlock(blockHead(b)) {
 				<p class="small">{ blockNote(b.State) }</p>
-				@diffview.Panes(diffview.Side{Title: "Archon Arcana now", Hide: b.State == rulings.BlockNew}, diffview.Side{Title: "Review", Hide: b.State == rulings.BlockRemoved || b.State == rulings.BlockAANew}, viewParts(b.Diff))
+				@diffview.Panes(blockSides(e, b))
 				if b.SpaceOnly {
 					<p class="small muted">Only spaces at the ends of lines or blank lines differ. The wiki shows both sides the same.</p>
 				}
 				if e.Take && canTake(b.State) {
-					<form class="queue-actions export-take" method="post" action={ templ.SafeURL(ExportPath + "/" + e.Page.Key + "/take") }>
+					<form id={ takeFormID(b) } method="post" action={ templ.SafeURL(ExportPath + "/" + e.Page.Key + "/take") }>
 						<input type="hidden" name="index" value={ itoa(b.Index) }/>
 						if b.State == rulings.BlockAALink {
 							<input type="hidden" name="link" value={ b.RulingID }/>
-						}
-						<button type="submit" class="mk-button">{ takeLabel(b.State) }</button>
-						if b.State == rulings.BlockAA {
-							<button type="submit" class="mk-button" name="keep" value="1">Keep the Codex text</button>
 						}
 					</form>
 				}
@@ -710,3 +707,18 @@ templ sourceThumb(src SourceItem) {
 	}
 }
 
+
+// useButton picks one side of an export block. It submits the take form of
+// the block, which sits apart from the panes.
+templ useButton(form, title string, keep bool) {
+	if keep {
+		<button type="submit" class="mk-button" form={ form } name="keep" value="1" title={ title }>Use this</button>
+	} else {
+		<button type="submit" class="mk-button" form={ form } title={ title }>Use this</button>
+	}
+}
+
+// takeButton is the take action of a block that has only one side.
+templ takeButton(form, label string) {
+	<button type="submit" class="mk-button" form={ form }>{ label }</button>
+}

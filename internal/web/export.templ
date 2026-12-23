@@ -31,7 +31,7 @@ templ exportChanges(empty string) {
 
 // exportBlock is one change of an export, with its head and its body.
 templ exportBlock(h ExportHead) {
-	<article class={ "export-block", templ.KV("export-"+h.State, h.State != "") }>
+	<article class={ "export-block", templ.KV("export-"+h.State, h.State != "") } data-state={ h.State }>
 		<header class="export-block-head">
 			<span class="tag">{ h.Tag }</span>
 			if h.LabelURL != "" {

@@ -1422,7 +1422,7 @@ func TestExportDiff(t *testing.T) {
 			[]string{
 				"Conflict",
 				"<mark>Maybe</mark>",
-				"Take the Archon Arcana text",
+				`form="take-0" title="Make the Archon Arcana text the newest revision">Use this</button>`,
 				`name="index" value="0"`,
 			},
 			nil,
@@ -1432,9 +1432,9 @@ func TestExportDiff(t *testing.T) {
 			more,
 			nil,
 			[]string{
-				"Archon Arcana has 1 ruling that the import",
+				"Archon Arcana has 1 record that the import",
 				"New on Archon Arcana",
-				"Import this ruling",
+				"Import this record",
 			},
 			nil,
 		},

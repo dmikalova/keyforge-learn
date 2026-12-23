@@ -1653,3 +1653,24 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 })();
+
+// The state chips of an export page show only the blocks of the chosen
+// states. With no chip on, every block shows.
+(() => {
+  "use strict";
+
+  const bar = document.querySelector("[data-export-filter]");
+  if (!bar) return;
+
+  bar.addEventListener("click", (e) => {
+    const chip = e.target.closest("button[data-state]");
+    if (!chip) return;
+    chip.setAttribute("aria-pressed", String(chip.getAttribute("aria-pressed") !== "true"));
+    const on = new Set(
+      [...bar.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.state),
+    );
+    for (const b of document.querySelectorAll("article.export-block[data-state]")) {
+      b.hidden = on.size > 0 && !on.has(b.dataset.state);
+    }
+  });
+})();

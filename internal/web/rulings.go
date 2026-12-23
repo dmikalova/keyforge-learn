@@ -241,14 +241,68 @@ func canTake(state string) bool {
 		state == rulings.BlockAANew || state == rulings.BlockAALink
 }
 
+// takeFormID is the ID of the take form of an export block.
+func takeFormID(b ExportBlock) string { return "take-" + itoa(b.Index) }
+
+// blockSides are the panes of an export block, with a Use this button on
+// each side that the reviewer can pick.
+func blockSides(e ExportView, b ExportBlock) (diffview.Side, diffview.Side, []diffview.Part) {
+	aa := diffview.Side{Title: "Archon Arcana now", Hide: b.State == rulings.BlockNew}
+	cx := diffview.Side{
+		Title: "Review",
+		Hide:  b.State == rulings.BlockRemoved || b.State == rulings.BlockAANew,
+	}
+
+	if e.Take && canTake(b.State) {
+		form := takeFormID(b)
+
+		switch b.State {
+		case rulings.BlockAA:
+			aa.Action = useButton(form, "Make the Archon Arcana text the newest revision", false)
+			cx.Action = useButton(form, "Write the Codex text over the Archon Arcana edit", true)
+		case rulings.BlockBoth:
+			aa.Action = useButton(form, "Make the Archon Arcana text the newest revision", false)
+		default:
+			aa.Action = takeButton(form, takeLabel(b.State))
+		}
+	}
+
+	return aa, cx, viewParts(b.Diff)
+}
+
+// ExportState is one filter chip of the export blocks.
+type ExportState struct {
+	State, Label string
+	N            int
+}
+
+// exportStates are the states of the blocks that the export has.
+func exportStates(e ExportView) []ExportState {
+	var out []ExportState
+
+	for _, s := range []ExportState{
+		{State: rulings.BlockOurs, Label: "Review changes"},
+		{State: rulings.BlockNew, Label: "New records"},
+		{State: rulings.BlockAA, Label: "Archon Arcana changes"},
+		{State: rulings.BlockBoth, Label: "Conflicts"},
+		{State: rulings.BlockAANew, Label: "New on Archon Arcana"},
+	} {
+		if s.N = e.Count(s.State); s.N > 0 {
+			out = append(out, s)
+		}
+	}
+
+	return out
+}
+
 // takeLabel is the text of the button that takes the Archon Arcana text of
 // a block.
 func takeLabel(state string) string {
 	switch state {
 	case rulings.BlockAANew:
-		return "Import this ruling"
+		return "Import this record"
 	case rulings.BlockAALink:
-		return "Link to this ruling"
+		return "Link to this record"
 	}
 
 	return "Take the Archon Arcana text"
