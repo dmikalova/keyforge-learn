@@ -522,6 +522,26 @@ func TestServers(t *testing.T) {
 		t.Fatalf("second report: %v, %v", on, err)
 	}
 
+	xmin := func() string {
+		var x string
+		if err := s.db.QueryRow(ctx, `SELECT xmin::text FROM keyforge_learn.discord_servers
+			WHERE guild_id = 'test-1'`).Scan(&x); err != nil {
+			t.Fatal(err)
+		}
+
+		return x
+	}
+
+	before := xmin()
+
+	if _, err := s.ReportServers(ctx, []Server{{ID: "test-1", Name: "MKLV private"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if after := xmin(); after != before {
+		t.Errorf("a report without a change wrote the row: xmin %s, then %s", before, after)
+	}
+
 	list, err := s.Servers(ctx)
 	if err != nil || len(list) < 2 {
 		t.Fatalf("servers: %v, %v", list, err)

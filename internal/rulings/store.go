@@ -145,6 +145,8 @@ type Store struct {
 	db *pgxpool.Pool
 	// cardTitle gives the title of a card ID, for the citation of a record.
 	cardTitle func(id string) string
+	// cache keeps the lists of the current data version.
+	cache listCache
 }
 
 // Open connects to Postgres. The transaction pooler does not keep prepared
@@ -637,6 +639,12 @@ func scanRuling(row pgx.Row) (Ruling, error) {
 // List returns the rulings that match f, in the order of their import key
 // and then their creation.
 func (s *Store) List(ctx context.Context, f Filter) ([]Ruling, error) {
+	return cached(ctx, s, fmt.Sprintf("list %#v", f), func(ctx context.Context) ([]Ruling, error) {
+		return s.list(ctx, f)
+	})
+}
+
+func (s *Store) list(ctx context.Context, f Filter) ([]Ruling, error) {
 	var (
 		where []string
 		args  []any

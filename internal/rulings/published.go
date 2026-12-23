@@ -14,6 +14,10 @@ import (
 // import from Archon Arcana wrote or that an editor approved. A ruling whose
 // published revision ends it or marks it as archived is not published.
 func (s *Store) Published(ctx context.Context) ([]Ruling, error) {
+	return cached(ctx, s, "published", s.published)
+}
+
+func (s *Store) published(ctx context.Context) ([]Ruling, error) {
 	rows, err := s.db.Query(ctx, `SELECT r.id, r.kind, r.authority, r.status,
 		coalesce(r.import_key, ''), r.updated_at, coalesce(r.origin_title, ''),
 		coalesce(r.origin_url, ''), r.mbr_heading, r.mbr_section, r.entry_title,

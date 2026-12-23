@@ -372,6 +372,10 @@ ORDER BY (SELECT f.change = 'new' FROM keyforge_learn.ruling_revisions f
 // Waiting returns every ruling that waits for a review step, in the order
 // of the queue.
 func (s *Store) Waiting(ctx context.Context) ([]Queued, error) {
+	return cached(ctx, s, "waiting", s.waiting)
+}
+
+func (s *Store) waiting(ctx context.Context) ([]Queued, error) {
 	rows, err := s.db.Query(ctx, waitingQuery)
 	if err != nil {
 		return nil, fmt.Errorf("list the waiting rulings: %w", err)

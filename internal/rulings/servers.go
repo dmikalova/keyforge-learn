@@ -16,6 +16,10 @@ type Server struct {
 	SeenAt      time.Time
 }
 
+// seenEvery is how often a report renews the seen time of a server. The bot
+// reports each minute, and a write each minute is wasted work.
+const seenEvery = "1 hour"
+
 // ReportServers saves the servers that the bot is in, and returns the IDs
 // of the servers with the assessments on.
 func (s *Store) ReportServers(ctx context.Context, servers []Server) ([]string, error) {
@@ -23,9 +27,12 @@ func (s *Store) ReportServers(ctx context.Context, servers []Server) ([]string, 
 		_, err := s.db.Exec(
 			ctx,
 			`INSERT INTO keyforge_learn.discord_servers (guild_id, name, seen_at) VALUES ($1, $2, now())
-			 ON CONFLICT (guild_id) DO UPDATE SET name = EXCLUDED.name, seen_at = now()`,
+			 ON CONFLICT (guild_id) DO UPDATE SET name = EXCLUDED.name, seen_at = now()
+			 WHERE discord_servers.name IS DISTINCT FROM EXCLUDED.name
+			    OR discord_servers.seen_at < now() - $3::interval`,
 			sv.ID,
 			sv.Name,
+			seenEvery,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("save a server: %w", err)
