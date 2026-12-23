@@ -45,6 +45,13 @@ func TestFind(t *testing.T) {
 			Latest:    Revision{Content: Content{Question: "Does [[Troll]] heal?", Answer: "Yes."}},
 		},
 		{
+			ID:        "d",
+			ImportKey: "community-commentary:12",
+			Latest: Revision{Content: Content{
+				Answer: "Lasting effects end at the end of the turn, a short text.",
+			}},
+		},
+		{
 			ID: "c",
 			Latest: Revision{
 				Content: Content{
@@ -75,9 +82,20 @@ func TestFind(t *testing.T) {
 		"community-commentary:8":       "a",
 		"troll heal":                   "bc",
 		"drec armo":                    "a",
+		"lasting-effects":              "bd",
+		"Lasting Effects":              "bd",
+		"lasting-eff":                  "bd",
+		"effects troll":                "",
+		"85":                           "a",
 		"nothing here":                 "",
 		"":                             "",
 	}
+	// The key match comes first even when the limit leaves no room for the
+	// text matches.
+	if got := ids(Find(list, "lasting effects", 1)); got != "b" {
+		t.Errorf("Find(lasting effects, 1) = %q, want b", got)
+	}
+
 	for q, want := range cases {
 		if got := ids(Find(list, q, 5)); got != want {
 			t.Errorf("Find(%q) = %q, want %q", q, got, want)

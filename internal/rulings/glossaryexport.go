@@ -56,8 +56,7 @@ func (c GlossaryChange) page() string {
 func GlossaryChanges(list []Ruling, pages map[string]string) []GlossaryChange {
 	var out []GlossaryChange
 
-	// byRecord finds the page of a record key. A key from before the slugs
-	// (cmd/record-keys) finds it by its slug too.
+	// byRecord finds the page of a record key.
 	byRecord := map[string]string{}
 
 	for page := range pages {
@@ -79,7 +78,7 @@ func GlossaryChanges(list []Ruling, pages map[string]string) []GlossaryChange {
 			continue
 		}
 
-		pageKey, ok := byRecord[KeySlug(r.ImportKey)]
+		pageKey, ok := byRecord[r.ImportKey]
 		title := strings.TrimPrefix(pageKey, PageGlossary+":")
 		source := pages[pageKey]
 

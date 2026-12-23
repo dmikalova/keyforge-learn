@@ -1958,7 +1958,7 @@ func TestRulingsRoles(t *testing.T) {
 func TestGlossaryExport(t *testing.T) {
 	store := fakeRulings{list: []rulings.Ruling{{
 		ID: rulingID, Kind: rulings.KindRule, Status: rulings.StatusPublished,
-		ImportKey: rulings.KeyGlossary + ":Elusive", Revisions: 2,
+		ImportKey: rulings.KeyGlossary + ":elusive", Revisions: 2,
 		Latest: rulings.Revision{Number: 2, Content: rulings.Content{
 			Question: "Elusive", Answer: "The rulebook text.",
 		}},

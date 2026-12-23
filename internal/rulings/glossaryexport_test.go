@@ -32,12 +32,12 @@ func TestGlossaryChanges(t *testing.T) {
 			Latest: Revision{Content: Content{Question: title, Answer: answer}},
 		}
 	}
-	draft := rule("4", KeyGlossary+":Stun", "Stun", "Changed but not published.")
+	draft := rule("4", KeyGlossary+":stun", "Stun", "Changed but not published.")
 	draft.Status = StatusDraft
 
 	list := []Ruling{
-		rule("1", KeyGlossary+":Elusive", "Elusive", "The rulebook text."),
-		rule("2", KeyGlossary+":Alpha", "Alpha", "Play it first."),
+		rule("1", KeyGlossary+":elusive", "Elusive", "The rulebook text."),
+		rule("2", KeyGlossary+":alpha", "Alpha", "Play it first."),
 		rule("3", KeyGlossary+":leaves-play", "Leaves Play", "It leaves play."),
 		draft,
 		rule("6", KeyGlossary+":attack", "Attack", "See [[Fight]]."),
@@ -89,7 +89,7 @@ func TestGlossaryChangesSection(t *testing.T) {
 	}
 	rule := func(answer string) Ruling {
 		return Ruling{
-			ID: "1", Kind: KindRule, Status: StatusPublished, ImportKey: KeyGlossary + ":Forge",
+			ID: "1", Kind: KindRule, Status: StatusPublished, ImportKey: KeyGlossary + ":forge",
 			Latest: Revision{Content: Content{Question: "Forge", Answer: answer}},
 		}
 	}

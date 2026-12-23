@@ -130,10 +130,14 @@ stub in `accountStubs` for a new live URL of a page.
   `rulings.AAKey` and `rulings.FromAAKey` translate one key. A glossary
   record is on Archon Arcana only if its page source is saved (`aaLinked`):
   a rulebook rule without a page has a glossary key and no saved page.
-- **`cmd/record-keys` moved the old import keys to the record IDs once.**
-  It maps `aa-faq`, `aa-ffg`, `aa-commentary`, `aa-glossary`, `kfc-rule`,
-  `kfc-quick` and `mbr-errata` by `rulings.RecordID`. Without `-write` it
-  prints the plan.
+- **A record key is a slug.** `rulings.KeySlug` makes it: lower case, a
+  dash between the words, no other marks, such as
+  `mrb-glossary:lasting-effects`. A glossary page key is the slug of the
+  page title (`rulings.GlossaryRecord`). The `aa_pages.record_key` column
+  links a saved page to its record. A rulebook entry whose anchor is the
+  key of a page gets the slug of its heading (`mrb-glossary:turn-order`).
+  `rulings.RecordID` still reads the keys from before the record IDs, such
+  as `aa-faq:12`, for a search.
 - **A file source shows its copy from the public bucket.** A source such as
   `Tentacus.jpg` or `[[:File:Tentacus.jpg]]` is an Archon Arcana file
   (`rulings.FileSource`). The Codex shows the webp copy in

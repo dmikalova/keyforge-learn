@@ -19,7 +19,7 @@ const (
 )
 
 // The import key prefixes before the record prefixes. Only RecordID reads
-// them, for the migration of the keys.
+// them, so that a search for an old key finds its record.
 const (
 	legacyKfcRule  = "kfc-rule"
 	legacyKfcQuick = "kfc-quick"
@@ -119,14 +119,12 @@ func FromAAKey(aaKey string) string {
 // aaLinked is the SQL test that the import key of the rulings row r is a
 // key of an Archon Arcana block: a numbered block of a ruling page, or a
 // glossary page that the store saved. A rulebook rule without a page has a
-// glossary key and no saved page. The match by page title holds the keys
-// from before the slugs (cmd/record-keys).
+// glossary key and no saved page.
 const aaLinked = `(r.import_key ~ '^(` + KeyFAQ + `|` + KeyCommentary + `|` + KeyRuling +
 	`):[0-9]+$'
 	OR (r.import_key ~ '^(` + KeyGlossary + `|` + KeyTiming + `):'
 	    AND EXISTS (SELECT 1 FROM keyforge_learn.aa_pages p
-	                WHERE p.record_key = r.import_key
-	                   OR p.page = '` + PageGlossary + `:' || substr(r.import_key, strpos(r.import_key, ':') + 1))))`
+	                WHERE p.record_key = r.import_key)))`
 
 // importedRevision is the SQL test that a revision with no author of the
 // rulings row r is published: an import of a source wrote it. A proposal

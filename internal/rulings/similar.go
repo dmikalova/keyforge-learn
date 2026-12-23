@@ -93,6 +93,13 @@ func Find(list []Ruling, query string, n int) []Ruling {
 		return byKey[:min(n, len(byKey))]
 	}
 
+	// A search without a prefix, such as lasting-effects or Lasting Effects,
+	// can be the end of a key: those records come before the text matches.
+	named := keyEnds(list, key)
+	if len(named) >= n {
+		return named[:n]
+	}
+
 	terms := words(query)
 	type hit struct {
 		r     Ruling
@@ -113,15 +120,56 @@ func Find(list []Ruling, query string, n int) []Ruling {
 	// A shorter ruling with every word is the closer match.
 	slices.SortStableFunc(hits, func(a, b hit) int { return a.score - b.score })
 
-	out := make([]Ruling, 0, min(n, len(hits)))
-	hs := hits[:min(n, len(hits))]
-	for i := range hs {
-		h := &hs[i]
+	out := named
 
-		out = append(out, h.r)
+	for i := range hits {
+		if len(out) == n {
+			break
+		}
+
+		h := &hits[i]
+		if !slices.ContainsFunc(named, func(r Ruling) bool { return r.ID == h.r.ID }) {
+			out = append(out, h.r)
+		}
 	}
 
 	return out
+}
+
+// minKeyStart is the shortest search that lists the keys that start with
+// it: a short word, such as "a", starts too many keys.
+const minKeyStart = 4
+
+// keyEnds returns the rulings whose key ends in the slug, after its prefix:
+// the keys that are the slug first, then the keys that start with it, each
+// shortest first. Only a slug of minKeyStart or more marks lists the keys
+// that start with it.
+func keyEnds(list []Ruling, slug string) []Ruling {
+	if slug == "" || strings.Contains(slug, ":") {
+		return nil
+	}
+
+	var exact, start []Ruling
+
+	for i := range list {
+		r := &list[i]
+
+		_, rest, ok := strings.Cut(KeySlug(r.ImportKey), ":")
+
+		switch {
+		case !ok:
+		case rest == slug:
+			exact = append(exact, *r)
+		case len(slug) >= minKeyStart && strings.HasPrefix(rest, slug):
+			start = append(start, *r)
+		}
+	}
+
+	byLen := func(a, b Ruling) int { return len(a.ImportKey) - len(b.ImportKey) }
+	slices.SortStableFunc(exact, byLen)
+	slices.SortStableFunc(start, byLen)
+
+	return append(exact, start...)
 }
 
 // prefixHits counts the terms that start a word.
