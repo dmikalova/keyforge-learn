@@ -139,7 +139,7 @@ func FromRulings(list []rulings.Ruling, cards Cards) ([]Entry, error) {
 
 		id, ok := links[rulings.NormTitle(page)]
 		if ok && kindOf[id] != KindCardFAQ && kindOf[id] != KindFFG &&
-			kindOf[id] != KindCommentary {
+			kindOf[id] != KindCommentary && kindOf[id] != KindOpen {
 			return "#" + id
 		}
 
@@ -238,7 +238,8 @@ func (g *glossaryRuling) altIDs(id string, ids map[string]bool) []string {
 
 // kindOrder is the order of the kinds on the glossary page.
 var kindOrder = []string{
-	KindQuick, KindRule, KindErrata, KindFAQ, KindCardFAQ, KindFFG, KindCommentary, KindTiming,
+	KindQuick, KindRule, KindErrata, KindFAQ, KindCardFAQ, KindFFG, KindCommentary, KindOpen,
+	KindTiming,
 }
 
 // groupRulings puts the rulings into glossary entries, in page order.
@@ -304,6 +305,13 @@ func groupRulings(list []rulings.Ruling, cardTitle func(id string) string) []*gl
 				add("", q, KindCommentary, rulings.NormTitle(q), r)
 			} else {
 				add("commentary:"+c, c, KindCommentary, rulings.NormTitle(c), r)
+			}
+		case rulings.KindOpen:
+			c := cmp.Or(r.EntryTitle, firstCard(r))
+			if c == "" {
+				add("", q, KindOpen, rulings.NormTitle(q), r)
+			} else {
+				add("open:"+c, c, KindOpen, rulings.NormTitle(c), r)
 			}
 		case rulings.KindRuling:
 			addFFG(r, q, firstCard(r), add)

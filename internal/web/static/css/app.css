@@ -746,7 +746,7 @@ ol.steps li::before {
   color: var(--on-surface);
 }
 
-/* Seven kinds from four theme roles: each kind has a hue of its own in
+/* Nine kinds from four theme roles: each kind has a hue of its own in
    every theme, and the glossary chips and the manager tags share it. */
 .tag-getting-started {
   --kind: color-mix(in srgb, var(--primary) 50%, var(--tertiary));
@@ -778,6 +778,10 @@ ol.steps li::before {
 
 .tag-community-commentary {
   --kind: var(--secondary);
+}
+
+.tag-open-question {
+  --kind: color-mix(in srgb, var(--secondary) 50%, var(--error));
 }
 
 /* A kind filter has the colors of its tags. A pressed one is stronger

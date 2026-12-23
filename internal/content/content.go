@@ -37,6 +37,8 @@ const (
 	KindTiming = "Timing Chart"
 	// KindErrata is an official errata of the rulebook.
 	KindErrata = "MRB Errata"
+	// KindOpen is an open question that the rulebook does not resolve.
+	KindOpen = "Open Question"
 )
 
 // Entry is one glossary entry.

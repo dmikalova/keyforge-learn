@@ -28,6 +28,10 @@ const (
 	// question is the name of the errata. It is never sent to Archon
 	// Arcana.
 	KindErrata = "errata"
+	// KindOpen is an open question: a game state that the rulebook does not
+	// resolve, with more than one reasonable answer. It is never sent to
+	// Archon Arcana.
+	KindOpen = "open_question"
 
 	// SectionGeneral and SectionCard are the FAQ sections of the master
 	// rulebook.

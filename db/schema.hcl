@@ -115,7 +115,7 @@ table "rulings" {
   }
 
   check "rulings_kind" {
-    expr = "kind IN ('faq', 'commentary', 'ruling', 'rule', 'timing', 'quick', 'errata')"
+    expr = "kind IN ('faq', 'commentary', 'ruling', 'rule', 'timing', 'quick', 'errata', 'open_question')"
   }
 
   check "rulings_mbr_section" {

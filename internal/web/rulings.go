@@ -427,6 +427,8 @@ func rulingKindLabel(k string) string {
 		return "Timing Chart"
 	case rulings.KindQuick:
 		return "Getting started"
+	case rulings.KindOpen:
+		return "Open Question"
 	}
 
 	return k
@@ -807,7 +809,7 @@ var (
 	// (content kindOrder). The glossary puts an FFG ruling with the FAQs.
 	ReviewKinds = []string{
 		rulings.KindQuick, rulings.KindRule, rulings.KindErrata, rulings.KindFAQ,
-		rulings.KindRuling, rulings.KindCommentary, rulings.KindTiming,
+		rulings.KindRuling, rulings.KindCommentary, rulings.KindOpen, rulings.KindTiming,
 	}
 	ReviewStatuses = []string{
 		rulings.StatusIdea, rulings.StatusDraft, rulings.StatusPublished,
@@ -1339,6 +1341,9 @@ func kindMeaning(k string) string {
 		return "The timing chart of the master rulebook."
 	case rulings.KindQuick:
 		return "A quick answer for new players on learn.keyforge.cards. Archon Arcana does not have it."
+	case rulings.KindOpen:
+		return "A game state that the rulebook does not resolve. The answer gives each reasonable " +
+			"interpretation. Archon Arcana does not have it."
 	}
 
 	return ""

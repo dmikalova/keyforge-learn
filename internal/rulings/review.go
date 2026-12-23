@@ -1069,7 +1069,7 @@ func kindAuthority(kind string) (string, bool) {
 		return AuthorityMBR, true
 	case KindRuling:
 		return AuthorityFFG, true
-	case KindCommentary, KindQuick:
+	case KindCommentary, KindQuick, KindOpen:
 		return AuthorityCommunity, true
 	}
 

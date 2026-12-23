@@ -142,6 +142,8 @@ func AAKindLabel(k string) string {
 		return "FFG Ruling"
 	case KindErrata:
 		return "Errata"
+	case KindOpen:
+		return "Open question"
 	}
 
 	return k

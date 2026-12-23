@@ -100,6 +100,8 @@ func EntryKind(kind string, card bool) string {
 		return KindQuick
 	case rulings.KindCommentary:
 		return KindCommentary
+	case rulings.KindOpen:
+		return KindOpen
 	case rulings.KindErrata:
 		return KindErrata
 	}
