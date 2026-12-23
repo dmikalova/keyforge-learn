@@ -3,7 +3,7 @@
 // The glossary page has every entry in the HTML. This script builds a word
 // index from it and ranks the entries as the player types. The match is
 // fuzzy: a word matches its prefixes, its other endings ("fights",
-// "fighting") and one or two typos.
+// "fighting") and, when the index has no such word, one or two typos.
 (() => {
   "use strict";
 
@@ -64,6 +64,9 @@
     return prev[b.length] <= k;
   };
 
+  // TYPO is the match of a word with one or two typos.
+  const TYPO = 0.6;
+
   // match is how well query token t matches index word w, from 0 to 1.
   // last marks the token being typed, which matches any word it starts.
   const match = (t, w, last) => {
@@ -72,9 +75,12 @@
     if (t.length < 3) return 0;
     const p = lcp(t, w);
     const short = Math.min(t.length, w.length);
-    if (p === short && short >= 3) return 0.8; // one is a prefix of the other
+    // A shorter index word must keep most of the query word: "fights" finds
+    // "fight", but "ward" does not find "war".
+    if (p === short && short >= 3 && (w.length >= t.length || short >= 4)) return 0.8;
     if (p >= 4 && p >= short - 2) return 0.75; // another ending
-    if (t.length >= 4 && within(t, w, t.length >= 7 ? 2 : 1)) return 0.6; // a typo
+    // A typo never changes the first letter, so "ward" does not find "card".
+    if (t.length >= 5 && t[0] === w[0] && within(t, w, t.length >= 7 ? 2 : 1)) return TYPO;
     return 0;
   };
 
@@ -136,7 +142,8 @@
         const m = match(t, w, last);
         if (m > 0) out.push([w, m]);
       }
-      return out;
+      // A word that the index has needs no typo matches.
+      return out.some(([, m]) => m > TYPO) ? out.filter(([, m]) => m > TYPO) : out;
     });
 
     const phrase = fold(q).trim();
@@ -236,7 +243,7 @@
           setTitle(e, esc(e.title));
         }
         const n = index.entries.filter((e) => !e.el.hidden).length;
-        count.textContent = `${n} entries`;
+        count.textContent = n === 1 ? "1 record" : `${n} records`;
         setCounts(index.entries, index.entries.filter((e) => e.kind !== "MRB Card FAQ").length);
         empty.hidden = true;
         return;
@@ -294,17 +301,25 @@
       }
     });
 
+    const setKind = (k) => {
+      kind = k;
+      for (const c of chips) c.setAttribute("aria-pressed", String((c.dataset.kind || "") === k));
+      render();
+    };
     for (const chip of chips) {
-      chip.addEventListener("click", () => {
-        kind = chip.dataset.kind || "";
-        for (const c of chips) {
-          const on = c === chip;
-          c.classList.toggle("on", on);
-          c.setAttribute("aria-pressed", String(on));
-        }
-        render();
-      });
+      chip.addEventListener("click", () => setKind(chip.dataset.kind || ""));
     }
+
+    // The kind chip of an entry shows only that kind, and keeps the entry in
+    // view.
+    list.addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-kind-filter]");
+      if (!chip) return;
+      e.preventDefault();
+      const entry = chip.closest(".entry");
+      setKind(kind === chip.dataset.kindFilter ? "" : chip.dataset.kindFilter);
+      entry?.scrollIntoView({ block: "nearest" });
+    });
 
     // A link to an entry opens it, even when the search hides it.
     const openHash = () => {
@@ -317,9 +332,7 @@
       if (!el || !el.classList.contains("entry")) return;
       if (el.hidden) {
         input.value = "";
-        kind = "";
-        for (const c of chips) c.classList.toggle("on", !c.dataset.kind);
-        render();
+        setKind("");
         el.hidden = false;
       }
       el.open = true;
@@ -1538,14 +1551,13 @@
     const url = new URL(a.getAttribute("href"), location.href);
     url.search = "";
     history.replaceState(null, "", url.pathname + url.hash);
-    let text = "Link copied";
+    let text = "Link copied.";
     try {
       await navigator.clipboard.writeText(url.href);
     } catch {
-      text = "The link is in the address bar";
+      text = "The link is in the address bar.";
     }
-    a.dataset.copied = text;
-    setTimeout(() => delete a.dataset.copied, 1500);
+    globalThis.mklvUI?.toast(text);
   });
 })();
 

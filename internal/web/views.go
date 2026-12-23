@@ -131,10 +131,11 @@ var rulingsAction = layout.Action{
 // manageAction is the Manage button of the Codex glossary, at the top right.
 var manageAction = layout.Action{
 	ID:    "mk-manage",
-	Label: "Edit",
-	Title: "Edit the records",
-	Icon:  icons.Edit(icons.Size(18)),
+	Label: "Manage",
+	Title: "Open the Codex manager",
+	Icon:  icons.Gear(icons.Size(18)),
 	Href:  OverviewPath,
+	Text:  true,
 	Attrs: templ.Attributes{"hidden": true, "data-mk-role": managerRoles},
 }
 

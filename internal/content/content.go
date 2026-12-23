@@ -41,6 +41,40 @@ const (
 	KindOpen = "Open Question"
 )
 
+// Kinds are the kinds of glossary entry in the order of the About text:
+// the official rules first.
+var Kinds = []string{
+	KindRule, KindErrata, KindFAQ, KindCardFAQ, KindTiming, KindFFG,
+	KindCommentary, KindOpen, KindQuick,
+}
+
+// KindMeaning says what a kind of glossary entry is, for a reader of the
+// gallery.
+func KindMeaning(kind string) string {
+	switch kind {
+	case KindRule:
+		return "A rule of the Master Rulebook glossary."
+	case KindErrata:
+		return "An official change to the text of a card."
+	case KindFAQ:
+		return "A general question of the Master Rulebook FAQ, word for word."
+	case KindCardFAQ:
+		return "A question about one card from the Master Rulebook FAQ, word for word."
+	case KindTiming:
+		return "A step of the timing chart of the Master Rulebook."
+	case KindFFG:
+		return "An official ruling of FFG outside the rulebook, such as an email answer."
+	case KindCommentary:
+		return "An answer from the community. It is not official."
+	case KindOpen:
+		return "A game state that the rulebook does not resolve, with each reasonable interpretation."
+	case KindQuick:
+		return "A short answer for a new player."
+	}
+
+	return ""
+}
+
 // Entry is one glossary entry.
 type Entry struct {
 	ID string
@@ -533,7 +567,7 @@ func render(src string) (template.HTML, error) {
 		return "", err
 	}
 
-	return template.HTML(buf.String()), nil
+	return template.HTML(MarkExternal(buf.String())), nil
 }
 
 var (

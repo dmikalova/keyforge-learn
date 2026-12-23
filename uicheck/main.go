@@ -346,6 +346,12 @@ func (c *checker) glossarySearch() {
 	)
 	c.expect("a typo still finds the entry", strings.HasPrefix(got, "found"), got)
 
+	c.typeSearch("ward")
+	got = c.eval(
+		`[...document.querySelectorAll('#entries .entry:not([hidden])')].map(e => e.dataset.title).filter(t => /^(Horseman of War|Into the Warp)$/.test(t)).join(', ') || 'none'`,
+	)
+	c.expect("a known word finds no near words", got == "none", got)
+
 	c.eval(
 		`(() => { const i = document.getElementById('q'); i.focus(); i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); return '' })()`,
 	)

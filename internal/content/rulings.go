@@ -475,6 +475,20 @@ func sourceLine(wiki string, link func(string) string) string {
 	return "\n*Source: " + src + "*\n"
 }
 
+// extArrow is the text mark of a link to another site in the Markdown of a
+// source. MarkExternal draws it as the external link icon of mklv-ui.
+const extArrow = "↗\ufe0e"
+
+// ExtMark is the external link icon of mklv-ui, after the text of a link to
+// another site.
+const ExtMark = `<span class="mk-ext" aria-hidden="true"></span>`
+
+// MarkExternal draws each text mark of a link to another site in HTML as
+// the external link icon.
+func MarkExternal(h string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(h, " "+extArrow, ExtMark), extArrow, ExtMark)
+}
+
 // renderSafe turns Markdown into HTML without raw HTML.
 func renderSafe(src string) (template.HTML, error) {
 	var buf bytes.Buffer
@@ -484,7 +498,7 @@ func renderSafe(src string) (template.HTML, error) {
 
 	// The glossary shows every entry on one page: the footnote anchors of
 	// an entry get a prefix from its text, so that they stay its own.
-	h := buf.String()
+	h := MarkExternal(buf.String())
 	if strings.Contains(h, `class="footnote-ref"`) {
 		sum := sha256.Sum256([]byte(src))
 		h = footnoteID.ReplaceAllString(h, "${1}${2}-"+hex.EncodeToString(sum[:4])+":")

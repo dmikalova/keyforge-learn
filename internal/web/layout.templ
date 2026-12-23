@@ -2,6 +2,8 @@ package web
 
 import (
 	"github.com/dmikalova/mklv-ui/icons"
+
+	"github.com/dmikalova/keyforge-learn/internal/content"
 	"github.com/dmikalova/mklv-ui/layout"
 )
 
@@ -56,6 +58,27 @@ templ aboutText() {
 	</p>
 }
 
+// codexAboutText is the first part of the About dialog of Codex: what the
+// gallery holds and each kind of record.
+templ codexAboutText() {
+	<p>
+		Codex holds every known KeyForge rule, FAQ, ruling and commentary in
+		one place. The gallery shows the published records. Judges review each
+		change before it is published.
+	</p>
+	<p>
+		The rules come from the <a href="https://keyforging.com/mrb" rel="noopener" target="_blank">Master Rulebook<span class="mk-ext" aria-hidden="true"></span><span class="mk-sr"> (opens in a new tab)</span></a>.
+		If Codex and the rulebook disagree, the rulebook wins.
+	</p>
+	<h3>The kinds of record</h3>
+	<dl class="kind-list">
+		for _, k := range content.Kinds {
+			<dt><span class={ "mk-chip", "kind-chip", kindClass(k) }>{ k }</span></dt>
+			<dd>{ content.KindMeaning(k) }</dd>
+		}
+	</dl>
+}
+
 // SourceViewDialog shows a source image at full size.
 templ SourceViewDialog() {
 	<dialog id="source-view" class="mk-dialog source-view" aria-labelledby="source-view-title">
@@ -67,7 +90,7 @@ templ SourceViewDialog() {
 		</div>
 		<div class="mk-dialog-body">
 			<img alt=""/>
-			<p><a href="" target="_blank" rel="noopener">Open the image ↗&#xFE0E;</a></p>
+			<p><a href="" target="_blank" rel="noopener">Open the image<span class="mk-ext" aria-hidden="true"></span><span class="mk-sr"> (opens in a new tab)</span></a></p>
 		</div>
 	</dialog>
 }

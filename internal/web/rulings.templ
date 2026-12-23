@@ -278,7 +278,12 @@ templ revisionBody(rev RevisionItem) {
 					} else if src.Peek != "" {
 						<a href={ templ.SafeURL(src.URL) } data-mk-peek={ src.Peek } data-mk-peek-touch="tap">{ src.Text }</a>
 					} else if src.URL != "" {
-						<a href={ templ.SafeURL(src.URL) }>{ src.Text }</a>
+						<a href={ templ.SafeURL(src.URL) }>
+							{ src.Text }
+							if src.Ext {
+								<span class="mk-ext" aria-hidden="true"></span>
+							}
+						</a>
 					} else {
 						{ src.Text }
 					}

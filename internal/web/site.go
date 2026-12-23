@@ -70,6 +70,7 @@ var CodexSite = func() *layout.Site {
 		Title:       "Codex",
 		Description: "The KeyForge rulings, FAQ and commentary, and their review.",
 		Feedback:    true,
+		Intro:       codexAboutText(),
 		Styles:      []string{assets.PeekCSS, kfui.CardViewCSS, "css/app.css"},
 		Scripts:     []string{assets.Peek, "js/learn.js"},
 	})

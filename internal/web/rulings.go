@@ -1100,10 +1100,6 @@ func revItem(v rulings.Revision, kind, title string, names Names) RevisionItem {
 	return it
 }
 
-// extArrow marks a link that leaves the site. The variation selector asks
-// for the text glyph: a phone draws the bare arrow as an emoji.
-const extArrow = "↗\ufe0e"
-
 // SourceItem is one source of a revision as it is saved: the import key of
 // a record, a page of Archon Arcana, a URL or text.
 type SourceItem struct {
@@ -1114,6 +1110,8 @@ type SourceItem struct {
 	PDF   bool
 	// Peek is the card view of a card source, for a hover.
 	Peek string
+	// Ext marks a link to another site.
+	Ext bool
 }
 
 // sourceItems are the sources of RulesSource wikitext. A page link to a
@@ -1151,7 +1149,7 @@ func sourceItems(wiki string, names Names) []SourceItem {
 			} else {
 				out = append(
 					out,
-					SourceItem{Text: r.Text + " " + extArrow, URL: rulings.PageURL(r.Page)},
+					SourceItem{Text: r.Text, URL: rulings.PageURL(r.Page), Ext: true},
 				)
 			}
 		case r.URL != "":
