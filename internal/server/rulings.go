@@ -1773,6 +1773,7 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		Reviews:   q.Get("reviews"),
 		Unmatched: q.Get("unmatched") != "",
 		NotOnAA:   q.Get("notaa") != "",
+		Sort:      q.Get("sort"),
 		Done:      web.DoneText(q.Get("done"), ""),
 		Tabs:      s.tabs(r, web.TabRulings),
 		Query:     q,
@@ -1830,6 +1831,8 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 				shown = append(shown, *x)
 			}
 		}
+
+		sortRecords(shown, l.Sort)
 
 		if err == nil {
 			l.Cards, err = s.recordCards.html(ctx, shown, snap, s.built.Load(), names)
@@ -1939,4 +1942,21 @@ func (s *Server) exportSave(w http.ResponseWriter, r *http.Request) {
 		web.ExportPath+"/"+p.Key+"?"+s.aaSaveResult(err, p.Title),
 		http.StatusSeeOther,
 	)
+}
+
+// sortRecords puts the records in the order of a web.SortOptions value. The
+// store lists them in key order, which the empty sort keeps.
+func sortRecords(list []rulings.Ruling, order string) {
+	switch order {
+	case web.SortNewest:
+		slices.SortStableFunc(
+			list,
+			func(a, b rulings.Ruling) int { return b.UpdatedAt.Compare(a.UpdatedAt) },
+		)
+	case web.SortOldest:
+		slices.SortStableFunc(
+			list,
+			func(a, b rulings.Ruling) int { return a.UpdatedAt.Compare(b.UpdatedAt) },
+		)
+	}
 }

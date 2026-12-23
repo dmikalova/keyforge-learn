@@ -74,3 +74,28 @@ func TestReviewChips(t *testing.T) {
 		}
 	}
 }
+
+// TestSortChips checks the sort chips: the key order is on by default, and
+// the chip of the sort that is on links back to the key order.
+func TestSortChips(t *testing.T) {
+	t.Parallel()
+
+	out := renderToString(t, filterChips(ReviewList{Query: url.Values{}}))
+	if !strings.Contains(
+		out,
+		`aria-current="true" title="Show the records in the order of their keys">Key`,
+	) {
+		t.Errorf("the key order is not on by default:\n%s", out)
+	}
+
+	out = renderToString(
+		t,
+		filterChips(ReviewList{Sort: SortNewest, Query: url.Values{"sort": {SortNewest}}}),
+	)
+	if !strings.Contains(
+		out,
+		`href="/manage/all" aria-current="true" title="Show the most recently changed records first">Newest change`,
+	) {
+		t.Errorf("the newest chip is not on:\n%s", out)
+	}
+}

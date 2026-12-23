@@ -36,6 +36,9 @@ templ ReviewPage(v PageView, l ReviewList) {
 				if l.NotOnAA {
 					<input type="hidden" name="notaa" value="1"/>
 				}
+				if l.Sort != "" {
+					<input type="hidden" name="sort" value={ l.Sort }/>
+				}
 				<label>
 					Card
 					<input name="card" type="text" value={ l.Card } data-card-chips={ CardNamesPath } placeholder="Card title" autocomplete="off"/>
@@ -108,6 +111,14 @@ templ filterChips(l ReviewList) {
 		<div class="chip-row">
 			@filterChip(l, "unmatched", "1", "No card", -1, "Show the card records that name no card")
 			@filterChip(l, "notaa", "1", "Rule not on Archon Arcana", -1, "Show the rulebook rules that have no Archon Arcana page")
+		</div>
+	</div>
+	<div class="filter-chips" role="group" aria-label="Sort">
+		<span class="filter-name">Sort</span>
+		<div class="chip-row">
+			for _, o := range SortOptions {
+				@filterChip(l, "sort", o.Value, o.Label, -1, o.Title)
+			}
 		</div>
 	</div>
 }

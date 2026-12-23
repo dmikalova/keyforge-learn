@@ -898,6 +898,8 @@ type ReviewList struct {
 	Unmatched bool
 	// NotOnAA picks the rulebook rules that have no Archon Arcana page.
 	NotOnAA bool
+	// Sort is a SortOptions value: the order of the records.
+	Sort string
 	// MissingCards are the titles of Card that name no card of the dataset.
 	MissingCards []string
 	// Cards are the HTML of the record cards (RecordCard).
@@ -932,6 +934,19 @@ var ReviewFilters = []FilterOption{
 	},
 	{rulings.ReviewsNotByMe, "Not reviewed by me", "Show the records without your verdict"},
 	{rulings.ReviewsByMe, "Reviewed by me", "Show the records with your verdict"},
+}
+
+// The orders of the records list. The empty sort is the key order.
+const (
+	SortNewest = "newest"
+	SortOldest = "oldest"
+)
+
+// SortOptions are the chips of the sort of the records list.
+var SortOptions = []FilterOption{
+	{"", "Key", "Show the records in the order of their keys"},
+	{SortNewest, "Newest change", "Show the most recently changed records first"},
+	{SortOldest, "Oldest change", "Show the records that changed longest ago first"},
 }
 
 // FilterURL returns the list URL with the filter key set to value, or
