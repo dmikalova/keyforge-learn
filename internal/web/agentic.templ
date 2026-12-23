@@ -1,6 +1,8 @@
 package web
 
 import (
+	"github.com/dmikalova/mklv-ui/diffview"
+
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
 )
 
@@ -45,10 +47,10 @@ templ agenticItem(it AgenticItem, promoter bool) {
 				<dl class="agentic-text">
 					if rulings.Changed(it.QuestionDiff) {
 						<dt>{ questionLabel(it.RulingKind) }</dt>
-						<dd>@diffText(it.QuestionDiff)</dd>
+						<dd>@diffview.Inline(viewParts(it.QuestionDiff))</dd>
 					}
 					<dt>{ answerLabel(it.RulingKind) }</dt>
-					<dd class="pre-line">@diffText(it.AnswerDiff)</dd>
+					<dd class="pre-line">@diffview.Inline(viewParts(it.AnswerDiff))</dd>
 				</dl>
 		}
 		<div class="agentic-actions">

@@ -2217,18 +2217,6 @@ ol.steps li::before {
   border-radius: 0.5rem;
 }
 
-.revision-list del {
-  background: var(--error-container);
-  color: var(--on-error-container);
-  text-decoration: line-through;
-}
-
-.revision-list ins {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  text-decoration: none;
-}
-
 .ruling-fold {
   margin: 1.5rem 0;
 }

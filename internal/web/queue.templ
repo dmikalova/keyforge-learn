@@ -1,6 +1,7 @@
 package web
 
 import (
+	"github.com/dmikalova/mklv-ui/diffview"
 	"github.com/dmikalova/mklv-ui/icons"
 
 	"github.com/dmikalova/keyforge-learn/internal/rulings"
@@ -48,19 +49,6 @@ templ notices(err, done string) {
 	}
 	if done != "" {
 		<div hidden data-mk-toast={ done }></div>
-	}
-}
-
-templ diffText(parts []rulings.DiffPart) {
-	for _, p := range parts {
-		switch p.Op {
-			case rulings.DiffDelete:
-				<del>{ p.Text }</del>
-			case rulings.DiffInsert:
-				<ins>{ p.Text }</ins>
-			default:
-				{ p.Text }
-		}
 	}
 }
 
@@ -300,13 +288,13 @@ templ history(h []HistoryEntry) {
 // historyDiff shows the word changes of a revision from the one before.
 templ historyDiff(e HistoryEntry) {
 	if e.Rev.Term {
-		<p class="ruling-q"><strong>@diffText(e.QuestionDiff)</strong></p>
-		<p class="ruling-a">@diffText(e.AnswerDiff)</p>
+		<p class="ruling-q"><strong>@diffview.Inline(viewParts(e.QuestionDiff))</strong></p>
+		<p class="ruling-a">@diffview.Inline(viewParts(e.AnswerDiff))</p>
 	} else if rulings.Changed(e.QuestionDiff) || e.Rev.Question != "" {
-		<p class="ruling-q"><strong>Q:</strong> @diffText(e.QuestionDiff)</p>
-		<p class="ruling-a"><strong>A:</strong> @diffText(e.AnswerDiff)</p>
+		<p class="ruling-q"><strong>Q:</strong> @diffview.Inline(viewParts(e.QuestionDiff))</p>
+		<p class="ruling-a"><strong>A:</strong> @diffview.Inline(viewParts(e.AnswerDiff))</p>
 	} else {
-		<p class="ruling-a">@diffText(e.AnswerDiff)</p>
+		<p class="ruling-a">@diffview.Inline(viewParts(e.AnswerDiff))</p>
 	}
 }
 
@@ -328,7 +316,7 @@ templ originBlock(o OriginItem) {
 	if rulings.Changed(o.Diff) {
 		<p class="small">The changes from that answer to this text (the quote marks count as the same):</p>
 		<blockquote class="ruling-origin ruling-origin-diff">
-			<p>@diffText(o.Diff)</p>
+			<p>@diffview.Inline(viewParts(o.Diff))</p>
 		</blockquote>
 	} else if len(o.Diff) > 0 {
 		<p class="small">This text has the same words as that answer.</p>
