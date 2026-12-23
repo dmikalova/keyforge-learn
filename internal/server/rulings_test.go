@@ -1992,7 +1992,7 @@ func TestSettingsAccess(t *testing.T) {
 	}
 
 	if rec := getAs(h, "/manage", viewer); rec.Code != http.StatusOK ||
-		!bytes.Contains(rec.Body.Bytes(), []byte("The workflow of a ruling")) ||
+		!bytes.Contains(rec.Body.Bytes(), []byte("The workflow of a record")) ||
 		!bytes.Contains(rec.Body.Bytes(), []byte("Your roles:")) {
 		t.Errorf("overview: %d", rec.Code)
 	}
@@ -2000,7 +2000,7 @@ func TestSettingsAccess(t *testing.T) {
 	// A reader without a role gets the welcome page with the way to access.
 	if rec := getAs(h, "/manage", nobody); rec.Code != http.StatusOK ||
 		!bytes.Contains(rec.Body.Bytes(), []byte("Connect Discord on your account page")) ||
-		bytes.Contains(rec.Body.Bytes(), []byte("The workflow of a ruling")) {
+		bytes.Contains(rec.Body.Bytes(), []byte("The workflow of a record")) {
 		t.Errorf("overview without a role: %d", rec.Code)
 	}
 

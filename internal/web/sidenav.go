@@ -80,6 +80,8 @@ func codexSideNav(t Tabs, current string) layout.SideNav {
 
 	settings := link(SettingsPath, "Settings", NavSettings)
 	settings.Icon = "gear"
+	help := link(OverviewPath+"#how", "How Codex works", "")
+	help.Icon = "help"
 
 	return layout.SideNav{
 		Label: "Codex pages",
@@ -93,7 +95,7 @@ func codexSideNav(t Tabs, current string) layout.SideNav {
 				External: true,
 			},
 		}},
-		Footer: []layout.NavLink{settings},
+		Footer: []layout.NavLink{help, settings},
 	}
 }
 

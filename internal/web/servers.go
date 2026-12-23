@@ -56,3 +56,13 @@ const (
 	TabNew      = "new"
 	TabSettings = "settings"
 )
+
+// ExportTotal returns the number of changes that wait for all the exports.
+func (t Tabs) ExportTotal() int {
+	n := 0
+	for _, c := range t.Exports {
+		n += c
+	}
+
+	return n
+}

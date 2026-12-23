@@ -157,15 +157,19 @@ func TestOverviewPage(t *testing.T) {
 		rulings.KindCommentary: {rulings.StatusPublished: 4, rulings.StatusDraft: 2},
 	}}
 	o.Tabs.Current = TabOverview
+	o.Tabs.Review, o.Tabs.Waiting = true, 1
+	o.Tabs.Propose, o.Asks = true, 2
 	out := renderToString(t, OverviewPage(PageView{Codex: true}, o))
 
 	for _, want := range []string{
-		`href="/manage/all">All <span>9</span>`,
-		`href="/manage/all?kind=faq">MRB FAQ <span>3</span>`,
-		`>Community Commentary <span>6</span>`,
-		`href="/manage/all?status=published">Published <span>7</span>`,
-		`>Draft <span>2</span>`, `>Proposal <span>0</span>`,
-		"The workflow of a ruling", "<dt>Judge</dt>",
+		`title="List every record">All <span class="mk-n">9</span>`,
+		`href="/manage/all?kind=faq"`, `>MRB FAQ <span class="mk-n">3</span>`,
+		`>Community Commentary <span class="mk-n">6</span>`,
+		`href="/manage/all?status=published"`, `>Published <span class="mk-n">7</span>`,
+		`>Draft <span class="mk-n">2</span>`, `>Proposal <span class="mk-n">0</span>`,
+		`<strong>1</strong> <span>record waits for your review`,
+		`<strong>2</strong> <span>drafts have asks for changes`, "New record",
+		"The workflow of a record", "<dt>Judge</dt>",
 		`aria-current="page"><span class="mk-sidenav-label">Overview`,
 	} {
 		if !strings.Contains(out, want) {
@@ -275,7 +279,7 @@ func TestCodexSideNav(t *testing.T) {
 	}
 
 	n := codexSideNav(viewer, NavSettings)
-	if len(n.Footer) != 1 || n.Footer[0].Label != "Settings" || !n.Footer[0].Current {
+	if len(n.Footer) != 2 || n.Footer[1].Label != "Settings" || !n.Footer[1].Current {
 		t.Errorf("footer = %+v, want the current Settings link", n.Footer)
 	}
 }

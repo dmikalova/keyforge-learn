@@ -25,6 +25,8 @@ const GlossaryURL = CodexOrigin + "/"
 type OverviewView struct {
 	Tabs   Tabs
 	Counts RulingCounts
+	// Asks counts the drafts with an open ask for changes.
+	Asks int
 	// Mine are the Codex roles of the reader.
 	Mine []RoleInfo
 }

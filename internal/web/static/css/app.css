@@ -1907,6 +1907,49 @@ ol.steps li::before {
   padding: 1.5rem 1rem 3rem;
 }
 
+.overview-work {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--outline-variant, var(--line));
+  border-radius: var(--mk-radius);
+}
+
+.work-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-item a {
+  text-decoration: none;
+}
+
+.work-item a:hover span {
+  text-decoration: underline;
+}
+
+.overview-work .mk-button {
+  white-space: nowrap;
+}
+
+.work-item strong {
+  display: inline-block;
+  min-width: 2ch;
+  margin-right: 0.4rem;
+  font-size: 1.2rem;
+}
+
+.work-none {
+  opacity: 0.6;
+}
+
 .filter-chips {
   display: flex;
   flex-wrap: wrap;
@@ -2466,6 +2509,13 @@ body:has([data-mk-reveal][aria-expanded="true"]) .verdict-approve {
 }
 
 .review-overview h2 {
+  margin: 2rem 0 0.4rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--outline-variant, var(--line));
+  font-size: 1.4rem;
+}
+
+.review-overview h3 {
   margin: 1.25rem 0 0.4rem;
   font-size: 1.1rem;
 }
@@ -2848,6 +2898,7 @@ body:has([data-mk-reveal][aria-expanded="true"]) .verdict-approve {
 .overview-counts {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.4rem;
   margin: 0.5rem 0;
 }

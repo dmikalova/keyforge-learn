@@ -5,6 +5,7 @@ import (
 
 	"github.com/dmikalova/login/client"
 
+	"github.com/dmikalova/keyforge-learn/internal/rulings"
 	"github.com/dmikalova/keyforge-learn/internal/web"
 )
 
@@ -46,6 +47,15 @@ func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 		Tabs:   s.tabs(r, web.TabOverview),
 		Counts: counts,
 		Mine:   web.RolesOf(client.UserFrom(r.Context())),
+	}
+
+	if o.Tabs.Propose {
+		asks, err := s.rulings.List(r.Context(), rulings.Filter{Reviews: rulings.ReviewsChanges})
+		if err != nil {
+			s.log.Error("list the drafts with asks", "error", err)
+		}
+
+		o.Asks = len(asks)
 	}
 
 	v := s.view(r, "Codex", "Codex, the manager of the KeyForge rulings.", "")
