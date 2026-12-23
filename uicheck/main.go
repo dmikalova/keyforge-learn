@@ -120,6 +120,7 @@ func run(base, out string, w width) bool {
 	c.glossarySearch()
 	c.emptySearch()
 	c.entryLinks()
+	c.kindChips()
 	c.progress()
 	c.confirmAsk()
 	c.themeDialog()
@@ -392,6 +393,27 @@ func (c *checker) entryLinks() {
 		`(() => { for (const d of document.querySelectorAll('#entries .entry')) d.open = true; const small = [...document.querySelectorAll('#entries .entry .body a')].map(a => [a, Math.min(...[...a.getClientRects()].map(r => r.height))]).filter(([a, h]) => h > 0 && h < 24); return small.length ? small.length + ' small, such as ' + small[0][0].textContent.trim() + ' ' + small[0][1].toFixed(1) + 'px' : 'all 24px or more' })()`,
 	)
 	c.expect("glossary links are 24px tall or more", got == "all 24px or more", got)
+}
+
+// kindChips checks that a kind chip above the list and the kind chip of an
+// entry both show only the entries of that kind.
+func (c *checker) kindChips() {
+	c.open("/glossary")
+	only := `(() => { const k = document.querySelector('.kinds [data-kind]:not([data-kind=""])').dataset.kind; ` +
+		`%s; const shown = [...document.querySelectorAll('#entries .entry')].filter(e => !e.hidden); ` +
+		`return shown.length > 0 && shown.every(e => e.dataset.kind === k) ? 'only ' + k : shown.length + ' shown, kinds ' + [...new Set(shown.map(e => e.dataset.kind))].join(', ') })()`
+	got := c.eval(
+		fmt.Sprintf(only, `document.querySelector('.kinds [data-kind="' + k + '"]').click()`),
+	)
+	c.expect("a kind chip shows only its kind", strings.HasPrefix(got, "only "), got)
+	c.open("/glossary")
+	got = c.eval(
+		fmt.Sprintf(
+			only,
+			`document.querySelector('#entries [data-kind-filter="' + k + '"]').click()`,
+		),
+	)
+	c.expect("the kind chip of an entry shows only its kind", strings.HasPrefix(got, "only "), got)
 }
 
 // progress checks the chapter gems: a chapter is done when the reader sees

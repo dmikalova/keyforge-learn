@@ -209,7 +209,7 @@
     const index = buildIndex(els);
     const count = $("count");
     const empty = $("empty");
-    const chips = [...document.querySelectorAll(".kinds .chip")];
+    const chips = [...document.querySelectorAll(".kinds [data-kind]")];
     let kind = "";
 
     // setCounts puts the number of entries of each kind in its chip: all
