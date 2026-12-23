@@ -1,7 +1,10 @@
 package rulings
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -31,6 +34,7 @@ func Markdown(wikitext string, link func(page string) string) string {
 	s = boxNumber.ReplaceAllString(s, "")
 	s = templates.Replace(s)
 	s = wikiTemplate.ReplaceAllString(s, "")
+	s = footnotes(s)
 	s = breakTag.ReplaceAllString(s, "\n")
 	s = htmlTag.ReplaceAllString(s, "")
 	// The quote marks wait in a control character, so that the escape of >
@@ -83,4 +87,32 @@ func Markdown(wikitext string, link func(page string) string) string {
 	s = wikiItalic.ReplaceAllString(s, "*$1*")
 
 	return strings.TrimSpace(manyLines.ReplaceAllString(s, "\n\n")) + "\n"
+}
+
+// footnotes writes each <ref> of the wikitext as a Markdown footnote, with
+// the notes at the end. A note that is a bare URL becomes a link. The label
+// comes from the note, so two rulings of one entry do not share a label.
+func footnotes(s string) string {
+	var notes, labels []string
+
+	s = refTag.ReplaceAllStringFunc(s, func(m string) string {
+		text := strings.TrimSpace(refTag.FindStringSubmatch(m)[1])
+		if bareURL.MatchString(text) {
+			text = "[" + text + "]"
+		}
+
+		sum := sha256.Sum256([]byte(text))
+		label := "n" + hex.EncodeToString(sum[:4]) + strconv.Itoa(len(notes))
+		notes, labels = append(notes, text), append(labels, label)
+
+		return "[^" + label + "]"
+	})
+	s = refRepeat.ReplaceAllString(s, "")
+	s = referencesTag.ReplaceAllString(s, "")
+
+	for i, n := range notes {
+		s += "\n\n[^" + labels[i] + "]: " + n
+	}
+
+	return s
 }

@@ -204,3 +204,43 @@ func TestRecordsPageAliases(t *testing.T) {
 		t.Error("an alias of a missing record has a record")
 	}
 }
+
+func TestParseRulebookInlineRule(t *testing.T) {
+	t.Parallel()
+
+	md := "# GLOSSARY\n\n## FIRST PLAYER\n\nOne player goes first.\n\n" +
+		"First Turn Rule: During the first turn, play one card.\n\n## FLANK\n\nThe ends.\n"
+
+	var got []string
+	for _, e := range parseRulebook(md) {
+		got = append(got, e.title+"|"+e.body)
+	}
+
+	want := []string{
+		"First Player|One player goes first.\n\nFirst Turn Rule: During the first turn, play one card.\n",
+		"First Turn Rule|During the first turn, play one card.\n",
+		"Flank|The ends.\n",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("entries =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestRulingHTMLFootnote(t *testing.T) {
+	t.Parallel()
+
+	h, err := RulingHTML(rulings.KindRule, rulings.Content{
+		Question: "Accolade",
+		Answer:   "A badge.<ref>https://keyforging.com/deck-accolades/</ref>\n\n<references />",
+	}, Cards{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	s := string(h)
+	if !strings.Contains(s, `class="footnote-ref"`) || strings.Contains(s, `id="fn:`) ||
+		!strings.Contains(s, `<a href="https://keyforging.com/deck-accolades/">`) ||
+		strings.Contains(s, "badge.https") {
+		t.Errorf("RulingHTML = %s", s)
+	}
+}

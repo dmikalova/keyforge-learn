@@ -622,10 +622,17 @@ func TestCreate(t *testing.T) {
 		t.Fatalf("an unknown kind: %v", err)
 	}
 
-	if _, err := s.Create(ctx, Proposed{Kind: KindFAQ, Answer: "A"}, Reviewer{ID: "p"}); !errors.Is(
-		err, ErrNotValid,
-	) {
-		t.Fatalf("a player: %v", err)
+	pid, err := s.Create(
+		ctx,
+		Proposed{Kind: KindFAQ, Answer: "A"},
+		Reviewer{ID: "p", Name: "Proposer"},
+	)
+	if err != nil {
+		t.Fatalf("a proposer who is not a judge: %v", err)
+	}
+
+	if pr, _, err := s.Get(ctx, pid); err != nil || pr.Status != StatusDraft {
+		t.Fatalf("the proposer's ruling: %+v %v", pr, err)
 	}
 
 	id, err := s.Create(ctx, Proposed{

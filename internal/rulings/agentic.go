@@ -332,6 +332,11 @@ func (s *Store) DiscardAgentic(ctx context.Context, id string, rv Reviewer) erro
 // proposal of rv: a new ruling, an edit or a flag. It returns the ruling
 // ID. A ruling with a newer revision than the proposal's base is ErrStale.
 func (s *Store) PromoteAgentic(ctx context.Context, id string, rv Reviewer) (string, error) {
+	// A promotion needs a judge (docs/agentic-reviews.md).
+	if !rv.Judge {
+		return "", ErrNotValid
+	}
+
 	a, err := s.AgenticByID(ctx, id)
 	if err != nil {
 		return "", err

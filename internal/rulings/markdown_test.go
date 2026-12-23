@@ -44,3 +44,16 @@ func TestMarkdownTable(t *testing.T) {
 		t.Errorf("Markdown =\n%q\nwant\n%q", got, want)
 	}
 }
+
+func TestMarkdownFootnote(t *testing.T) {
+	in := "A badge.<ref>https://keyforging.com/deck-accolades/</ref> More.<ref name=\"a\" />\n\n<references />"
+	want := "A badge.[^nf5509cc30] More.\n\n[^nf5509cc30]: <https://keyforging.com/deck-accolades/>\n"
+
+	if got := Markdown(in, func(string) string { return "" }); got != want {
+		t.Errorf("Markdown =\n%q\nwant\n%q", got, want)
+	}
+
+	if got := Plain("A badge.<ref>Rulebook</ref>"); got != "A badge. (Rulebook)" {
+		t.Errorf("Plain = %q", got)
+	}
+}

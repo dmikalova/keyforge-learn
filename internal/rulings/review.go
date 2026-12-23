@@ -1079,11 +1079,13 @@ func kindAuthority(kind string) (string, bool) {
 // ErrNotValid is a proposal without a known kind or any text.
 var ErrNotValid = errors.New("the proposal is not valid")
 
-// Create saves a new ruling from a reviewer as a draft. A proposal without
+// Create saves a new ruling from a proposer or a judge as a draft. A proposal without
 // an answer is an idea that needs a write-up. It returns the ID.
 func (s *Store) Create(ctx context.Context, p Proposed, rv Reviewer) (string, error) {
 	authority, ok := kindAuthority(p.Kind)
-	if !ok || (p.Answer == "" && p.Question == "" && p.Note == "") || (!rv.Judge) {
+	// The server lets only the proposers and the judges come here, so a
+	// proposer who is not a judge creates a draft too.
+	if !ok || (p.Answer == "" && p.Question == "" && p.Note == "") {
 		return "", ErrNotValid
 	}
 

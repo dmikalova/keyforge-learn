@@ -278,6 +278,8 @@ func parseRulebook(src string) []rawEntry {
 
 	flush()
 
+	out = withInlineRules(out)
+
 	if timing.Len() > 0 {
 		out = append(out, rawEntry{
 			id:    "timing-chart",
@@ -285,6 +287,38 @@ func parseRulebook(src string) []rawEntry {
 			kind:  KindTiming,
 			body:  cleanBody(timing.String()),
 		})
+	}
+
+	return out
+}
+
+// inlineRules are rules that the rulebook glossary writes as a paragraph of
+// another entry, such as "First Turn Rule: …" in FIRST PLAYER. Each also gets
+// a glossary entry of its own.
+var inlineRules = []string{"First Turn Rule"}
+
+// withInlineRules adds an entry after the entry that holds each inline rule.
+// The holding entry keeps the paragraph.
+func withInlineRules(entries []rawEntry) []rawEntry {
+	out := make([]rawEntry, 0, len(entries))
+
+	for _, e := range entries {
+		out = append(out, e)
+
+		if e.kind != KindRule {
+			continue
+		}
+
+		for _, name := range inlineRules {
+			for para := range strings.SplitSeq(e.body, "\n\n") {
+				if text, ok := strings.CutPrefix(strings.TrimSpace(para), name+": "); ok {
+					out = append(
+						out,
+						rawEntry{id: slug(name), title: name, kind: KindRule, body: text + "\n"},
+					)
+				}
+			}
+		}
 	}
 
 	return out

@@ -3,6 +3,8 @@ package content
 import (
 	"bytes"
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"html/template"
 	"net/url"
@@ -26,7 +28,13 @@ var splitHeadings = map[string]bool{"Timing": true}
 
 // safeMD renders the Markdown of the rulings, which comes from Archon
 // Arcana and the review: raw HTML in it does not render.
-var safeMD = goldmark.New(goldmark.WithExtensions(extension.Table, extension.Typographer))
+var safeMD = goldmark.New(
+	goldmark.WithExtensions(extension.Table, extension.Typographer, extension.Footnote),
+)
+
+// footnoteID is an anchor of a footnote that goldmark writes: "fn:1" or
+// "fnref:1".
+var footnoteID = regexp.MustCompile(`(id="|href="#)(fn|fnref):`)
 
 // glossaryRuling is one entry of the glossary from the rulings, before the
 // render.
@@ -466,7 +474,15 @@ func renderSafe(src string) (template.HTML, error) {
 		return "", err
 	}
 
-	return template.HTML(buf.String()), nil
+	// The glossary shows every entry on one page: the footnote anchors of
+	// an entry get a prefix from its text, so that they stay its own.
+	h := buf.String()
+	if strings.Contains(h, `class="footnote-ref"`) {
+		sum := sha256.Sum256([]byte(src))
+		h = footnoteID.ReplaceAllString(h, "${1}${2}-"+hex.EncodeToString(sum[:4])+":")
+	}
+
+	return template.HTML(h), nil
 }
 
 // RulebookText is the embedded rulebook Markdown.
