@@ -913,6 +913,27 @@ type ReviewList struct {
 	Tabs Tabs
 }
 
+// FilterOption is one chip of a filter without counts.
+type FilterOption struct {
+	Value, Label, Title string
+}
+
+// ReviewFilters are the chips of the reviews filter. "All" turns it off.
+var ReviewFilters = []FilterOption{
+	{"", "All", "Show the records with any reviews"},
+	{rulings.ReviewsNoted, "With a note", "Show the records with a review comment"},
+	{rulings.ReviewsChanges, "Changes asked", "Show the records with an open request for changes"},
+	{rulings.ReviewsNoApproval, "No approvals", "Show the drafts without a judge approval"},
+	{rulings.ReviewsOneApproval, "1 approval", "Show the drafts with one judge approval"},
+	{
+		rulings.ReviewsTwoApprovals,
+		"2+ approvals",
+		"Show the records with two judge approvals or more",
+	},
+	{rulings.ReviewsNotByMe, "Not reviewed by me", "Show the records without your verdict"},
+	{rulings.ReviewsByMe, "Reviewed by me", "Show the records with your verdict"},
+}
+
 // FilterURL returns the list URL with the filter key set to value, or
 // without the filter when value is "" or already set.
 func (l ReviewList) FilterURL(key, value string) string {

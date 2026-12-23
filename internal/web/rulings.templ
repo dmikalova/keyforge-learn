@@ -27,19 +27,15 @@ templ ReviewPage(v PageView, l ReviewList) {
 				if l.Status != "" {
 					<input type="hidden" name="status" value={ l.Status }/>
 				}
-				<label>
-					Reviews
-					<select name="reviews">
-						<option value="">Any</option>
-						<option value={ rulings.ReviewsNoted } selected?={ l.Reviews == rulings.ReviewsNoted }>With a review note</option>
-						<option value={ rulings.ReviewsChanges } selected?={ l.Reviews == rulings.ReviewsChanges }>Changes asked</option>
-						<option value={ rulings.ReviewsNoApproval } selected?={ l.Reviews == rulings.ReviewsNoApproval }>No approvals</option>
-						<option value={ rulings.ReviewsOneApproval } selected?={ l.Reviews == rulings.ReviewsOneApproval }>1 approval</option>
-						<option value={ rulings.ReviewsTwoApprovals } selected?={ l.Reviews == rulings.ReviewsTwoApprovals }>2+ approvals</option>
-						<option value={ rulings.ReviewsNotByMe } selected?={ l.Reviews == rulings.ReviewsNotByMe }>Not reviewed by me</option>
-						<option value={ rulings.ReviewsByMe } selected?={ l.Reviews == rulings.ReviewsByMe }>Reviewed by me</option>
-					</select>
-				</label>
+				if l.Reviews != "" {
+					<input type="hidden" name="reviews" value={ l.Reviews }/>
+				}
+				if l.Unmatched {
+					<input type="hidden" name="unmatched" value="1"/>
+				}
+				if l.NotOnAA {
+					<input type="hidden" name="notaa" value="1"/>
+				}
 				<label>
 					Card
 					<input name="card" type="text" value={ l.Card } data-card-chips={ CardNamesPath } placeholder="Card title" autocomplete="off"/>
@@ -47,14 +43,6 @@ templ ReviewPage(v PageView, l ReviewList) {
 				<label>
 					Text
 					<input name="q" type="search" value={ l.Text } placeholder="Words, a title or a key" title="Search the text, the title, or a key such as community-commentary:175" autocomplete="off"/>
-				</label>
-				<label class="check">
-					<input name="unmatched" type="checkbox" value="1" checked?={ l.Unmatched }/>
-					No card
-				</label>
-				<label class="check">
-					<input name="notaa" type="checkbox" value="1" checked?={ l.NotOnAA }/>
-					Rule not on Archon Arcana
 				</label>
 				<button type="submit" class="mk-button mk-primary">Search</button>
 				<a class="mk-button" href={ templ.SafeURL(ListPath) }>Clear</a>
@@ -107,16 +95,37 @@ templ filterChips(l ReviewList) {
 			}
 		</div>
 	</div>
+	<div class="filter-chips" role="group" aria-label="Reviews">
+		<span class="filter-name">Reviews</span>
+		<div class="chip-row">
+			for _, o := range ReviewFilters {
+				@filterChip(l, "reviews", o.Value, o.Label, -1, o.Title)
+			}
+		</div>
+	</div>
+	<div class="filter-chips" role="group" aria-label="Other filters">
+		<span class="filter-name">Other</span>
+		<div class="chip-row">
+			@filterChip(l, "unmatched", "1", "No card", -1, "Show the card records that name no card")
+			@filterChip(l, "notaa", "1", "Rule not on Archon Arcana", -1, "Show the rulebook rules that have no Archon Arcana page")
+		</div>
+	</div>
 }
 
 templ filterChip(l ReviewList, key, value, label string, n int, title string) {
 	if on := l.Query.Get(key) == value; on {
 		<a class={ "mk-chip", "mk-on" } href={ templ.SafeURL(l.FilterURL(key, "")) } aria-current="true" title={ title }>
-			{ label } <span class="mk-n">{ itoa(n) }</span>
+			{ label }
+			if n >= 0 {
+				<span class="mk-n">{ itoa(n) }</span>
+			}
 		</a>
 	} else {
 		<a class="mk-chip" href={ templ.SafeURL(l.FilterURL(key, value)) } title={ title }>
-			{ label } <span class="mk-n">{ itoa(n) }</span>
+			{ label }
+			if n >= 0 {
+				<span class="mk-n">{ itoa(n) }</span>
+			}
 		</a>
 	}
 }

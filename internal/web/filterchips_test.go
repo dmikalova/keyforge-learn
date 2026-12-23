@@ -50,3 +50,27 @@ func TestFilterChips(t *testing.T) {
 		t.Error("a status without records has a chip")
 	}
 }
+
+// TestReviewChips checks the reviews chips and the other filters: no counts,
+// the chip that is on, and a link that turns it off.
+func TestReviewChips(t *testing.T) {
+	t.Parallel()
+
+	l := ReviewList{
+		Reviews: rulings.ReviewsChanges,
+		NotOnAA: true,
+		Query:   url.Values{"reviews": {rulings.ReviewsChanges}, "notaa": {"1"}},
+	}
+
+	out := renderToString(t, filterChips(l))
+	for _, want := range []string{
+		`href="/manage/all?notaa=1" aria-current="true" title="Show the records with an open request for changes">Changes asked`,
+		`href="/manage/all?reviews=changes" aria-current="true" title="Show the rulebook rules that have no Archon Arcana page">Rule not on Archon Arcana`,
+		`href="/manage/all?notaa=1&amp;reviews=mine"`,
+		`href="/manage/all?notaa=1&amp;reviews=changes&amp;unmatched=1"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the chips have no %q:\n%s", want, out)
+		}
+	}
+}
