@@ -74,7 +74,7 @@ func TestGlossaryImports(t *testing.T) {
 		t.Fatalf("imports = %d: %v", len(got), got)
 	}
 
-	ex := got["mrb-glossary:Exhausted"]
+	ex := got["mrb-glossary:exhausted"]
 	if ex.Kind != KindRule || ex.Status != StatusPublished ||
 		ex.MBRHeading != "Exhaust, Exhausted" ||
 		ex.Revision.Question != "Exhausted" ||
@@ -82,19 +82,19 @@ func TestGlossaryImports(t *testing.T) {
 		t.Errorf("Exhausted = %+v", ex)
 	}
 
-	fight := got["mrb-glossary:Fight"]
+	fight := got["mrb-glossary:fight"]
 	if fight.Status != StatusDraft || fight.Origin.Title != MBRVersion+": Fight" ||
 		fight.Origin.Text != "When you fight, the creatures deal damage to each other." {
 		t.Errorf("Fight = %+v", fight)
 	}
 
-	if tc := got["timing-chart:"+TimingChart]; tc.Kind != KindTiming ||
+	if tc := got["timing-chart:timing-chart"]; tc.Kind != KindTiming ||
 		tc.Status != StatusPublished ||
 		tc.Revision.Answer != "==Forge a Key==\n# Forge." {
 		t.Errorf("timing chart = %+v", tc)
 	}
 
-	if ac := got["mrb-glossary:Accolade"]; ac.MBRHeading != "" || ac.Status != StatusPublished {
+	if ac := got["mrb-glossary:accolade"]; ac.MBRHeading != "" || ac.Status != StatusPublished {
 		t.Errorf("Accolade = %+v", ac)
 	}
 
@@ -104,9 +104,10 @@ func TestGlossaryImports(t *testing.T) {
 	}
 
 	for key, want := range map[string]string{
-		"mrb-glossary:attack":  "See [[Fight]].",
-		"mrb-glossary:turn":    "See [[Turn|Turn Sequence]].",
-		"mrb-glossary:nowhere": "See [[Somewhere]].",
+		"mrb-glossary:attack":     "See [[Fight]].",
+		"mrb-glossary:turn-order": "See [[Turn|Turn Sequence]].",
+		"mrb-glossary:turn":       "A turn has five steps.",
+		"mrb-glossary:nowhere":    "See [[Somewhere]].",
 	} {
 		if a := got[key].Revision.Answer; a != want {
 			t.Errorf("%s = %q, want %q", key, a, want)

@@ -186,6 +186,18 @@ func wikiLinkTo(page, label string) string {
 	return "[[" + page + "|" + label + "]]"
 }
 
+// rulebookKey is the record key of a rulebook entry without an Archon Arcana
+// page: its anchor, such as mrb-glossary:turn. An anchor that is the key of a
+// page, such as Turn, gives the slug of the entry title, such as
+// mrb-glossary:turn-order.
+func rulebookKey(e MBREntry, pageKeys map[string]bool) string {
+	if key := KeyGlossary + ":" + e.ID; !pageKeys[key] {
+		return key
+	}
+
+	return GlossaryRecord(e.Title)
+}
+
 // GlossaryImports maps the glossary to rulings: each Archon Arcana page is a
 // rule (the timing chart a timing), each rulebook rule without a page a
 // seed rule, and each quick answer a seed quick answer. A page whose text differs from
@@ -193,8 +205,11 @@ func wikiLinkTo(page, label string) string {
 // reviewer can bring the two together.
 func GlossaryImports(pages []GlossaryPage, mbr, quick []MBREntry) []Imported {
 	titles := map[string]string{}
+	pageKeys := map[string]bool{}
+
 	for _, p := range pages {
 		titles[NormTitle(p.Title)] = p.Title
+		pageKeys[GlossaryRecord(p.Title)] = true
 	}
 
 	byPage := map[string]MBREntry{}
@@ -228,7 +243,7 @@ func GlossaryImports(pages []GlossaryPage, mbr, quick []MBREntry) []Imported {
 		}
 
 		out = append(out, Imported{
-			ImportKey:  KeyGlossary + ":" + e.ID,
+			ImportKey:  rulebookKey(e, pageKeys),
 			Seed:       true,
 			Kind:       KindRule,
 			Authority:  AuthorityMBR,

@@ -56,6 +56,16 @@ func (c GlossaryChange) page() string {
 func GlossaryChanges(list []Ruling, pages map[string]string) []GlossaryChange {
 	var out []GlossaryChange
 
+	// byRecord finds the page of a record key. A key from before the slugs
+	// (cmd/record-keys) finds it by its slug too.
+	byRecord := map[string]string{}
+
+	for page := range pages {
+		if k := PageRecordKey(page); k != "" {
+			byRecord[k] = page
+		}
+	}
+
 	for i := range list {
 		r := &list[i]
 		// The timing chart page is built from the rulebook (TimingChartWikitext).
@@ -69,9 +79,10 @@ func GlossaryChanges(list []Ruling, pages map[string]string) []GlossaryChange {
 			continue
 		}
 
-		title := strings.TrimPrefix(r.ImportKey, KeyGlossary+":")
+		pageKey, ok := byRecord[KeySlug(r.ImportKey)]
+		title := strings.TrimPrefix(pageKey, PageGlossary+":")
+		source := pages[pageKey]
 
-		source, ok := pages[PageGlossary+":"+title]
 		if !ok {
 			if IsCrossRef(ours) {
 				continue

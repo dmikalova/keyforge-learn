@@ -144,12 +144,40 @@ func (r Ruling) Open() bool {
 		(r.Status == StatusIdea || r.Status == StatusDraft || r.Status == StatusInReview)
 }
 
-// keySep are the marks that a key can have between its words.
-var keySep = strings.NewReplacer(" ", "-", "_", "-")
-
-// KeySlug is the form of a record key for a match: lower case, with a dash
-// between the words, so that mrb-glossary:Lasting effects and
-// mrb-glossary:lasting-effects are the same key.
+// KeySlug is the stored form of a record key: lower case letters and digits,
+// one dash between the words, and no other marks, such as
+// mrb-glossary:lasting-effects for mrb-glossary:Lasting effects. The colons
+// between the parts stay.
 func KeySlug(key string) string {
-	return keySep.Replace(strings.ToLower(strings.TrimSpace(key)))
+	parts := strings.Split(strings.ToLower(strings.TrimSpace(key)), ":")
+	for i, p := range parts {
+		parts[i] = slugPart(p)
+	}
+
+	return strings.Join(parts, ":")
+}
+
+// slugPart is one part of a key slug. A space, "_" or "/" is a word break,
+// as a dash is. Other marks, such as quotes and dots, drop out.
+func slugPart(s string) string {
+	var b strings.Builder
+
+	dash := false
+
+	for _, c := range s {
+		switch {
+		case unicode.IsLetter(c) || unicode.IsDigit(c):
+			if dash && b.Len() > 0 {
+				b.WriteByte('-')
+			}
+
+			dash = false
+
+			b.WriteRune(c)
+		case c == ' ' || c == '-' || c == '_' || c == '/':
+			dash = true
+		}
+	}
+
+	return b.String()
 }

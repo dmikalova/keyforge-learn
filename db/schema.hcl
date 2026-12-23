@@ -303,6 +303,13 @@ table "aa_pages" {
     null = false
   }
 
+  // The record key of a glossary page, such as "mrb-glossary:ward" for
+  // "aa-glossary:Ward". NULL for another page.
+  column "record_key" {
+    type = text
+    null = true
+  }
+
   column "imported_at" {
     type    = timestamptz
     null    = false

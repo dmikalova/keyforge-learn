@@ -55,18 +55,31 @@ func RecordID(importKey string) string {
 	return legacyPrefixes[page] + ":" + rest
 }
 
-// GlossaryRecord is the record key of an Archon Arcana glossary page.
+// GlossaryRecord is the record key of an Archon Arcana glossary page: the
+// slug of its title, such as mrb-glossary:lasting-effects.
 func GlossaryRecord(title string) string {
 	if title == TimingChart {
-		return KeyTiming + ":" + title
+		return KeySlug(KeyTiming + ":" + title)
 	}
 
-	return KeyGlossary + ":" + title
+	return KeySlug(KeyGlossary + ":" + title)
+}
+
+// PageRecordKey is the record key of a saved Archon Arcana glossary page,
+// such as mrb-glossary:ward for aa-glossary:Ward, or "" for another page.
+func PageRecordKey(page string) string {
+	title, ok := strings.CutPrefix(page, PageGlossary+":")
+	if !ok || title == "" {
+		return ""
+	}
+
+	return GlossaryRecord(title)
 }
 
 // AAKey is the Archon Arcana key of a record key: the key of its block on a
-// ruling page, such as aa-faq:12, or of its glossary page, such as
-// aa-glossary:Ward. It returns any other key as it is.
+// ruling page, such as aa-faq:12. A glossary record gives aa-glossary and its
+// slug, such as aa-glossary:ward: only the page prefix is of use there. It
+// returns any other key as it is.
 func AAKey(recordKey string) string {
 	prefix, rest, ok := strings.Cut(recordKey, ":")
 	if !ok {
@@ -84,7 +97,8 @@ func AAKey(recordKey string) string {
 	return recordKey
 }
 
-// FromAAKey is the record key of an Archon Arcana key: the inverse of AAKey.
+// FromAAKey is the record key of an Archon Arcana key, such as
+// mrb-glossary:ward for aa-glossary:Ward.
 func FromAAKey(aaKey string) string {
 	page, rest, ok := strings.Cut(aaKey, ":")
 	if !ok {
@@ -105,12 +119,14 @@ func FromAAKey(aaKey string) string {
 // aaLinked is the SQL test that the import key of the rulings row r is a
 // key of an Archon Arcana block: a numbered block of a ruling page, or a
 // glossary page that the store saved. A rulebook rule without a page has a
-// glossary key and no saved page.
+// glossary key and no saved page. The match by page title holds the keys
+// from before the slugs (cmd/record-keys).
 const aaLinked = `(r.import_key ~ '^(` + KeyFAQ + `|` + KeyCommentary + `|` + KeyRuling +
 	`):[0-9]+$'
 	OR (r.import_key ~ '^(` + KeyGlossary + `|` + KeyTiming + `):'
 	    AND EXISTS (SELECT 1 FROM keyforge_learn.aa_pages p
-	                WHERE p.page = '` + PageGlossary + `:' || substr(r.import_key, strpos(r.import_key, ':') + 1))))`
+	                WHERE p.record_key = r.import_key
+	                   OR p.page = '` + PageGlossary + `:' || substr(r.import_key, strpos(r.import_key, ':') + 1))))`
 
 // importedRevision is the SQL test that a revision with no author of the
 // rulings row r is published: an import of a source wrote it. A proposal

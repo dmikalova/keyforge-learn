@@ -705,8 +705,15 @@ func (s *Store) List(ctx context.Context, f Filter) ([]Ruling, error) {
 		p := arg("%" + likeEscape(t) + "%")
 		match := "v.question ILIKE " + p + " OR v.answer ILIKE " + p +
 			" OR v.aa_pages ILIKE " + p + " OR coalesce(r.mbr_heading, '') ILIKE " + p +
-			" OR replace(replace(lower(coalesce(r.import_key, '')), ' ', '-'), '_', '-') LIKE " +
-			arg("%"+likeEscape(KeySlug(t))+"%") + " OR r.id::text = " + arg(t)
+			" OR r.id::text = " + arg(t)
+
+		// A text of marks only, such as "%", has no slug, and it matches no key.
+		if slug := KeySlug(t); strings.Trim(slug, ":") != "" {
+			match += " OR replace(replace(lower(coalesce(r.import_key, '')), ' ', '-'), '_', '-') LIKE " +
+				arg(
+					"%"+likeEscape(slug)+"%",
+				)
+		}
 
 		if len(f.TextCards) > 0 {
 			match += ` OR EXISTS (SELECT 1 FROM keyforge_learn.revision_cards c
@@ -913,9 +920,11 @@ var ErrNoPage = errors.New("no import saved the page")
 // SavePage keeps the source of an Archon Arcana page for the export.
 func (s *Store) SavePage(ctx context.Context, page, source string) error {
 	_, err := s.db.Exec(ctx,
-		`INSERT INTO keyforge_learn.aa_pages (page, source) VALUES ($1, $2)
-		 ON CONFLICT (page) DO UPDATE SET source = $2, imported_at = now()`,
-		page, source)
+		`INSERT INTO keyforge_learn.aa_pages (page, source, record_key)
+		 VALUES ($1, $2, nullif($3, ''))
+		 ON CONFLICT (page) DO UPDATE SET source = $2, record_key = nullif($3, ''),
+		   imported_at = now()`,
+		page, source, PageRecordKey(page))
 	if err != nil {
 		return fmt.Errorf("save the page %s: %w", page, err)
 	}
