@@ -319,7 +319,7 @@ func SourceViewDialog() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</button></div><div class=\"mk-dialog-body\"><img alt=\"\"><p><a href=\"\" target=\"_blank\" rel=\"noopener\">Open the image ↗</a></p></div></dialog>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</button></div><div class=\"mk-dialog-body\"><img alt=\"\"><p><a href=\"\" target=\"_blank\" rel=\"noopener\">Open the image ↗&#xFE0E;</a></p></div></dialog>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

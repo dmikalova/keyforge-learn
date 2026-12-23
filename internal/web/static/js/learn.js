@@ -1737,3 +1737,60 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelector("#edit-form textarea, #edit-form input:not([type=hidden])")?.focus();
   };
 });
+
+// A form submit or a link to the same page keeps the scroll position, so a
+// verdict, an edit or a filter does not jump to the top. A link to another
+// page, a link to a part of a page, and a page with an error start as usual.
+(() => {
+  "use strict";
+
+  const key = "codex-scroll";
+  // maxAge drops a position that no page load used, such as a form that a
+  // script sent.
+  const maxAge = 30000;
+
+  const save = () =>
+    sessionStorage.setItem(
+      key,
+      JSON.stringify({ path: location.pathname, y: scrollY, at: Date.now() }),
+    );
+
+  document.addEventListener("submit", (e) => {
+    const f = e.target;
+    if (!(f instanceof HTMLFormElement) || f.target === "_blank") return;
+    save();
+  });
+
+  document.addEventListener("click", (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const a = e.target.closest?.("a[href]");
+    if (!a || a.target === "_blank") return;
+    const u = new URL(a.href, location.href);
+    if (u.origin === location.origin && u.pathname === location.pathname && !u.hash) save();
+  });
+
+  let saved = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem(key) || "null");
+  } catch {
+    saved = null;
+  }
+  sessionStorage.removeItem(key);
+
+  if (
+    !saved ||
+    saved.path !== location.pathname ||
+    Date.now() - saved.at > maxAge ||
+    location.hash ||
+    document.querySelector('[role="alert"]')
+  ) {
+    return;
+  }
+
+  const restore = () => scrollTo(0, saved.y);
+  restore();
+  // Fonts and images move the text as they load, so restore again after.
+  if (document.readyState !== "complete") {
+    addEventListener("load", restore, { once: true });
+  }
+})();

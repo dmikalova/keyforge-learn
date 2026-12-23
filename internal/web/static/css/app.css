@@ -2404,6 +2404,14 @@ ol.steps li::before {
   color: var(--on-primary-container);
 }
 
+/* An open change form is the action now, so the approve button steps
+   back to a plain button: the page has one highlighted action. */
+body:has([data-reveal][aria-expanded="true"]) .verdict-approve {
+  background: var(--card-high);
+  border-color: var(--outline);
+  color: var(--on-surface);
+}
+
 .similar-tag {
   background: var(--error-container);
   color: var(--on-error-container);

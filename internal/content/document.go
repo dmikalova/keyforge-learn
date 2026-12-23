@@ -642,7 +642,7 @@ func DocumentEntries(info rulings.DocumentInfo, md, page string) ([]Entry, error
 
 		note := fmt.Sprintf(
 			`<blockquote><p><strong>The %s is not an official rules document.</strong> `+
-				`<a href="%s#%s">View the full CTC ↗</a> for additional context.</p></blockquote><hr>`,
+				`<a href="%s#%s">View the full CTC ↗\ufe0e</a> for additional context.</p></blockquote><hr>`,
 			template.HTMLEscapeString(info.Title),
 			template.HTMLEscapeString(page),
 			template.HTMLEscapeString(s.Slug),

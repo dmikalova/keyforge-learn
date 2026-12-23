@@ -631,7 +631,7 @@ func GlossaryPage(v PageView, entries []content.Entry, kinds []KindCount) templ.
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "<div class=\"glossary\"><div class=\"search-bar\"><h1><label for=\"q\">KeyForge rules search</label></h1><p class=\"lede\">Search all the known records of KeyForge rulings, including the <a href=\"https://keyforging.com/mrb\" rel=\"noopener\" target=\"_blank\">Master Rulebook (MRB) ↗</a> Glossary, FAQs, and timing chart, as well as a collection of community commentaries.</p><div class=\"search-sticky\"><form class=\"rules-search page-search\" action=\"/\" method=\"get\" role=\"search\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "<div class=\"glossary\"><div class=\"search-bar\"><h1><label for=\"q\">KeyForge rules search</label></h1><p class=\"lede\">Search all the known records of KeyForge rulings, including the <a href=\"https://keyforging.com/mrb\" rel=\"noopener\" target=\"_blank\">Master Rulebook (MRB) ↗&#xFE0E;</a> Glossary, FAQs, and timing chart, as well as a collection of community commentaries.</p><div class=\"search-sticky\"><form class=\"rules-search page-search\" action=\"/\" method=\"get\" role=\"search\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

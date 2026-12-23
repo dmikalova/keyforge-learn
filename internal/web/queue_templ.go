@@ -415,14 +415,14 @@ func verdictForm(r RulingView, role, from string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "\"> <label>Note <textarea name=\"note\" rows=\"3\" placeholder=\"Optional. Say what to change, or why it is good.\"></textarea></label><div class=\"queue-actions\" data-reveal-group><button type=\"submit\" class=\"button primary\" name=\"verdict\" value=\"approve\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "\"> <label>Note <textarea name=\"note\" rows=\"3\" placeholder=\"Optional. Say what to change, or why it is good.\"></textarea></label><div class=\"queue-actions\" data-reveal-group><button type=\"submit\" class=\"button primary verdict-approve\" name=\"verdict\" value=\"approve\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var21 string
 		templ_7745c5c3_Var21, templ_7745c5c3_Err = templ.JoinStringErrs(approveLabel(r.Item, r.Step.Approvals))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `queue.templ`, Line: 83, Col: 119}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `queue.templ`, Line: 83, Col: 135}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var21))
 		if templ_7745c5c3_Err != nil {

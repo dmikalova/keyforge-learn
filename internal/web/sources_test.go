@@ -30,11 +30,11 @@ func TestSourceItems(t *testing.T) {
 		)+"•[[Crucible_Cast#Episode_4|Crucible Cast 4]]", names)
 	want := []SourceItem{
 		{Text: "mrb-glossary:Upgrades", URL: RulingURL("u1")},
-		{Text: "Elusive ↗", URL: rulings.WikiURL("Elusive")},
+		{Text: "Elusive ↗\ufe0e", URL: rulings.WikiURL("Elusive")},
 		{Text: "https://x.example/34", URL: "https://x.example/34"},
 		{Text: "Rulebook"},
 		{Text: "Reverse Time FAQ", URL: RulingURL(id)},
-		{Text: "Crucible Cast 4 ↗", URL: rulings.WikiURL("Crucible_Cast") + "#Episode_4"},
+		{Text: "Crucible Cast 4 ↗\ufe0e", URL: rulings.WikiURL("Crucible_Cast") + "#Episode_4"},
 	}
 
 	if !slices.Equal(got, want) {
@@ -48,7 +48,7 @@ func TestSourceItemsCard(t *testing.T) {
 	got := sourceItems("[[Punch]]•[[Crucible_Cast#Punch|Cast]]", Names{Cards: testSnapshot()})
 	want := []SourceItem{
 		{Text: "Punch", URL: "/?q=Punch", Peek: kfui.PeekURL("punch")},
-		{Text: "Cast ↗", URL: rulings.WikiURL("Crucible_Cast") + "#Punch"},
+		{Text: "Cast ↗\ufe0e", URL: rulings.WikiURL("Crucible_Cast") + "#Punch"},
 	}
 
 	if !slices.Equal(got, want) {

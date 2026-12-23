@@ -80,7 +80,7 @@ templ verdictForm(r RulingView, role, from string) {
 			<textarea name="note" rows="3" placeholder="Optional. Say what to change, or why it is good."></textarea>
 		</label>
 		<div class="queue-actions" data-reveal-group>
-			<button type="submit" class="button primary" name="verdict" value="approve">{ approveLabel(r.Item, r.Step.Approvals) }</button>
+			<button type="submit" class="button primary verdict-approve" name="verdict" value="approve">{ approveLabel(r.Item, r.Step.Approvals) }</button>
 			<button type="submit" class="button" name="verdict" value="changes">Ask for changes</button>
 			<button type="submit" class="button" name="verdict" value="skip" title="Move this ruling to the back of your queue (n)" aria-keyshortcuts="n">Later</button>
 			@toolOpeners(r)

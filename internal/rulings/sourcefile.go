@@ -171,5 +171,5 @@ func sourcePageLink(p string, link func(page string) string) string {
 		return "[" + text + "](" + to + ")"
 	}
 
-	return "[" + text + " ↗](" + PageURL(target) + ")"
+	return "[" + text + " ↗\ufe0e](" + PageURL(target) + ")"
 }

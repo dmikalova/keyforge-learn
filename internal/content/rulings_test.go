@@ -125,7 +125,7 @@ func TestFromRulings(t *testing.T) {
 		"does-tolas-trigger": `<a href="/?q=Tolas" data-mk-peek="https://gallery.keyforge.cards/peek/tolas" data-mk-peek-touch="tap">Tolas</a>`,
 		"tolas":              "<p>The owner.</p>",
 		"tolas-2": `<em>Source: <a href="#alpha">Alpha</a> • ` +
-			`<a href="https://www.archonarcana.com/wiki/Crucible_Cast#Episode_4">Crucible Cast 4 ↗</a></em>`,
+			`<a href="https://www.archonarcana.com/wiki/Crucible_Cast#Episode_4">Crucible Cast 4 ↗` + "\ufe0e</a></em>",
 	} {
 		if !strings.Contains(string(byID[id].HTML), part) {
 			t.Errorf("%s = %s, want %s", id, byID[id].HTML, part)

@@ -84,7 +84,7 @@ func TestSourceMarkdownPageLinks(t *testing.T) {
 		"[[Crucible_Cast#Episode_4|Crucible Cast 4]]•[[Timing_Chart#Forge|Forge]]",
 		link,
 	)
-	want := "[Crucible Cast 4 ↗](" + aaBase + "wiki/Crucible_Cast#Episode_4) • [Forge](#timing-chart)"
+	want := "[Crucible Cast 4 ↗\ufe0e](" + aaBase + "wiki/Crucible_Cast#Episode_4) • [Forge](#timing-chart)"
 
 	if got != want {
 		t.Errorf("SourceMarkdown =\n%q\nwant\n%q", got, want)
