@@ -166,7 +166,7 @@ func TestOverviewPage(t *testing.T) {
 		`href="/manage/all?status=published">Published <span>7</span>`,
 		`>Draft <span>2</span>`, `>Proposal <span>0</span>`,
 		"The workflow of a ruling", "<dt>Judge</dt>",
-		`aria-current="page"><span class="mk-sidenav-label">Manager overview`,
+		`aria-current="page"><span class="mk-sidenav-label">Overview`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the overview has no %q", want)
@@ -220,9 +220,9 @@ func TestCodexSideNav(t *testing.T) {
 	viewer := Tabs{}
 
 	got := strings.Join(labels(codexSideNav(all, NavOverview).Links), ", ")
-	want := "Manager overview, Records, Published, Drafts and proposals, Review queue, " +
-		"New proposal, Timing Chart, Edit, Export to Archon Arcana, Glossary, FAQ, FFG rulings, " +
-		"Card commentary, Timing Chart, Comprehensive Timing Chart"
+	want := "Overview, Review queue, New record, Records, Comprehensive Timing Chart, " +
+		"Suggest an edit, Export to Archon Arcana, Glossary, FAQ, FFG rulings, Card commentary, " +
+		"Rulebook timing chart, Comprehensive Timing Chart"
 
 	if got != want {
 		t.Errorf("links = %s\nwant %s", got, want)
@@ -243,7 +243,7 @@ func TestCodexSideNav(t *testing.T) {
 	}
 
 	got = strings.Join(labels(codexSideNav(viewer, "").Links), ", ")
-	for _, hidden := range []string{"Review queue", "New proposal", "Edit", "Export to Archon Arcana"} {
+	for _, hidden := range []string{"Review queue", "New record", "Suggest an edit", "Export to Archon Arcana"} {
 		if strings.Contains(got, hidden) {
 			t.Errorf("a viewer sees %q: %s", hidden, got)
 		}
@@ -265,6 +265,13 @@ func TestCodexSideNav(t *testing.T) {
 
 	if len(current) > 0 {
 		t.Errorf("a page outside the navigation marks %v current", current)
+	}
+
+	for _, page := range []string{NavRecords, NavPublished, NavOpen} {
+		r := codexSideNav(viewer, page).Links[1]
+		if r.Label != "Records" || !r.Current {
+			t.Errorf("page %s: link %+v, want the current Records link", page, r)
+		}
 	}
 
 	n := codexSideNav(viewer, NavSettings)

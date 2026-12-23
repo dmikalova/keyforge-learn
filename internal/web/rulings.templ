@@ -19,26 +19,14 @@ templ ReviewPage(v PageView, l ReviewList) {
 			<div class="review">
 			<h1>Records</h1>
 			@notices("", l.Done)
+			@filterChips(l)
 			<form class="review-filters" method="get" action={ templ.SafeURL(ListPath) } data-auto-filter>
-				<label>
-					Kind
-					<select name="kind">
-						<option value="">Any</option>
-						for _, k := range ReviewKinds {
-							<option value={ k } selected?={ l.Kind == k }>{ rulingKindLabel(k) }</option>
-						}
-					</select>
-				</label>
-				<label>
-					Status
-					<select name="status">
-						<option value="">Any</option>
-						<option value={ rulings.StatusOpen } selected?={ l.Status == rulings.StatusOpen }>Drafts and proposals</option>
-						for _, s := range ReviewStatuses {
-							<option value={ s } selected?={ l.Status == s }>{ statusLabel(s) }</option>
-						}
-					</select>
-				</label>
+				if l.Kind != "" {
+					<input type="hidden" name="kind" value={ l.Kind }/>
+				}
+				if l.Status != "" {
+					<input type="hidden" name="status" value={ l.Status }/>
+				}
 				<label>
 					Reviews
 					<select name="reviews">
@@ -74,7 +62,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 			if len(l.MissingCards) > 0 {
 				<p class="mk-notice" role="status">No card has the title { strings.Join(l.MissingCards, ", ") }.</p>
 			}
-			<p class="small" role="status">{ itoa(len(l.Items)) } records match.</p>
+			<p class="small" role="status">{ matchCount(len(l.Items)) }</p>
 			<ol class="ruling-list" data-record-list>
 				for _, r := range l.Items {
 					<li>
@@ -84,6 +72,42 @@ templ ReviewPage(v PageView, l ReviewList) {
 			</ol>
 			</div>
 		}
+	}
+}
+
+// filterChips are the kind and the status filters of the records list. A
+// chip links to the list with its filter on, or off when it is on.
+templ filterChips(l ReviewList) {
+	<div class="filter-chips" role="group" aria-label="Kind">
+		<span class="filter-name">Kind</span>
+		@filterChip(l, "kind", "", "All", l.KindTotal(), "Show every kind")
+		for _, k := range ReviewKinds {
+			if l.KindCounts[k] > 0 || l.Kind == k {
+				@filterChip(l, "kind", k, rulingKindLabel(k), l.KindCounts[k], kindMeaning(k))
+			}
+		}
+	</div>
+	<div class="filter-chips" role="group" aria-label="Status">
+		<span class="filter-name">Status</span>
+		@filterChip(l, "status", "", "All", l.StatusTotal(), "Show every status but the deleted and merged records")
+		@filterChip(l, "status", rulings.StatusOpen, "Drafts and proposals", l.StatusCounts[rulings.StatusOpen], "Show the records that are not published yet")
+		for _, st := range ReviewStatuses {
+			if l.StatusCounts[st] > 0 || l.Status == st {
+				@filterChip(l, "status", st, statusLabel(st), l.StatusCounts[st], statusMeaning(st))
+			}
+		}
+	</div>
+}
+
+templ filterChip(l ReviewList, key, value, label string, n int, title string) {
+	if on := l.Query.Get(key) == value; on {
+		<a class={ "mk-chip", "mk-on" } href={ templ.SafeURL(l.FilterURL(key, "")) } aria-current="true" title={ title }>
+			{ label } <span class="mk-n">{ itoa(n) }</span>
+		</a>
+	} else {
+		<a class="mk-chip" href={ templ.SafeURL(l.FilterURL(key, value)) } title={ title }>
+			{ label } <span class="mk-n">{ itoa(n) }</span>
+		</a>
 	}
 }
 

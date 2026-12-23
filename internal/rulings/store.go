@@ -103,6 +103,19 @@ type Filter struct {
 	Removed bool
 }
 
+// StatusMatches reports whether a ruling of the status passes the Status
+// and Removed parts of the filter, as List applies them.
+func (f Filter) StatusMatches(status string) bool {
+	switch {
+	case f.Status == StatusOpen:
+		return status == StatusIdea || status == StatusDraft || status == StatusInReview
+	case f.Status != "":
+		return status == f.Status
+	default:
+		return f.Removed || !Removed(status)
+	}
+}
+
 // The values of Filter.Reviews.
 const (
 	ReviewsNoted   = "noted"

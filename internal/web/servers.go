@@ -42,6 +42,9 @@ type Tabs struct {
 	// Exports are the changes that wait for each export, by the key of its
 	// page, such as aa-faq.
 	Exports map[string]int
+	// Waiting is the number of records that wait for the review of the
+	// reader, for the badge of the review queue.
+	Waiting int
 }
 
 // The tabs of the rulings pages.

@@ -1928,12 +1928,12 @@ func TestRulingsRoles(t *testing.T) {
 	}
 
 	body := getAs(h, "/manage/review", viewer).Body.String()
-	if strings.Contains(body, "New proposal") || strings.Contains(body, "Review draft rulings") {
+	if strings.Contains(body, "New record") || strings.Contains(body, "Review queue") {
 		t.Error("a viewer sees the tabs of a proposer or a reviewer")
 	}
 
 	body = getAs(h, "/manage/review", proposer).Body.String()
-	if !strings.Contains(body, "New proposal") || strings.Contains(body, "Review draft rulings") {
+	if !strings.Contains(body, "New record") || strings.Contains(body, "Review queue") {
 		t.Error("a proposer does not see only the proposal tab")
 	}
 }

@@ -1907,6 +1907,20 @@ ol.steps li::before {
   padding: 1.5rem 1rem 3rem;
 }
 
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+
+.filter-name {
+  min-width: 4rem;
+  font-size: 0.9rem;
+  color: var(--on-surface-variant);
+}
+
 .review-filters {
   display: flex;
   flex-wrap: wrap;

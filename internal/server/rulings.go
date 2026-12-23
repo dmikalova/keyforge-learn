@@ -175,7 +175,23 @@ func (s *Server) tabs(r *http.Request, current string) web.Tabs {
 		Agentic:    u.HasRole(client.RoleCodexJudgeAgentic),
 		DocSuggest: docRights(r).Suggest,
 		Exports:    s.exportCountsFor(r),
+		Waiting:    s.waitingFor(r),
 	}
+}
+
+// waitingFor counts the records that wait for the review of the reader,
+// for the badge of the review queue. A failed count shows no badge.
+func (s *Server) waitingFor(r *http.Request) int {
+	if s.rulings == nil || !canReview(r) {
+		return 0
+	}
+
+	next, err := s.rulings.Next(r.Context(), reviewer(r))
+	if err != nil {
+		return 0
+	}
+
+	return next.Waiting
 }
 
 // switchServer turns the assessments posts of a server on or off.
@@ -1734,6 +1750,7 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		NotOnAA:   q.Get("notaa") != "",
 		Done:      web.DoneText(q.Get("done"), ""),
 		Tabs:      s.tabs(r, web.TabRulings),
+		Query:     q,
 	}
 
 	snap := s.snapshot()
@@ -1758,13 +1775,33 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 	if len(l.MissingCards) == 0 {
 		var list []rulings.Ruling
 
-		list, err = s.rulings.List(ctx, f)
+		// List once without the kind and the status, so that each chip can
+		// count the records that the other filters pass.
+		all := f
+		all.Kind, all.Status, all.Removed = "", "", true
+		list, err = s.rulings.List(ctx, all)
 		names := s.names(snap)
+		l.KindCounts, l.StatusCounts = map[string]int{}, map[string]int{}
 
 		for i := range list {
 			x := &list[i]
+			kindOK := f.Kind == "" || x.Kind == f.Kind
+			statusOK := f.StatusMatches(x.Status)
 
-			l.Items = append(l.Items, web.NewRulingItem(*x, names))
+			if statusOK {
+				l.KindCounts[x.Kind]++
+			}
+
+			if kindOK {
+				l.StatusCounts[x.Status]++
+				if (rulings.Filter{Status: rulings.StatusOpen}).StatusMatches(x.Status) {
+					l.StatusCounts[rulings.StatusOpen]++
+				}
+			}
+
+			if kindOK && statusOK {
+				l.Items = append(l.Items, web.NewRulingItem(*x, names))
+			}
 		}
 	}
 

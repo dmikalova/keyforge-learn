@@ -847,9 +847,62 @@ type ReviewList struct {
 	// MissingCards are the titles of Card that name no card of the dataset.
 	MissingCards []string
 	Items        []RulingItem
+	// KindCounts count the records of each kind that pass the other
+	// filters. StatusCounts count them by status, and StatusOpen counts
+	// the drafts and proposals.
+	KindCounts, StatusCounts map[string]int
+	// Query is the query of the page, for the links of the filter chips.
+	Query url.Values
 	// Done tells what the last change did.
 	Done string
 	Tabs Tabs
+}
+
+// FilterURL returns the list URL with the filter key set to value, or
+// without the filter when value is "" or already set.
+func (l ReviewList) FilterURL(key, value string) string {
+	q := url.Values{}
+	for k, vs := range l.Query {
+		if k != "done" {
+			q[k] = vs
+		}
+	}
+
+	if value == "" || q.Get(key) == value {
+		q.Del(key)
+	} else {
+		q.Set(key, value)
+	}
+
+	if len(q) == 0 {
+		return ListPath
+	}
+
+	return ListPath + "?" + q.Encode()
+}
+
+// StatusTotal returns the number of records of every status that the
+// list shows without a status filter.
+func (l ReviewList) StatusTotal() int {
+	n := 0
+
+	for s, c := range l.StatusCounts {
+		if s != rulings.StatusOpen && !rulings.Removed(s) {
+			n += c
+		}
+	}
+
+	return n
+}
+
+// KindTotal returns the number of records of every kind.
+func (l ReviewList) KindTotal() int {
+	n := 0
+	for _, c := range l.KindCounts {
+		n += c
+	}
+
+	return n
 }
 
 // Kinds, Statuses are the choices of the review filters.
@@ -1518,4 +1571,13 @@ func driftEmpty(d DocExportView) string {
 	}
 
 	return "The live page is the same as the export."
+}
+
+// matchCount tells how many records match the filters.
+func matchCount(n int) string {
+	if n == 1 {
+		return "1 record matches."
+	}
+
+	return itoa(n) + " records match."
 }
