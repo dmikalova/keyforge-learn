@@ -1774,6 +1774,7 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		Unmatched: q.Get("unmatched") != "",
 		NotOnAA:   q.Get("notaa") != "",
 		Sort:      q.Get("sort"),
+		Editor:    q.Get("editor"),
 		Done:      web.DoneText(q.Get("done"), ""),
 		Tabs:      s.tabs(r, web.TabRulings),
 		Query:     q,
@@ -1807,30 +1808,7 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		all.Kind, all.Status, all.Removed = "", "", true
 		list, err = s.rulings.List(ctx, all)
 		names := s.names(snap)
-		l.KindCounts, l.StatusCounts = map[string]int{}, map[string]int{}
-
-		var shown []rulings.Ruling
-
-		for i := range list {
-			x := &list[i]
-			kindOK := f.Kind == "" || x.Kind == f.Kind
-			statusOK := f.StatusMatches(x.Status)
-
-			if statusOK {
-				l.KindCounts[x.Kind]++
-			}
-
-			if kindOK {
-				l.StatusCounts[x.Status]++
-				if (rulings.Filter{Status: rulings.StatusOpen}).StatusMatches(x.Status) {
-					l.StatusCounts[rulings.StatusOpen]++
-				}
-			}
-
-			if kindOK && statusOK {
-				shown = append(shown, *x)
-			}
-		}
+		shown := facetRecords(&l, f, list)
 
 		sortRecords(shown, l.Sort)
 
@@ -1959,4 +1937,43 @@ func sortRecords(list []rulings.Ruling, order string) {
 			func(a, b rulings.Ruling) int { return a.UpdatedAt.Compare(b.UpdatedAt) },
 		)
 	}
+}
+
+// facetRecords returns the records that pass the kind, the status and the
+// editor filters, and sets the counts of the chips in l. Each chip counts
+// the records that pass the other two filters.
+func facetRecords(l *web.ReviewList, f rulings.Filter, list []rulings.Ruling) []rulings.Ruling {
+	l.KindCounts, l.StatusCounts, l.EditorCounts = map[string]int{}, map[string]int{}, map[string]int{}
+
+	var shown []rulings.Ruling
+
+	for i := range list {
+		x := &list[i]
+		kindOK := f.Kind == "" || x.Kind == f.Kind
+		statusOK := f.StatusMatches(x.Status)
+		editorOK := l.Editor == "" || slices.Contains(x.Editors, l.Editor)
+
+		if statusOK && editorOK {
+			l.KindCounts[x.Kind]++
+		}
+
+		if kindOK && editorOK {
+			l.StatusCounts[x.Status]++
+			if (rulings.Filter{Status: rulings.StatusOpen}).StatusMatches(x.Status) {
+				l.StatusCounts[rulings.StatusOpen]++
+			}
+		}
+
+		if kindOK && statusOK {
+			for _, e := range x.Editors {
+				l.EditorCounts[e]++
+			}
+		}
+
+		if kindOK && statusOK && editorOK {
+			shown = append(shown, *x)
+		}
+	}
+
+	return shown
 }

@@ -900,6 +900,8 @@ type ReviewList struct {
 	NotOnAA bool
 	// Sort is a SortOptions value: the order of the records.
 	Sort string
+	// Editor picks the records with a revision by the reviewer of this name.
+	Editor string
 	// MissingCards are the titles of Card that name no card of the dataset.
 	MissingCards []string
 	// Cards are the HTML of the record cards (RecordCard).
@@ -908,6 +910,9 @@ type ReviewList struct {
 	// filters. StatusCounts count them by status, and StatusOpen counts
 	// the drafts and proposals.
 	KindCounts, StatusCounts map[string]int
+	// EditorCounts count the records that each reviewer wrote a revision
+	// of, among the records that pass the other filters.
+	EditorCounts map[string]int
 	// Query is the query of the page, for the links of the filter chips.
 	Query url.Values
 	// Done tells what the last change did.
@@ -947,6 +952,25 @@ var SortOptions = []FilterOption{
 	{"", "Key", "Show the records in the order of their keys"},
 	{SortNewest, "Newest change", "Show the most recently changed records first"},
 	{SortOldest, "Oldest change", "Show the records that changed longest ago first"},
+}
+
+// Editors returns the names of EditorCounts, the most records first, and
+// Editor too when no record passes with it.
+func (l ReviewList) Editors() []string {
+	names := make([]string, 0, len(l.EditorCounts)+1)
+	for n := range l.EditorCounts {
+		names = append(names, n)
+	}
+
+	if l.Editor != "" && l.EditorCounts[l.Editor] == 0 {
+		names = append(names, l.Editor)
+	}
+
+	slices.SortFunc(names, func(a, b string) int {
+		return cmp.Or(cmp.Compare(l.EditorCounts[b], l.EditorCounts[a]), strings.Compare(a, b))
+	})
+
+	return names
 }
 
 // FilterURL returns the list URL with the filter key set to value, or

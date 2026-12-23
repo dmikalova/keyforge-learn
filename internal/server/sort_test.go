@@ -34,3 +34,33 @@ func TestSortRecords(t *testing.T) {
 		}
 	}
 }
+
+func TestFacetRecords(t *testing.T) {
+	t.Parallel()
+
+	list := []rulings.Ruling{
+		{ID: "a", Kind: rulings.KindFAQ, Status: rulings.StatusPublished, Editors: []string{"Ann"}},
+		{
+			ID:      "b",
+			Kind:    rulings.KindRuling,
+			Status:  rulings.StatusPublished,
+			Editors: []string{"Ann", "Bo"},
+		},
+		{ID: "c", Kind: rulings.KindFAQ, Status: rulings.StatusPublished},
+	}
+	l := web.ReviewList{Editor: "Ann"}
+
+	shown := facetRecords(&l, rulings.Filter{Kind: rulings.KindFAQ}, list)
+	if len(shown) != 1 || shown[0].ID != "a" {
+		t.Errorf("shown = %v, want only a", shown)
+	}
+
+	// The editor chips ignore the editor filter; the kind chips keep it.
+	if l.EditorCounts["Ann"] != 1 || l.EditorCounts["Bo"] != 0 {
+		t.Errorf("editor counts = %v", l.EditorCounts)
+	}
+
+	if l.KindCounts[rulings.KindFAQ] != 1 || l.KindCounts[rulings.KindRuling] != 1 {
+		t.Errorf("kind counts = %v", l.KindCounts)
+	}
+}

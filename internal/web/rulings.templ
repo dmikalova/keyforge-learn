@@ -36,6 +36,9 @@ templ ReviewPage(v PageView, l ReviewList) {
 				if l.NotOnAA {
 					<input type="hidden" name="notaa" value="1"/>
 				}
+				if l.Editor != "" {
+					<input type="hidden" name="editor" value={ l.Editor }/>
+				}
 				if l.Sort != "" {
 					<input type="hidden" name="sort" value={ l.Sort }/>
 				}
@@ -113,6 +116,17 @@ templ filterChips(l ReviewList) {
 			@filterChip(l, "notaa", "1", "Rule not on Archon Arcana", -1, "Show the rulebook rules that have no Archon Arcana page")
 		</div>
 	</div>
+	if len(l.EditorCounts) > 0 || l.Editor != "" {
+		<div class="filter-chips" role="group" aria-label="Editor">
+			<span class="filter-name">Editor</span>
+			<div class="chip-row">
+				@filterChip(l, "editor", "", "All", -1, "Show the records of every editor")
+				for _, e := range l.Editors() {
+					@filterChip(l, "editor", e, e, l.EditorCounts[e], "Show the records with a revision by "+e)
+				}
+			</div>
+		</div>
+	}
 	<div class="filter-chips" role="group" aria-label="Sort">
 		<span class="filter-name">Sort</span>
 		<div class="chip-row">

@@ -99,3 +99,38 @@ func TestSortChips(t *testing.T) {
 		t.Errorf("the newest chip is not on:\n%s", out)
 	}
 }
+
+// TestEditorChips checks the editor chips: the most records first, and a
+// chip for the picked editor even when no record passes with it.
+func TestEditorChips(t *testing.T) {
+	t.Parallel()
+
+	l := ReviewList{
+		Editor:       "Zed",
+		EditorCounts: map[string]int{"Ann": 2, "Bo": 5},
+		Query:        url.Values{"editor": {"Zed"}},
+	}
+	if got := strings.Join(l.Editors(), ","); got != "Bo,Ann,Zed" {
+		t.Errorf("editors = %s, want Bo,Ann,Zed", got)
+	}
+
+	out := renderToString(t, filterChips(l))
+	for _, want := range []string{
+		`href="/manage/all?editor=Bo" title="Show the records with a revision by Bo">Bo <span class="mk-n">5</span>`,
+		`href="/manage/all" aria-current="true" title="Show the records with a revision by Zed">Zed <span class="mk-n">0</span>`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the chips have no %q:\n%s", want, out)
+		}
+	}
+
+	if out := renderToString(
+		t,
+		filterChips(ReviewList{Query: url.Values{}}),
+	); strings.Contains(
+		out,
+		`aria-label="Editor"`,
+	) {
+		t.Error("the editor row shows without editors")
+	}
+}
