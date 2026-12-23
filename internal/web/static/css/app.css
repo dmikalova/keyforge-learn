@@ -2260,6 +2260,13 @@ ol.steps li::before {
   border-top: 1px solid var(--line);
   list-style: none;
 }
+.review-verdicts .note-edit {
+  vertical-align: middle;
+  margin-inline-start: 0.25rem;
+}
+.review-verdicts .note-form {
+  margin-block: 0.5rem;
+}
 
 .new-ruling label > span {
   display: block;

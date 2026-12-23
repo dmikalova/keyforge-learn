@@ -193,7 +193,7 @@ templ rulingDetail(r RulingView, from string) {
 		@actForms(r, from)
 		@changeForms(r, from)
 	</section>
-	@history(r.History)
+	@history(r.History, r.Item.ID, r.Viewer.ID, from)
 	@relatedList(r, from)
 }
 

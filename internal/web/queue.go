@@ -2,6 +2,7 @@ package web
 
 import (
 	"cmp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,24 +15,51 @@ const QueuePath = ManagePath + "/queue"
 // ReviewItem is one verdict as the review shows it.
 type ReviewItem struct {
 	Revision int
-	Reviewer string
-	Role     string
-	Verdict  string
-	Note     string
-	Created  string
+	// ReviewerID is the user ID of the reviewer: the writer of the note can
+	// change it.
+	ReviewerID string
+	Reviewer   string
+	Role       string
+	Verdict    string
+	Note       string
+	Created    string
 	// Dismissed names who dismissed a "changes" verdict, or is empty.
 	Dismissed string
+	// Skip is true for a "later" verdict, which has no comment.
+	Skip bool
+}
+
+// NoteEditable reports whether the viewer wrote this verdict, and so can
+// change its comment.
+func (r ReviewItem) NoteEditable(viewerID string) bool {
+	return viewerID != "" && r.ReviewerID == viewerID && !r.Skip
+}
+
+// noteEditLabel is the hover text of the button that changes a comment.
+func noteEditLabel(note string) string {
+	if note == "" {
+		return "Add a comment to your verdict"
+	}
+
+	return "Edit your comment"
+}
+
+// noteFormID is the ID of the form that changes the comment of a verdict.
+func noteFormID(revision int, role string) string {
+	return "note-form-" + strconv.Itoa(revision) + "-" + role
 }
 
 // NewReviewItem makes the view of a verdict.
 func NewReviewItem(v rulings.Review) ReviewItem {
 	out := ReviewItem{
-		Revision: v.Revision,
-		Reviewer: v.ReviewerName,
-		Role:     v.Role,
-		Verdict:  verdictLabel(v.Verdict),
-		Note:     v.Note,
-		Created:  v.CreatedAt.UTC().Format(time.DateOnly),
+		Revision:   v.Revision,
+		ReviewerID: v.ReviewerID,
+		Reviewer:   v.ReviewerName,
+		Role:       v.Role,
+		Verdict:    verdictLabel(v.Verdict),
+		Skip:       v.Verdict == rulings.VerdictSkip,
+		Note:       v.Note,
+		Created:    v.CreatedAt.UTC().Format(time.DateOnly),
 	}
 
 	if v.DismissedAt != nil {
@@ -100,6 +128,7 @@ var QueueDone = map[string]string{
 	"edited":                "Saved. Your edit is a new revision, and it needs new judge approvals.",
 	"created":               "Saved. The record is a draft and waits for the judges.",
 	"deleted":               "Deleted the record.",
+	"noted":                 "Saved. Your comment is changed.",
 	"retracted":             "Saved. Your verdict is taken back, and you can review the record again.",
 	"ended":                 "Saved. The proposal is a new revision, and it needs judge approvals.",
 	"dismissed":             "Saved. The request for changes is dismissed, and the record waits for the review again.",

@@ -978,3 +978,48 @@ func TestDiscardEnding(t *testing.T) {
 		t.Errorf("after the discard: status %s, revision %+v", ru.Status, ru.Latest)
 	}
 }
+
+func TestEditNote(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+
+	if _, err := s.Import(ctx, []Imported{draft("sheet:6")}); err != nil {
+		t.Fatal(err)
+	}
+
+	j1 := Reviewer{ID: "j1", Name: "Judge One", Judge: true}
+	j2 := Reviewer{ID: "j2", Name: "Judge Two", Judge: true}
+
+	q, err := s.Next(ctx, j1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	id := q.Ruling.ID
+
+	if _, err := s.AddReview(ctx, id, 1, j1, VerdictChanges, "Say when."); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.EditNote(ctx, id, 1, j1, "Say when it happens."); err != nil {
+		t.Fatalf("edit of the own comment: %v", err)
+	}
+
+	if err := s.EditNote(ctx, id, 1, j2, "Not mine."); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("edit of the comment of another judge: %v", err)
+	}
+
+	if err := s.EditNote(ctx, id, 2, j1, "No revision."); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("edit on a revision without a verdict: %v", err)
+	}
+
+	reviews, err := s.Reviews(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(reviews) != 1 || reviews[0].Note != "Say when it happens." ||
+		reviews[0].Verdict != VerdictChanges {
+		t.Errorf("reviews %+v", reviews)
+	}
+}

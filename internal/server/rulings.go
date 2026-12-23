@@ -35,6 +35,7 @@ type Rulings interface {
 	) (string, error)
 	Revise(ctx context.Context, id string, base int, rv rulings.Reviewer, w rulings.Wording) error
 	DismissChanges(ctx context.Context, id string, revision int, rv rulings.Reviewer) error
+	EditNote(ctx context.Context, id string, revision int, rv rulings.Reviewer, note string) error
 	Discard(ctx context.Context, id string, revision int, rv rulings.Reviewer) error
 	Flag(ctx context.Context, id string, base int, rv rulings.Reviewer, note string) error
 	DeleteOwn(ctx context.Context, id string, rv rulings.Reviewer) error
@@ -147,6 +148,7 @@ func (s *Server) reviewRoutes(mux *http.ServeMux) {
 	mux.Handle("POST "+web.QueuePath+"/{id}", review(s.reviewVerdict))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/dismiss", review(s.reviewDismiss))
 	mux.Handle("POST "+web.ReviewPath+"/{id}/retract", review(s.reviewRetract))
+	mux.Handle("POST "+web.ReviewPath+"/{id}/note", review(s.reviewNote))
 
 	admin := func(h http.HandlerFunc) http.Handler {
 		if s.rulings == nil {
@@ -958,6 +960,29 @@ func (s *Server) reviewRetract(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the verdict could not be taken back", http.StatusInternalServerError)
 	default:
 		backTo(w, r, "done", "retracted")
+	}
+}
+
+// reviewNote changes the comment of the reviewer on their verdict.
+func (s *Server) reviewNote(w http.ResponseWriter, r *http.Request) {
+	revision, err := strconv.Atoi(r.PostFormValue("revision"))
+	if err != nil {
+		http.Error(w, "the form is not valid", http.StatusBadRequest)
+
+		return
+	}
+
+	note := strings.TrimSpace(r.PostFormValue("note"))
+	err = s.rulings.EditNote(r.Context(), r.PathValue("id"), revision, reviewer(r), note)
+
+	switch {
+	case errors.Is(err, rulings.ErrNotFound):
+		http.Error(w, "you have no verdict on this revision", http.StatusNotFound)
+	case err != nil:
+		s.log.Error("edit a comment", "error", err)
+		http.Error(w, "the comment could not be saved", http.StatusInternalServerError)
+	default:
+		backTo(w, r, "done", "noted")
 	}
 }
 

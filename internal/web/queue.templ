@@ -226,7 +226,7 @@ templ mergeButton(x RulingItem) {
 
 // history is each revision of a ruling with its change, its note, its
 // source and its reviews, the newest first. It starts folded.
-templ history(h []HistoryEntry) {
+templ history(h []HistoryEntry, id, viewerID, from string) {
 	<details class="ruling-fold mk-fold">
 		<summary>
 			<h2>History</h2>
@@ -271,9 +271,17 @@ templ history(h []HistoryEntry) {
 									if r.Dismissed != "" {
 										· dismissed by { r.Dismissed }
 									}
+									if r.NoteEditable(viewerID) {
+										<button type="button" class="mk-icon-btn note-edit" data-mk-reveal={ noteFormID(r.Revision, r.Role) } aria-controls={ noteFormID(r.Revision, r.Role) } aria-expanded="false" title={ noteEditLabel(r.Note) } aria-label={ noteEditLabel(r.Note) }>
+											@icons.Edit(icons.Size(16))
+										</button>
+									}
 									if r.Note != "" {
 										<br/>
 										{ r.Note }
+									}
+									if r.NoteEditable(viewerID) {
+										@noteForm(r, id, from)
 									}
 								</li>
 							}
@@ -283,6 +291,22 @@ templ history(h []HistoryEntry) {
 			}
 		</ol>
 	</details>
+}
+
+// noteForm changes the comment of the verdict of the viewer in place.
+templ noteForm(r ReviewItem, id, from string) {
+	<form id={ noteFormID(r.Revision, r.Role) } class="queue-form note-form" method="post" action={ templ.SafeURL(RulingURL(id) + "/note") } hidden>
+		<input type="hidden" name="revision" value={ itoa(r.Revision) }/>
+		<input type="hidden" name="from" value={ from }/>
+		<div class="mk-float">
+			<textarea id={ noteFormID(r.Revision, r.Role) + "-note" } name="note" rows="3" placeholder=" ">{ r.Note }</textarea>
+			<label for={ noteFormID(r.Revision, r.Role) + "-note" }>Your comment</label>
+		</div>
+		<div class="queue-actions">
+			<button type="submit" class="mk-button mk-primary">Save the comment</button>
+			<button type="button" class="mk-button" data-mk-reveal={ noteFormID(r.Revision, r.Role) } aria-controls={ noteFormID(r.Revision, r.Role) }>Cancel</button>
+		</div>
+	</form>
 }
 
 // historyDiff shows the word changes of a revision from the one before.

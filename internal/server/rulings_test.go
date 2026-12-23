@@ -32,6 +32,8 @@ type fakeRulings struct {
 	follows *[]string
 	// unreviewed makes Reviews return no reviews.
 	unreviewed bool
+	// reviewerID is the user ID of the writer of the review of Reviews.
+	reviewerID string
 	// verdicts records each AddReview as "id rev verdict note reviewer".
 	verdicts *[]string
 	// reported records the servers of ReportServers. switched records each
@@ -176,6 +178,20 @@ func (f fakeRulings) DismissChanges(
 
 	if f.edits != nil {
 		*f.edits = append(*f.edits, fmt.Sprintf("dismiss %s %d %s", id, revision, rv.ID))
+	}
+
+	return nil
+}
+
+func (f fakeRulings) EditNote(
+	_ context.Context, id string, revision int, rv rulings.Reviewer, note string,
+) error {
+	if id != rulingID || rv.ID == "" {
+		return rulings.ErrNotFound
+	}
+
+	if f.edits != nil {
+		*f.edits = append(*f.edits, fmt.Sprintf("note %s %d %s %s", id, revision, rv.ID, note))
 	}
 
 	return nil
@@ -419,7 +435,7 @@ func (f fakeRulings) Reviews(context.Context, string) ([]rulings.Review, error) 
 	}
 
 	return []rulings.Review{{
-		Revision: 1, ReviewerName: "Judge One", Role: rulings.RoleJudge,
+		Revision: 1, ReviewerID: f.reviewerID, ReviewerName: "Judge One", Role: rulings.RoleJudge,
 		Verdict: rulings.VerdictApprove, Note: "Clear.",
 	}}, nil
 }

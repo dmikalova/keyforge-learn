@@ -49,7 +49,7 @@ func TestRulingItemEdit(t *testing.T) {
 	}
 
 	var b bytes.Buffer
-	if err := history(h).Render(context.Background(), &b); err != nil {
+	if err := history(h, "", "", "").Render(context.Background(), &b); err != nil {
 		t.Fatal(err)
 	}
 

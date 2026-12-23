@@ -1719,3 +1719,32 @@ func (s *Store) DeleteOwn(ctx context.Context, id string, rv Reviewer) error {
 		return nil
 	})
 }
+
+// EditNote changes the note of the verdict of the reviewer on a revision. A
+// note is a comment of the reviewer, so only its writer changes it, and the
+// verdict stays. It returns ErrNotFound if the reviewer has no verdict there.
+func (s *Store) EditNote(
+	ctx context.Context,
+	id string,
+	revision int,
+	rv Reviewer,
+	note string,
+) error {
+	if !IsUUID(id) {
+		return ErrNotFound
+	}
+
+	tag, err := s.db.Exec(ctx,
+		`UPDATE keyforge_learn.ruling_reviews SET note = $4
+		 WHERE ruling_id = $1 AND revision = $2 AND reviewer_id = $3 AND verdict <> 'skip'`,
+		id, revision, rv.ID, note)
+	if err != nil {
+		return fmt.Errorf("edit the note: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+
+	return nil
+}

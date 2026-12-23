@@ -1043,7 +1043,7 @@ func rulingDetail(r RulingView, from string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = history(r.History).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = history(r.History, r.Item.ID, r.Viewer.ID, from).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
