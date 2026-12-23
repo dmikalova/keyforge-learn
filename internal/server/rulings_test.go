@@ -1258,7 +1258,7 @@ func TestServersPage(t *testing.T) {
 		!strings.Contains(
 			body,
 			`action="/manage/servers/g2"`,
-		) || !strings.Contains(body, "Turn off") ||
+		) || !strings.Contains(body, `name="assessments" value="on" checked`) ||
 		!strings.Contains(body, "Give or take a role") ||
 		!strings.Contains(body, `<span class="mk-sidenav-label">Records</span>`) {
 		t.Fatalf("settings page %d:\n%s", rec.Code, body)
@@ -1310,7 +1310,7 @@ func TestNewRuling(t *testing.T) {
 	judge := token(t, priv, client.RoleCodexJudge)
 
 	if rec := getAs(h, "/manage/new", judge); rec.Code != http.StatusOK ||
-		!bytes.Contains(rec.Body.Bytes(), []byte("New proposal")) ||
+		!bytes.Contains(rec.Body.Bytes(), []byte("New record")) ||
 		!bytes.Contains(
 			rec.Body.Bytes(),
 			[]byte(`<a href="/manage/new" aria-current="page"><svg`),
@@ -1858,7 +1858,7 @@ func TestDiscordFollowHidden(t *testing.T) {
 
 	// The judge has no Discord sign-in in this handler.
 	body := getAs(h, "/manage/settings", judge).Body.String()
-	if strings.Contains(body, "Add me to each post") ||
+	if strings.Contains(body, `name="follow"`) ||
 		!strings.Contains(body, "Add Discord as a sign-in") {
 		t.Error("a reviewer without Discord sees the Discord switch, or no hint")
 	}
@@ -1870,7 +1870,7 @@ func TestDiscordFollowToggle(t *testing.T) {
 	judge := token(t, priv, client.RoleCodexJudge)
 
 	body := getAs(h, "/manage/settings", judge).Body.String()
-	if !strings.Contains(body, "Add me to each post") {
+	if !strings.Contains(body, `role="switch" name="follow" value="on">`) {
 		t.Fatalf("the settings have no opt-in:\n%s", body)
 	}
 
@@ -1882,12 +1882,13 @@ func TestDiscordFollowToggle(t *testing.T) {
 	}
 
 	body = getAs(h, "/manage/settings?done=follow_on", judge).Body.String()
-	if !strings.Contains(body, "Stop adding me") ||
+	if !strings.Contains(body, `name="follow" value="on" checked`) ||
 		!strings.Contains(body, "The bot adds you to each new assessments post") {
 		t.Error("the settings have no opt-out")
 	}
 
-	postAs(h, "/manage/settings/discord", judge, url.Values{"follow": {"off"}}, "same-origin")
+	// A switch that is off sends no follow value.
+	postAs(h, "/manage/settings/discord", judge, url.Values{}, "same-origin")
 
 	if len(follows) != 0 {
 		t.Errorf("turn off: %v", follows)

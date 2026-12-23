@@ -219,3 +219,31 @@ func waitingText(n int) string {
 func canWithdraw(r RulingItem) bool {
 	return r.Status != rulings.StatusWithdrawn && rulings.Withdrawable(r.Kind)
 }
+
+// editFields are the fields of the edit form of r. merges keeps the note of
+// the last edit, which the new edit replaces.
+func editFields(r RulingItem, merges bool) recordForm {
+	f := recordForm{
+		ID: "edit", Kind: r.Kind, KindEditable: kindEditable(r), Cards: cardField(r.Latest.Cards),
+		AnswerLabel: "Text", AnswerText: r.Latest.RawAnswer, AnswerRequired: true,
+		AnswerTitle: "Wikitext: [[Card title]] links a card.",
+		Source:      rulings.SourceText(r.Latest.RawSource), Date: r.Latest.RuledOn,
+		NoteTitle: "What the change fixes.",
+	}
+
+	switch {
+	case hasQuestion(r):
+		f.Question, f.QuestionText = questionRequired, r.Latest.RawQuestion
+		f.QuestionLabel, f.AnswerLabel = questionLabel(r.Kind), answerLabel(r.Kind)
+	case r.Kind == rulings.KindCommentary:
+		f.Question, f.QuestionLabel = questionOptional, "Question"
+		f.QuestionTitle = "Give a commentary that answers a question its question, so that " +
+			"the gallery shows a question and an answer."
+	}
+
+	if merges {
+		f.Note = r.Latest.Note
+	}
+
+	return f
+}

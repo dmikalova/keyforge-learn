@@ -967,7 +967,7 @@ func (s *Server) newRuling(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) renderNewRuling(w http.ResponseWriter, r *http.Request, n web.NewRulingView) {
 	n.Tabs = s.tabs(r, web.TabNew)
-	v := s.view(r, "New proposal", "Propose a new KeyForge ruling.", "")
+	v := s.view(r, "New record", "Add a new KeyForge record.", "")
 	s.renderPrivate(w, r, web.NewRulingPage(v, n))
 }
 

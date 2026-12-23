@@ -118,21 +118,12 @@ templ filterChip(l ReviewList, key, value, label string, n int, title string) {
 // discordFollow turns the adds of the reviewer to the Discord assessments
 // posts on or off.
 templ discordFollow(on bool) {
-		<form class="queue-form" method="post" action={ templ.SafeURL(SettingsPath + "/discord") }>
-			if on {
-				<p class="small">The bot adds you to each assessments post, so that the posts show in your Discord channel list. Discord notifies you of each add.</p>
-				<input type="hidden" name="follow" value="off"/>
-				<div class="queue-actions">
-					<button type="submit" class="mk-button">Stop adding me</button>
-				</div>
-			} else {
-				<p class="small">The bot can add you to each assessments post, so that the posts show in your Discord channel list. Discord notifies you of each add.</p>
-				<input type="hidden" name="follow" value="on"/>
-				<div class="queue-actions">
-					<button type="submit" class="mk-button">Add me to each post</button>
-				</div>
-			}
-		</form>
+	<form class="queue-form" method="post" action={ templ.SafeURL(SettingsPath + "/discord") } data-auto-submit>
+		<label class="mk-switch" title="Discord notifies you of each add.">
+			<input type="checkbox" role="switch" name="follow" value="on" checked?={ on }/>
+			Add me to each assessments post, so that the posts show in my Discord channel list
+		</label>
+	</form>
 }
 
 // privacy says what the review keeps about a reviewer, and where to

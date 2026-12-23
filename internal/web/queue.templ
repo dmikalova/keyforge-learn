@@ -195,51 +195,7 @@ templ editForm(r RulingItem, from string, open, merges bool) {
 		}
 		<input type="hidden" name="revision" value={ itoa(r.Latest.Number) }/>
 		<input type="hidden" name="from" value={ from }/>
-		if kindEditable(r) {
-			<label>
-				Type
-				<select name="kind">
-					for _, k := range ReviewKinds {
-						<option value={ k } selected?={ r.Kind == k }>{ rulingKindLabel(k) }</option>
-					}
-				</select>
-				<span class="small muted">A new proposal can change its type until Archon Arcana has it.</span>
-			</label>
-		}
-		if hasQuestion(r) {
-			<label>
-				{ questionLabel(r.Kind) }
-				<textarea name="question" rows="3" required>{ r.Latest.RawQuestion }</textarea>
-			</label>
-		} else if r.Kind == rulings.KindCommentary {
-			<label>
-				Question
-				<textarea name="question" rows="2"></textarea>
-				<span class="small muted">Optional. Give a commentary that answers a question its question, so that the Codex gallery shows it as a question and an answer.</span>
-			</label>
-		}
-		<label>
-			if hasQuestion(r) {
-				{ answerLabel(r.Kind) }
-			} else {
-				Text
-			}
-			<textarea name="answer" rows="5" required>{ r.Latest.RawAnswer }</textarea>
-		</label>
-		<label>
-			Cards
-			<input name="cards" type="text" value={ cardField(r.Latest.Cards) } data-card-chips={ CardNamesPath } placeholder="Anger, Old Egad (Evil Twin)" autocomplete="off"/>
-			<span class="small muted">Card titles, split with commas. Archon Arcana shows the ruling on these card pages. Leave it empty to attach the cards that the text links.</span>
-		</label>
-		@sourceFields(rulings.SourceText(r.Latest.RawSource), r.Latest.RuledOn)
-		<label>
-			Why
-			if merges {
-				<input name="note" type="text" value={ r.Latest.Note } placeholder="What the change fixes" autocomplete="off"/>
-			} else {
-				<input name="note" type="text" placeholder="What the change fixes" autocomplete="off"/>
-			}
-		</label>
+		@recordFields(editFields(r, merges))
 		<div class="queue-actions">
 			<button type="submit" class="mk-button mk-primary">Save the change</button>
 			<button type="button" class="mk-button" data-mk-reveal="edit-form" aria-controls="edit-form">Cancel</button>

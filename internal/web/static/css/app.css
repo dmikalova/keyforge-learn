@@ -2009,6 +2009,10 @@ ol.steps li::before {
   gap: 0.25rem;
 }
 
+.queue-form label.mk-switch {
+  display: inline-flex;
+}
+
 /* A grid item keeps its content width unless min-width is 0, so a long
    field ran past the right edge on a phone. */
 .queue-form,

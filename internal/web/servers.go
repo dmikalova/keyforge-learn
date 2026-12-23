@@ -66,3 +66,12 @@ func (t Tabs) ExportTotal() int {
 
 	return n
 }
+
+// serverName is the name of a server, or its ID before the bot reports it.
+func serverName(s ServerItem) string {
+	if s.Name != "" {
+		return s.Name
+	}
+
+	return s.ID
+}

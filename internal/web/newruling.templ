@@ -2,45 +2,18 @@ package web
 
 import "github.com/dmikalova/keyforge-learn/internal/rulings"
 
-// NewRulingPage is the form of a new ruling proposal.
+// NewRulingPage is the form of a new record.
 templ NewRulingPage(v PageView, n NewRulingView) {
 	@page(v) {
 		@codexNav(n.Tabs, NavNew) {
 			<div class="review">
-			<h1>New proposal</h1>
-			<p class="muted small">The ruling starts as a draft. The second of its { itoa(rulings.JudgeApprovals) } judge approvals publishes it. The KF Cards bot posts it in the Discord assessments forum.</p>
+			<h1>New record</h1>
+			<p class="muted small">A record with a text starts as a draft, and { itoa(rulings.JudgeApprovals) } judge approvals publish it.</p>
 			@notices(n.Error, "")
 			<form class="queue-form new-ruling" method="post" action={ templ.SafeURL(NewRulingPath) }>
-				<label>
-					Kind
-					<select name="kind">
-						for _, k := range ReviewKinds {
-							<option value={ k } selected?={ n.kind() == k }>{ rulingKindLabel(k) }</option>
-						}
-					</select>
-				</label>
-				<label>
-					Cards
-					<input name="cards" type="text" value={ n.Cards } data-card-chips={ CardNamesPath } placeholder="Anger, Bumpsy" autocomplete="off"/>
-					<span class="small muted">Card titles, with a comma between them. Leave it empty for a ruling on no card.</span>
-				</label>
-				<label>
-					Question
-					<textarea name="question" rows="2">{ n.Question }</textarea>
-					<span class="small muted">Optional. Write the question of an FAQ, an FFG ruling or a commentary that answers a question. The Codex gallery shows it above the ruling. Archon Arcana shows a commentary question only as text before //.</span>
-				</label>
-				<label>
-					Ruling
-					<textarea name="answer" rows="4">{ n.Answer }</textarea>
-					<span class="small muted">Wikitext: [[Card title]] links a card. Leave it empty to save only a proposal, such as an idea: write the question or a note, and any reviewer can write the ruling later.</span>
-				</label>
-				@sourceFields(n.Source, n.Date)
-				<label>
-					Note
-					<textarea name="note" rows="2" placeholder="Optional. Say why the ruling is needed.">{ n.Note }</textarea>
-				</label>
+				@recordFields(n.fields())
 				<div class="queue-actions">
-					<button type="submit" class="mk-button mk-primary">Save the draft</button>
+					<button type="submit" class="mk-button mk-primary">Save the record</button>
 				</div>
 			</form>
 			</div>
@@ -48,10 +21,44 @@ templ NewRulingPage(v PageView, n NewRulingView) {
 	}
 }
 
-// sourceFields are the source and the date of a ruling in a form.
-templ sourceFields(source, date string) {
+// recordFields are the fields of a record, the same in the new and the
+// edit form. The rules of a field are its hover text.
+templ recordFields(f recordForm) {
+	if f.KindEditable {
+		<label>
+			Kind
+			<select name="kind" title="A new record can change its kind until Archon Arcana has it.">
+				for _, k := range ReviewKinds {
+					<option value={ k } selected?={ f.Kind == k }>{ rulingKindLabel(k) }</option>
+				}
+			</select>
+		</label>
+	}
 	<label>
-		Source
+		Cards (optional)
+		<input name="cards" type="text" value={ f.Cards } data-card-chips={ CardNamesPath } placeholder="Anger, Bumpsy" autocomplete="off" title="Card titles, with a comma between them. Archon Arcana shows the record on these card pages. Leave it empty to attach the cards that the text links."/>
+	</label>
+	if f.Question != questionNone {
+		<div class="mk-float">
+			<textarea id={ f.ID + "-question" } name="question" rows="2" placeholder=" " required?={ f.Question == questionRequired } title={ f.QuestionTitle }>{ f.QuestionText }</textarea>
+			<label for={ f.ID + "-question" }>{ f.QuestionLabel }{ optional(f.Question != questionRequired) }</label>
+		</div>
+	}
+	<div class="mk-float">
+		<textarea id={ f.ID + "-answer" } name="answer" rows="5" placeholder=" " required?={ f.AnswerRequired } title={ f.AnswerTitle }>{ f.AnswerText }</textarea>
+		<label for={ f.ID + "-answer" }>{ f.AnswerLabel }{ optional(!f.AnswerRequired) }</label>
+	</div>
+	@sourceFields(f.ID, f.Source, f.Date)
+	<div class="mk-float">
+		<textarea id={ f.ID + "-note" } name="note" rows="2" placeholder=" " title={ f.NoteTitle }>{ f.Note }</textarea>
+		<label for={ f.ID + "-note" }>Why (optional)</label>
+	</div>
+}
+
+// sourceFields are the source and the date of a record in a form.
+templ sourceFields(id, source, date string) {
+	<label>
+		Sources (optional)
 		<input
 			name="source"
 			type="text"
@@ -60,12 +67,11 @@ templ sourceFields(source, date string) {
 			autocomplete="off"
 			data-source-builder
 			data-find={ FindPath }
+			title="Put a comma between two sources. Title (https://…) links the title."
 		/>
-		<span class="small muted">Put a comma between two sources. Title (https://…) links the title.</span>
 	</label>
-	<label>
-		Date
-		<input name="date" type="date" value={ date }/>
-		<span class="small muted">The day of the ruling or of its source.</span>
-	</label>
+	<div class="mk-float record-date">
+		<input id={ id + "-date" } name="date" type="date" value={ date } title="The day of the ruling or of its source."/>
+		<label for={ id + "-date" }>Date (optional)</label>
+	</div>
 }

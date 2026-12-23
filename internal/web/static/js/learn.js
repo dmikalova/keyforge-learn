@@ -669,7 +669,7 @@
 (() => {
   "use strict";
 
-  for (const form of document.querySelectorAll("form[data-auto-filter]")) {
+  for (const form of document.querySelectorAll("form[data-auto-filter], form[data-auto-submit]")) {
     for (const el of form.querySelectorAll(
       "select, input[type=checkbox], input[data-card-chips]",
     )) {
@@ -1338,7 +1338,7 @@
       label.replaceWith(root);
       const legend = document.createElement("span");
       legend.className = "source-legend";
-      legend.textContent = "Sources";
+      legend.textContent = "Sources (optional)";
       root.prepend(legend);
       add.setAttribute("aria-describedby", id + "-legend");
       legend.id = id + "-legend";

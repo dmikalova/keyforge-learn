@@ -21,8 +21,8 @@ func TestEditFormMerges(t *testing.T) {
 		want   string
 		not    string
 	}{
-		{true, `value="Fix the wording."`, "new judge approvals"},
-		{false, "new judge approvals", `value="Fix the wording."`},
+		{true, `>Fix the wording.</textarea>`, "new judge approvals"},
+		{false, "new judge approvals", "Fix the wording."},
 	} {
 		var b strings.Builder
 		if err := editForm(item, "", true, tc.merges).Render(context.Background(), &b); err != nil {
