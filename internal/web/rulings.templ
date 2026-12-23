@@ -46,7 +46,7 @@ templ ReviewPage(v PageView, l ReviewList) {
 				</label>
 				<label>
 					Text
-					<input name="q" type="search" value={ l.Text } placeholder="Title or words" autocomplete="off"/>
+					<input name="q" type="search" value={ l.Text } placeholder="Words, a title or a key" title="Search the text, the title, or a key such as community-commentary:175" autocomplete="off"/>
 				</label>
 				<label class="check">
 					<input name="unmatched" type="checkbox" value="1" checked?={ l.Unmatched }/>

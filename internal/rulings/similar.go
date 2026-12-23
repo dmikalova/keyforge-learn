@@ -68,13 +68,29 @@ func Find(list []Ruling, query string, n int) []Ruling {
 		return nil
 	}
 
+	key, legacy := KeySlug(query), KeySlug(RecordID(strings.ToLower(query)))
+
+	var byKey []Ruling
+
 	for i := range list {
 		r := &list[i]
 
-		if strings.EqualFold(r.ImportKey, query) || strings.EqualFold(r.ID, query) ||
-			strings.EqualFold(r.ImportKey, RecordID(strings.ToLower(query))) {
+		k := KeySlug(r.ImportKey)
+		if k == key || k == legacy || strings.EqualFold(r.ID, query) {
 			return []Ruling{*r}
 		}
+
+		// A part of a key, such as community-commentary:17, lists the
+		// records whose key starts with it.
+		if strings.Contains(key, ":") && k != "" && strings.HasPrefix(k, key) {
+			byKey = append(byKey, *r)
+		}
+	}
+
+	if len(byKey) > 0 {
+		slices.SortFunc(byKey, func(a, b Ruling) int { return len(a.ImportKey) - len(b.ImportKey) })
+
+		return byKey[:min(n, len(byKey))]
 	}
 
 	terms := words(query)
@@ -126,4 +142,14 @@ func prefixHits(terms, ws []string) int {
 func (r Ruling) Open() bool {
 	return r.First == ChangeNew &&
 		(r.Status == StatusIdea || r.Status == StatusDraft || r.Status == StatusInReview)
+}
+
+// keySep are the marks that a key can have between its words.
+var keySep = strings.NewReplacer(" ", "-", "_", "-")
+
+// KeySlug is the form of a record key for a match: lower case, with a dash
+// between the words, so that mrb-glossary:Lasting effects and
+// mrb-glossary:lasting-effects are the same key.
+func KeySlug(key string) string {
+	return keySep.Replace(strings.ToLower(strings.TrimSpace(key)))
 }

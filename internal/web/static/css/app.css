@@ -754,6 +754,23 @@ ol.steps li::before {
   font-size: 0.75rem;
 }
 
+/* On a phone the title keeps its own line, and the kind chip and the
+   icons go under it, in line with the title. */
+@media (max-width: 600px) {
+  .entry summary {
+    flex-wrap: wrap;
+    row-gap: 0.4rem;
+  }
+
+  .entry summary .title {
+    flex: 1 1 calc(100% - 2rem);
+  }
+
+  .entry-actions {
+    margin-left: calc(1em + 0.75rem);
+  }
+}
+
 /* An open question warns that the rulebook leaves the game state open.
    The warning is yellow in each theme. */
 .mk-notice.mk-warn {
@@ -2558,15 +2575,29 @@ body:has([data-mk-reveal][aria-expanded="true"]) .verdict-approve {
 }
 
 /* The cards field of the ruling forms (learn.js): chips and a text box. */
+/* The card box looks like the other fields: the same height, border,
+   corners and background. */
 .card-chips {
   position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.25rem;
+  box-sizing: border-box;
+  min-height: 2.25rem;
+  padding: 0.15rem 0.4rem;
   border: 1px solid var(--outline);
-  border-radius: 6px;
+  border-radius: var(--mk-radius);
+  background: var(--surface-container-high);
+}
+
+.card-chips:hover {
+  border-color: var(--on-surface-variant);
+}
+
+.card-chips:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
 
 .card-chip {
@@ -2610,6 +2641,8 @@ body:has([data-mk-reveal][aria-expanded="true"]) .verdict-approve {
 .card-chips-input {
   flex: 1 1 10rem;
   min-width: 8rem;
+  min-height: 0;
+  padding: 0.2rem 0.3rem;
   border: none;
   background: transparent;
   color: inherit;

@@ -328,7 +328,7 @@ func ReviewPage(v PageView, l ReviewList) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "\" placeholder=\"Title or words\" autocomplete=\"off\"></label> <label class=\"check\"><input name=\"unmatched\" type=\"checkbox\" value=\"1\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "\" placeholder=\"Words, a title or a key\" title=\"Search the text, the title, or a key such as community-commentary:175\" autocomplete=\"off\"></label> <label class=\"check\"><input name=\"unmatched\" type=\"checkbox\" value=\"1\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

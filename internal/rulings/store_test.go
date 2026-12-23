@@ -242,6 +242,8 @@ func TestStoreList(t *testing.T) {
 		{Filter{Text: "100%"}, []string{"community-commentary:0"}},
 		{Filter{Text: "e_x"}, []string{"community-commentary:0"}},
 		{Filter{Text: "%"}, []string{"community-commentary:0"}},
+		{Filter{Text: "MRB-FAQ:1"}, []string{"mrb-faq:1"}},
+		{Filter{Text: "mrb-glossary:leaves play"}, []string{"mrb-glossary:leaves-play"}},
 		{Filter{Status: StatusWithdrawn}, nil},
 	}
 

@@ -40,8 +40,9 @@ func TestFind(t *testing.T) {
 			Latest:    Revision{Content: Content{Answer: "Drecker takes the damage after armor."}},
 		},
 		{
-			ID:     "b",
-			Latest: Revision{Content: Content{Question: "Does [[Troll]] heal?", Answer: "Yes."}},
+			ID:        "b",
+			ImportKey: "mrb-glossary:Lasting effects",
+			Latest:    Revision{Content: Content{Question: "Does [[Troll]] heal?", Answer: "Yes."}},
 		},
 		{
 			ID: "c",
@@ -66,12 +67,16 @@ func TestFind(t *testing.T) {
 	}
 
 	cases := map[string]string{
-		"community-commentary:85": "a",
-		"AA-Commentary:85":        "a",
-		"troll heal":              "bc",
-		"drec armo":               "a",
-		"nothing here":            "",
-		"":                        "",
+		"community-commentary:85":      "a",
+		"AA-Commentary:85":             "a",
+		"mrb-glossary:lasting-effects": "b",
+		"mrb-glossary:Lasting_effects": "b",
+		"mrb-glossary:lasting":         "b",
+		"community-commentary:8":       "a",
+		"troll heal":                   "bc",
+		"drec armo":                    "a",
+		"nothing here":                 "",
+		"":                             "",
 	}
 	for q, want := range cases {
 		if got := ids(Find(list, q, 5)); got != want {

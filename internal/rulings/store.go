@@ -82,7 +82,8 @@ type Filter struct {
 	// Cards are dataset card IDs. A ruling matches if it has one of them.
 	Cards []string
 	// Text matches the title or the text of a ruling, case ignored: the
-	// question, the answer, the AA pages and the rulebook heading.
+	// question, the answer, the AA pages, the rulebook heading and the key,
+	// such as community-commentary:175. The whole ID of a record matches too.
 	Text string
 	// TextCards are the card IDs whose title has Text. A ruling with one of
 	// them matches Text too.
@@ -703,7 +704,9 @@ func (s *Store) List(ctx context.Context, f Filter) ([]Ruling, error) {
 	if t := strings.TrimSpace(f.Text); t != "" {
 		p := arg("%" + likeEscape(t) + "%")
 		match := "v.question ILIKE " + p + " OR v.answer ILIKE " + p +
-			" OR v.aa_pages ILIKE " + p + " OR coalesce(r.mbr_heading, '') ILIKE " + p
+			" OR v.aa_pages ILIKE " + p + " OR coalesce(r.mbr_heading, '') ILIKE " + p +
+			" OR replace(replace(lower(coalesce(r.import_key, '')), ' ', '-'), '_', '-') LIKE " +
+			arg("%"+likeEscape(KeySlug(t))+"%") + " OR r.id::text = " + arg(t)
 
 		if len(f.TextCards) > 0 {
 			match += ` OR EXISTS (SELECT 1 FROM keyforge_learn.revision_cards c
