@@ -55,24 +55,6 @@ textarea {
   color: var(--muted);
 }
 
-/* Buttons: mklv-ui mk-button. The manager chips that are still plain
-   links (.chip) look like mk-chip. */
-
-.chip {
-  cursor: pointer;
-  background: var(--card-high);
-  color: var(--on-surface);
-  border: 1px solid var(--outline);
-  border-radius: 999px;
-  padding: 0.3rem 0.8rem;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-weight: 500;
-  line-height: 1.2;
-}
-
 button.link {
   background: none;
   border: 0;
@@ -601,28 +583,6 @@ ol.steps li::before {
   flex-wrap: wrap;
   gap: 0.4rem;
   margin: 0.75rem 0 0.25rem;
-}
-
-.chip {
-  padding: 0.3rem 0.8rem;
-  font-size: 0.88rem;
-  font-weight: 500;
-  background: transparent;
-  border-color: var(--line);
-}
-
-.chip span {
-  color: var(--muted);
-}
-
-.chip.on {
-  background: var(--secondary-container);
-  border-color: var(--secondary-container);
-  color: var(--on-secondary-container);
-}
-
-.chip.on span {
-  color: inherit;
 }
 
 #count {
@@ -2042,7 +2002,7 @@ ol.steps li::before {
   max-width: 100%;
 }
 
-/* A text box grows with its lines. learn.js sizes it in a browser without
+/* A text box grows with its lines. codex.js sizes it in a browser without
    field-sizing. */
 .queue-form textarea {
   field-sizing: content;
@@ -2581,7 +2541,7 @@ body:has([data-mk-reveal][aria-expanded="true"]) .verdict-approve {
   color: var(--muted);
 }
 
-/* The cards field of the ruling forms (learn.js): chips and a text box. */
+/* The cards field of the ruling forms (codex.js): chips and a text box. */
 /* The card box looks like the other fields: the same height, border,
    corners and background. */
 .card-chips {
@@ -2683,7 +2643,7 @@ body:has([data-mk-reveal][aria-expanded="true"]) .verdict-approve {
   background: var(--card-high);
 }
 
-/* The source field of the ruling forms (learn.js): source chips and a
+/* The source field of the ruling forms (codex.js): source chips and a
    builder for a new source. */
 .source-builder {
   display: grid;
@@ -2754,12 +2714,6 @@ body:has([data-mk-reveal][aria-expanded="true"]) .verdict-approve {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
-}
-
-.source-kinds .chip[aria-pressed="true"] {
-  background: var(--secondary-container);
-  border-color: var(--secondary-container);
-  color: var(--on-secondary-container);
 }
 
 .source-new .mk-float[hidden] {

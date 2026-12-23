@@ -10,9 +10,9 @@ Run `mage ci:fix && mage ci:check` before calling work done. It must print
 `ALL GREEN`. The build step also fails when a `.templ` file changed without
 `mage templ`.
 
-Run `mage ui:check` before you push a change to a page, the CSS or
-`learn.js`. It starts the site and checks each page in headless Chrome at a
-desk width and a phone width (390 px), in dark and light mode. It needs
+Run `mage ui:check` before you push a change to a page, the CSS,
+`learn.js` or `codex.js`. It starts the site and checks each page in
+headless Chrome at a desk width and a phone width (390 px), in dark and light mode. It needs
 Chrome, so it is not part of `ci:check`. Look at the screenshots in `tmp/ui`.
 
 A local `mage ui:check` sends no request to a live site. Chrome sends each
@@ -71,7 +71,7 @@ stub in `accountStubs` for a new live URL of a page.
   (`UserByID`) and keeps only the token roles that login still gives. A
   Discord role can give a Codex role and can end at any time (login ADR
   0007). A failed check goes back to the form with `error=roles`, so
-  learn.js keeps the draft.
+  codex.js keeps the draft.
 - **A verdict is on one revision.** `ruling_reviews` keeps each verdict
   with its revision number and role. The second judge approval of the
   newest revision publishes it (`JudgeApprovals`). The author can be one

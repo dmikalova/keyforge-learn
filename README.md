@@ -54,7 +54,8 @@ The KeyForge learn-to-play guide and rules glossary at
 8. The icons and the art come from keyforge-data `assets/` (its ADR 0010).
    Add a new image there, not to this repository.
 9. `internal/web/static/js/learn.js` builds a word index from the glossary
-   page and ranks the entries as the player types.
+   page and ranks the entries as the player types. The Codex pages also
+   load `codex.js`, the scripts of the manager forms and lists.
 10. The page frame comes from keyforge-ui and mklv-ui: the sticky header, the
    menu, the Feedback, About, Theme and Help dialogs, the themes and the 404
    page. The header has the Guide and Glossary links and the rules search.

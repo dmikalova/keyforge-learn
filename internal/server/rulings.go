@@ -219,7 +219,7 @@ func (s *Server) switchServer(w http.ResponseWriter, r *http.Request) {
 
 // backToForm sends a form post without a signed-in user back to the page of
 // the form, through the token refresh or the sign-in. A bare 401 would
-// lose the page, and learn.js keeps the text of the form for the return.
+// lose the page, and codex.js keeps the text of the form for the return.
 // A post of a signed-in user gets the roles at the time of the post.
 func (s *Server) backToForm(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -261,7 +261,7 @@ func (s *Server) withLiveRoles(w http.ResponseWriter, r *http.Request, next http
 	if err != nil {
 		s.log.Warn("check the roles of a post", "error", err)
 
-		// The error in the query keeps the draft of learn.js for a retry.
+		// The error in the query keeps the draft of codex.js for a retry.
 		back, perr := url.Parse(formPage(r))
 		if perr != nil {
 			http.Error(w, web.QueueErrors["roles"], http.StatusServiceUnavailable)

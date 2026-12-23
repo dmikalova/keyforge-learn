@@ -72,7 +72,7 @@ var CodexSite = func() *layout.Site {
 		Feedback:    true,
 		Intro:       codexAboutText(),
 		Styles:      []string{assets.PeekCSS, kfui.CardViewCSS, "css/app.css"},
-		Scripts:     []string{assets.Peek, "js/learn.js"},
+		Scripts:     []string{assets.Peek, "js/learn.js", "js/codex.js"},
 	})
 	if err != nil {
 		panic(err)
