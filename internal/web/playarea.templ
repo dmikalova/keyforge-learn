@@ -33,7 +33,7 @@ templ cardRowZone(label, class string, cs []TableCard) {
 
 // tableCard is one card in play with its tokens.
 templ tableCard(c TableCard) {
-	<a class={ "tcard", templ.KV("exhausted", c.Exhausted) } href={ templ.SafeURL(c.Gallery) } title={ c.Title } { c.peekAttrs()... }>
+	<a class={ "tcard", templ.KV("exhausted", c.Exhausted) } href={ templ.SafeURL(c.Gallery) } { c.peekAttrs()... }>
 		if c.Upgrade != nil {
 			<img class="upgrade" src={ c.Upgrade.Image } alt={ c.Upgrade.Title + " (upgrade)" } loading="lazy"/>
 		}
