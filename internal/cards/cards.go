@@ -67,6 +67,9 @@ func (c *Card) Image(set string) string {
 type Snapshot struct {
 	Version string
 	byID    map[string]*Card
+	// byTitle holds the sorted IDs of each title, in lower case. Each card
+	// link of each record reads it, so it must not scan the cards.
+	byTitle map[string][]string
 }
 
 // Card returns the card with id.
@@ -94,6 +97,16 @@ func NewSnapshot(ds *card.Dataset) *Snapshot {
 		}
 
 		s.byID[c.ID] = c
+	}
+
+	s.byTitle = make(map[string][]string, len(s.byID))
+	for id, c := range s.byID {
+		k := strings.ToLower(c.Title)
+		s.byTitle[k] = append(s.byTitle[k], id)
+	}
+
+	for _, ids := range s.byTitle {
+		slices.Sort(ids)
 	}
 
 	return s
@@ -235,17 +248,5 @@ func (s *Snapshot) IDsByTitle(title string) []string {
 		return nil
 	}
 
-	title = strings.TrimSpace(title)
-
-	var out []string
-
-	for id, c := range s.byID {
-		if strings.EqualFold(c.Title, title) {
-			out = append(out, id)
-		}
-	}
-
-	slices.Sort(out)
-
-	return out
+	return slices.Clone(s.byTitle[strings.ToLower(strings.TrimSpace(title))])
 }
