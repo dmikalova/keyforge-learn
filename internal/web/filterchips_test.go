@@ -50,3 +50,33 @@ func TestFilterChips(t *testing.T) {
 		t.Error("a status without records has a chip")
 	}
 }
+
+func TestListShow(t *testing.T) {
+	for _, tc := range []struct {
+		show string
+		want int
+	}{
+		{"", ListPage}, {"x", ListPage}, {"5", ListPage}, {"250", 250}, {"99999999", maxShow},
+	} {
+		if got := ListShow(tc.show); got != tc.want {
+			t.Errorf("ListShow(%q) = %d, want %d", tc.show, got, tc.want)
+		}
+	}
+
+	l := ReviewList{
+		Query:   url.Values{"q": {"fight"}, "show": {"200"}},
+		Items:   make([]RulingItem, 200),
+		Matches: 450,
+	}
+	if got := l.MoreURL(ListPage); got != ListPath+"?q=fight&show=300#record-201" {
+		t.Errorf("MoreURL = %q", got)
+	}
+
+	if got := l.FilterURL("kind", "faq"); got != ListPath+"?kind=faq&q=fight" {
+		t.Errorf("a new filter keeps the show count: %q", got)
+	}
+
+	if l.More() != 250 {
+		t.Errorf("More = %d, want 250", l.More())
+	}
+}

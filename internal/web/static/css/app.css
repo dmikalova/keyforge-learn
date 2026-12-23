@@ -3009,3 +3009,10 @@ a.source-file img,
   height: auto;
   margin: 0 auto;
 }
+
+.list-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 1rem;
+}

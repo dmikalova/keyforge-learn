@@ -62,14 +62,22 @@ templ ReviewPage(v PageView, l ReviewList) {
 			if len(l.MissingCards) > 0 {
 				<p class="mk-notice" role="status">No card has the title { strings.Join(l.MissingCards, ", ") }.</p>
 			}
-			<p class="small" role="status">{ matchCount(len(l.Items)) }</p>
+			<p class="small" role="status">{ matchCount(l.Matches) }</p>
 			<ol class="ruling-list" data-record-list>
-				for _, r := range l.Items {
-					<li>
+				for i, r := range l.Items {
+					<li id={ listItemID(i) }>
 						@rulingCard(r, true)
 					</li>
 				}
 			</ol>
+			if l.More() > 0 {
+				<div class="list-more">
+					<a class="mk-button" href={ templ.SafeURL(l.MoreURL(ListPage)) }>Show { itoa(min(ListPage, l.More())) } more</a>
+					if l.More() > ListPage {
+						<a class="mk-button mk-quiet" href={ templ.SafeURL(l.MoreURL(l.More())) }>Show all { itoa(l.Matches) }</a>
+					}
+				</div>
+			}
 			</div>
 		}
 	}

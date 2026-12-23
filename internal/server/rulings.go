@@ -1804,6 +1804,7 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 		// count the records that the other filters pass.
 		all := f
 		all.Kind, all.Status, all.Removed = "", "", true
+		show := web.ListShow(q.Get("show"))
 		start := time.Now()
 		list, err = s.rulings.List(ctx, all)
 		listed := time.Since(start)
@@ -1827,7 +1828,10 @@ func (s *Server) reviewList(w http.ResponseWriter, r *http.Request) {
 			}
 
 			if kindOK && statusOK {
-				l.Items = append(l.Items, web.NewRulingItem(*x, names))
+				l.Matches++
+				if len(l.Items) < show {
+					l.Items = append(l.Items, web.NewRulingItem(*x, names))
+				}
 			}
 		}
 
