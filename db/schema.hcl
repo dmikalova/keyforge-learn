@@ -411,6 +411,18 @@ table "ruling_reviews" {
     columns = [column.ruling_id, column.revision, column.reviewer_id, column.role]
   }
 
+  # The newest review of a reviewer gives the name of an author of a
+  # revision without one, for each row of the records list.
+  index "ruling_reviews_reviewer" {
+    on {
+      column = column.reviewer_id
+    }
+    on {
+      column = column.created_at
+      desc   = true
+    }
+  }
+
   check "ruling_reviews_role" {
     expr = "role IN ('judge', 'editor')"
   }
