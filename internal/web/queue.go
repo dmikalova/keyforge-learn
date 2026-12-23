@@ -72,15 +72,15 @@ func (q QueueView) agenticCount() int {
 
 // QueueErrors are the messages of the error codes of a failed verdict.
 var QueueErrors = map[string]string{
-	"stale":    "The ruling changed after you opened it. Read the new revision.",
-	"step":     "The ruling does not wait for you now. Somebody may have reviewed it first.",
+	"stale":    "The record changed after you opened it. Read the new revision.",
+	"step":     "The record does not wait for you now. Somebody may have reviewed it first.",
 	"same":     "The edit changes nothing.",
 	"date":     "Pick the date with the date field.",
 	"cards":    "No card has one of the titles in the cards field. Check the spelling.",
-	"empty":    "Write the text of the ruling.",
-	"comment":  "Write why the ruling needs a review.",
+	"empty":    "Write the text of the record.",
+	"comment":  "Write why the record needs a review.",
 	"roles":    "Your roles could not be checked, so nothing changed. Send it again.",
-	"original": "The original ruling was not found. Paste its link or its ID, and not a deleted ruling or this ruling.",
+	"original": "The original record was not found. Paste its link or its ID, and not a deleted record or this record.",
 }
 
 // QueueError is the message of an error code of the queue page.
@@ -95,17 +95,17 @@ func QueueError(code string) string {
 // QueueDone are the messages of a verdict that worked.
 var QueueDone = map[string]string{
 	rulings.StatusDraft:     "Saved.",
-	rulings.StatusPublished: "Saved. The ruling is published.",
-	"later":                 "Saved. The ruling moved to the back of your queue.",
+	rulings.StatusPublished: "Saved. The record is published.",
+	"later":                 "Saved. The record moved to the back of your queue.",
 	"edited":                "Saved. Your edit is a new revision, and it needs new judge approvals.",
-	"created":               "Saved. The ruling is a draft and waits for the judges.",
-	"deleted":               "Deleted the ruling.",
-	"retracted":             "Saved. Your verdict is taken back, and you can review the ruling again.",
+	"created":               "Saved. The record is a draft and waits for the judges.",
+	"deleted":               "Deleted the record.",
+	"retracted":             "Saved. Your verdict is taken back, and you can review the record again.",
 	"ended":                 "Saved. The proposal is a new revision, and it needs judge approvals.",
-	"dismissed":             "Saved. The request for changes is dismissed, and the ruling waits for the review again.",
-	"discarded":             "Saved. The proposed change is discarded, and the ruling has the Archon Arcana text again.",
-	"flagged":               "Saved. The ruling is a proposal now. Its published text stays until an edit is published.",
-	"unflagged":             "Saved. The review request is closed, and the ruling is published again with no change.",
+	"dismissed":             "Saved. The request for changes is dismissed, and the record waits for the review again.",
+	"discarded":             "Saved. The proposed change is discarded, and the record has the Archon Arcana text again.",
+	"flagged":               "Saved. The record is a proposal now. Its published text stays until an edit is published.",
+	"unflagged":             "Saved. The review request is closed, and the record is published again with no change.",
 	"idea":                  "Saved. The proposal waits for a draft: any reviewer can propose its wording.",
 	"follow_on":             "Saved. The bot adds you to each new assessments post on Discord.",
 	"follow_off":            "Saved. The bot no longer adds you to the assessments posts.",
@@ -209,10 +209,10 @@ func boolText(b bool) string {
 
 func waitingText(n int) string {
 	if n == 1 {
-		return "1 ruling waits for you."
+		return "1 record waits for you."
 	}
 
-	return itoa(n) + " rulings wait for you."
+	return itoa(n) + " records wait for you."
 }
 
 // canWithdraw reports whether a reviewer can propose to withdraw the ruling.

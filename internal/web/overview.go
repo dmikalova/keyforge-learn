@@ -44,7 +44,7 @@ var CodexRoles = []RoleInfo{
 	{
 		client.RoleCodexProposer,
 		"Proposer",
-		"Proposes new rulings, brings up published rulings, and writes wording. Gives no approvals.",
+		"Proposes new records, brings up published records, and writes wording. Gives no approvals.",
 	},
 	{
 		client.RoleCodexJudgeAgentic,

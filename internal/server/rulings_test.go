@@ -863,7 +863,7 @@ func TestReviewQueue(t *testing.T) {
 		judge,
 	); !bytes.Contains(
 		rec.Body.Bytes(),
-		[]byte("The ruling is published."),
+		[]byte("The record is published."),
 	) || !bytes.Contains(rec.Body.Bytes(), []byte(`href="/manage/review/`+rulingID+`"`)) {
 		t.Error("the queue shows no result of the verdict")
 	}
@@ -1829,7 +1829,7 @@ func TestExportImportAndClose(t *testing.T) {
 	editor := token(t, priv, client.RoleCodexEditor)
 
 	body := getAs(h, "/manage/export/aa-faq", editor).Body.String()
-	for _, want := range []string{"Proposals like this ruling", "Import and close this proposal", `name="close" value="` + rulingID + `"`} {
+	for _, want := range []string{"Proposals like this record", "Import and close this proposal", `name="close" value="` + rulingID + `"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the export has no %q", want)
 		}

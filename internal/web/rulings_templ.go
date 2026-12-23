@@ -898,7 +898,7 @@ func rulingDetail(r RulingView, from string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, " <a href=\"#related\">See the other rulings</a></p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, " <a href=\"#related\">See the related records</a></p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2035,7 +2035,7 @@ func rulingCard(r RulingItem, link bool) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 168, "\">Open the original ruling</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 168, "\">Open the original record</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -3406,7 +3406,7 @@ func ExportPage(v PageView, e ExportView) templ.Component {
 						return templ_7745c5c3_Err
 					}
 					if e.Taken {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 288, "<p class=\"mk-notice\" role=\"status\">The Archon Arcana text is now the newest revision of the ruling.</p>")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 288, "<p class=\"mk-notice\" role=\"status\">The Archon Arcana text is now the newest revision of the record.</p>")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -3459,7 +3459,7 @@ func ExportPage(v PageView, e ExportView) templ.Component {
 						return templ_7745c5c3_Err
 					}
 					if e.Linked {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 297, "<p class=\"mk-notice\" role=\"status\">The ruling is linked to its Archon Arcana block.</p>")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 297, "<p class=\"mk-notice\" role=\"status\">The record is linked to its Archon Arcana block.</p>")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -3469,7 +3469,7 @@ func ExportPage(v PageView, e ExportView) templ.Component {
 						return templ_7745c5c3_Err
 					}
 					if e.Closed {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 299, "<p class=\"mk-notice\" role=\"status\">The ruling is imported, and the proposal is in its history.</p>")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 299, "<p class=\"mk-notice\" role=\"status\">The record is imported, and the proposal is in its history.</p>")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -3624,7 +3624,7 @@ func ExportPage(v PageView, e ExportView) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 314, ")</h2></summary><p class=\"small\">The export puts a blank line between rulings.</p>")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 314, ")</h2></summary><p class=\"small\">The export puts a blank line between records.</p>")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -3824,7 +3824,7 @@ func exportBlocks(e ExportView) templ.Component {
 						return templ_7745c5c3_Err
 					}
 					if e.Take && len(b.Linkable) > 0 {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 332, "<div class=\"export-similar\"><h3 class=\"small\">Codex rulings like this block</h3><p class=\"small muted\">Codex has a published ruling like this block, with no block on Archon Arcana. Link them if they are the same ruling: the export then compares them, and the ruling is not added twice.</p><ol class=\"ruling-list\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 332, "<div class=\"export-similar\"><h3 class=\"small\">Codex records like this block</h3><p class=\"small muted\">Codex has a published record like this block, with no block on Archon Arcana. Link them if they are the same record: the export then compares them, and the record is not added twice.</p><ol class=\"ruling-list\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -3876,7 +3876,7 @@ func exportBlocks(e ExportView) templ.Component {
 							if templ_7745c5c3_Err != nil {
 								return templ_7745c5c3_Err
 							}
-							templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 337, "\"> <button type=\"submit\" class=\"mk-button\">Link this block to the ruling</button></form></li>")
+							templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 337, "\"> <button type=\"submit\" class=\"mk-button\">Link this block to the record</button></form></li>")
 							if templ_7745c5c3_Err != nil {
 								return templ_7745c5c3_Err
 							}
@@ -3891,7 +3891,7 @@ func exportBlocks(e ExportView) templ.Component {
 						return templ_7745c5c3_Err
 					}
 					if e.Take && len(b.Similar) > 0 {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 340, "<div class=\"export-similar\"><h3 class=\"small\">Proposals like this ruling</h3><p class=\"small muted\">Import the ruling and close a proposal: the proposal goes into the history of the imported ruling.</p><ol class=\"ruling-list\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 340, "<div class=\"export-similar\"><h3 class=\"small\">Proposals like this record</h3><p class=\"small muted\">Import the record and close a proposal: the proposal goes into the history of the imported record.</p><ol class=\"ruling-list\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}

@@ -160,7 +160,7 @@ templ rulingDetail(r RulingView, from string) {
 	if n := r.SimilarCount(); n > 0 {
 		<p class="mk-notice similar-notice">
 			{ similarText(n) }
-			<a href="#related">See the other rulings</a>
+			<a href="#related">See the related records</a>
 		</p>
 	}
 	<section class="ruling-act" aria-labelledby="review-heading">
@@ -356,7 +356,7 @@ templ rulingCard(r RulingItem, link bool) {
 			<p class="mk-notice">
 				{ n }
 				if r.Latest.DuplicateOf != "" {
-					<a href={ templ.SafeURL(RulingURL(r.Latest.DuplicateOf)) }>Open the original ruling</a>
+					<a href={ templ.SafeURL(RulingURL(r.Latest.DuplicateOf)) }>Open the original record</a>
 				}
 			</p>
 		}
@@ -586,7 +586,7 @@ templ ExportPage(v PageView, e ExportView) {
 					This is the source of the Archon Arcana page <a href={ templ.SafeURL(e.Page.URL()) }>{ e.Page.Title }</a> as it is now, with the published rulings of the review. A ruling that only the review changed replaces its block. A ruling that only Archon Arcana changed keeps the Archon Arcana text. New published rulings go at the end.
 				</p>
 				if e.Taken {
-					<p class="mk-notice" role="status">The Archon Arcana text is now the newest revision of the ruling.</p>
+					<p class="mk-notice" role="status">The Archon Arcana text is now the newest revision of the record.</p>
 				}
 				if e.Saved {
 					<p class="mk-notice mk-ok" role="status">The export is saved to Archon Arcana.</p>
@@ -598,10 +598,10 @@ templ ExportPage(v PageView, e ExportView) {
 					<p class="mk-notice" role="status">The export now writes the Codex text over the Archon Arcana edit.</p>
 				}
 				if e.Linked {
-					<p class="mk-notice" role="status">The ruling is linked to its Archon Arcana block.</p>
+					<p class="mk-notice" role="status">The record is linked to its Archon Arcana block.</p>
 				}
 				if e.Closed {
-					<p class="mk-notice" role="status">The ruling is imported, and the proposal is in its history.</p>
+					<p class="mk-notice" role="status">The record is imported, and the proposal is in its history.</p>
 				}
 				if e.LiveError {
 					<p class="mk-notice" role="status">Archon Arcana could not be read now, so the export starts from the import of { e.Imported }. Reload the page to try again.</p>
@@ -621,7 +621,7 @@ templ ExportPage(v PageView, e ExportView) {
 				if len(e.Spacing) > 0 {
 					<details class="ruling-fold mk-fold">
 						<summary><h2>Whitespace changes ({ itoa(len(e.Spacing)) })</h2></summary>
-						<p class="small">The export puts a blank line between rulings.</p>
+						<p class="small">The export puts a blank line between records.</p>
 						@exportHunks(e.Spacing, "Archon Arcana now", "Export")
 					</details>
 				}
@@ -657,8 +657,8 @@ templ exportBlocks(e ExportView) {
 				}
 				if e.Take && len(b.Linkable) > 0 {
 					<div class="export-similar">
-						<h3 class="small">Codex rulings like this block</h3>
-						<p class="small muted">Codex has a published ruling like this block, with no block on Archon Arcana. Link them if they are the same ruling: the export then compares them, and the ruling is not added twice.</p>
+						<h3 class="small">Codex records like this block</h3>
+						<p class="small muted">Codex has a published record like this block, with no block on Archon Arcana. Link them if they are the same record: the export then compares them, and the record is not added twice.</p>
 						<ol class="ruling-list">
 							for _, x := range b.Linkable {
 								<li>
@@ -666,7 +666,7 @@ templ exportBlocks(e ExportView) {
 									<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + e.Page.Key + "/take") }>
 										<input type="hidden" name="index" value={ itoa(b.Index) }/>
 										<input type="hidden" name="link" value={ x.ID }/>
-										<button type="submit" class="mk-button">Link this block to the ruling</button>
+										<button type="submit" class="mk-button">Link this block to the record</button>
 									</form>
 								</li>
 							}
@@ -675,8 +675,8 @@ templ exportBlocks(e ExportView) {
 				}
 				if e.Take && len(b.Similar) > 0 {
 					<div class="export-similar">
-						<h3 class="small">Proposals like this ruling</h3>
-						<p class="small muted">Import the ruling and close a proposal: the proposal goes into the history of the imported ruling.</p>
+						<h3 class="small">Proposals like this record</h3>
+						<p class="small muted">Import the record and close a proposal: the proposal goes into the history of the imported record.</p>
 						<ol class="ruling-list">
 							for _, x := range b.Similar {
 								<li>

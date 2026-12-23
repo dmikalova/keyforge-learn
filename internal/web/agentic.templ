@@ -30,7 +30,7 @@ templ agenticItem(it AgenticItem, promoter bool) {
 				<span class={ "tag", rulingKindClass(it.RulingKind) }>{ rulingKindLabel(it.RulingKind) }</span>
 			}
 			if it.Stale() {
-				<span class="tag status-tag status-withdrawn">Stale: the ruling changed</span>
+				<span class="tag status-tag status-withdrawn">Stale: the record changed</span>
 			}
 			<span class="small muted">{ it.Batch }</span>
 		</header>

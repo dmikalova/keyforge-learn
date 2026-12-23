@@ -237,7 +237,7 @@ func agenticItem(it AgenticItem, promoter bool) templ.Component {
 			}
 		}
 		if it.Stale() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<span class=\"tag status-tag status-withdrawn\">Stale: the ruling changed</span> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<span class=\"tag status-tag status-withdrawn\">Stale: the record changed</span> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

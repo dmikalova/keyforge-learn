@@ -34,10 +34,10 @@ type AgenticNext struct {
 var (
 	agenticError = map[string]string{
 		"agentic_decided": "Somebody decided this proposal first.",
-		"agentic_stale": "The ruling changed after the agent read it. " +
+		"agentic_stale": "The record changed after the agent read it. " +
 			"Reject the proposal, or ask for a new one.",
-		"agentic_same": "The proposal does not change the ruling.",
-		"agentic_step": "The ruling does not take this change now, " +
+		"agentic_same": "The proposal does not change the record.",
+		"agentic_step": "The record does not take this change now, " +
 			"for example because it waits for review.",
 		"agentic_role":   "An approval needs the judge role.",
 		"agentic_failed": "The decision could not be saved. Try again.",
@@ -86,7 +86,7 @@ func newAgenticItem(a rulings.Agentic) AgenticItem {
 func agenticChange(c string) string {
 	switch c {
 	case rulings.ChangeNew:
-		return "New ruling"
+		return "New record"
 	case rulings.ChangeWording:
 		return "New wording"
 	case rulings.ChangeFlag:
