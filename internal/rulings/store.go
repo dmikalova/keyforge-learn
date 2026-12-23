@@ -147,6 +147,8 @@ type Store struct {
 	cardTitle func(id string) string
 	// cache keeps the lists of the current data version.
 	cache listCache
+	// set keeps the rulings that are not removed, for Unremoved.
+	set rulingSet
 }
 
 // Open connects to Postgres. The transaction pooler does not keep prepared

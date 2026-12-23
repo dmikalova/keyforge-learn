@@ -464,6 +464,10 @@ func (f fakeRulings) List(_ context.Context, fl rulings.Filter) ([]rulings.Rulin
 	return out, nil
 }
 
+func (f fakeRulings) Unremoved(ctx context.Context) ([]rulings.Ruling, error) {
+	return f.List(ctx, rulings.Filter{})
+}
+
 func cardsMark(c *rulings.Cards) string {
 	if c == nil {
 		return ""

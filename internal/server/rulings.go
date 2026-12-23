@@ -24,6 +24,7 @@ import (
 // Rulings is the part of the rulings store that the review reads.
 type Rulings interface {
 	List(ctx context.Context, f rulings.Filter) ([]rulings.Ruling, error)
+	Unremoved(ctx context.Context) ([]rulings.Ruling, error)
 	ResolveSources(ctx context.Context, list []rulings.Ruling) ([]rulings.Ruling, error)
 	Get(ctx context.Context, id string) (rulings.Ruling, []rulings.Revision, error)
 	Counts(ctx context.Context) (map[string]map[string]int, error)
@@ -1059,17 +1060,14 @@ const relatedLimit = 10
 // related returns other rulings on the cards of a ruling.
 func (s *Server) related(ctx context.Context, ru rulings.Ruling) ([]web.RulingItem, error) {
 	// An open proposal looks for a ruling like it on every card, since its
-	// cards may be missing or wrong.
-	f := rulings.Filter{Cards: ru.Latest.Cards}
-	if !ru.Open() && len(f.Cards) == 0 {
+	// cards may be missing or wrong. Another ruling looks only on its cards.
+	if !ru.Open() && len(ru.Latest.Cards) == 0 {
 		return nil, nil
 	}
 
-	if ru.Open() {
-		f.Cards = nil
-	}
-
-	list, err := s.rulings.List(ctx, f)
+	// Each ruling page reads this, so it uses the set that reads only the
+	// changed rulings again, not a whole list.
+	list, err := s.rulings.Unremoved(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1082,7 +1080,7 @@ func (s *Server) related(ctx context.Context, ru rulings.Ruling) ([]web.RulingIt
 	for i := range list {
 		x := &list[i]
 
-		if x.ID == ru.ID {
+		if x.ID == ru.ID || (!ru.Open() && !sharesCard(ru, *x)) {
 			continue
 		}
 

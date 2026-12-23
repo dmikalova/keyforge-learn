@@ -2,6 +2,8 @@ package rulings
 
 import (
 	"context"
+	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -87,4 +89,83 @@ func TestCachedListsFollowWrites(t *testing.T) {
 	if v1 == v2 {
 		t.Fatal("the version did not change after the writes")
 	}
+}
+
+func TestUnremovedMatchesList(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+
+	same := func(step string) {
+		t.Helper()
+
+		want, err := s.List(ctx, Filter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		got, err := s.Unremoved(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s: Unremoved differs from List:\n got %+v\nwant %+v", step, got, want)
+		}
+	}
+
+	if _, err := s.Import(ctx, []Imported{
+		draft("sheet:1"), draft("sheet:2"), imported(KeyFAQ+":0", "Yes.", "anger-brobnar"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	same("first read")
+
+	list, err := s.List(ctx, Filter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	i := slices.IndexFunc(list, func(r Ruling) bool { return r.Status == StatusDraft })
+
+	j := Reviewer{ID: "j1", Name: "Judge One", Judge: true}
+	if _, err := s.AddReview(
+		ctx,
+		list[i].ID,
+		list[i].Latest.Number,
+		j,
+		VerdictApprove,
+		"",
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	same("after a review")
+
+	if _, err := s.Import(
+		ctx,
+		[]Imported{imported(KeyFAQ+":0", "No.", "anger-brobnar", "ganger-chieftain")},
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	same("after a new revision with new cards")
+
+	if _, err := s.db.Exec(
+		ctx,
+		"UPDATE keyforge_learn.rulings SET status = 'deleted' WHERE import_key = 'sheet:2'",
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	same("after a ruling is removed")
+
+	if _, err := s.db.Exec(
+		ctx,
+		"DELETE FROM keyforge_learn.rulings WHERE import_key = 'sheet:1'",
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	same("after a delete")
 }
