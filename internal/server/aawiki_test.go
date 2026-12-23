@@ -393,7 +393,7 @@ func TestGlossarySave(t *testing.T) {
 		admin,
 	); !bytes.Contains(
 		rec.Body.Bytes(),
-		[]byte("Save 1 page to Archon Arcana"),
+		[]byte(">Save 1 page<"),
 	) {
 		t.Error("the admin has no save button")
 	}

@@ -875,19 +875,19 @@ func DocRevisionPage(v PageView, d DocRevisionView) templ.Component {
 						}
 					}
 					if d.CanPublish() {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 75, "<button type=\"submit\" class=\"mk-button\" name=\"verdict\" value=\"reject\">Reject</button> ")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 75, "<button type=\"submit\" class=\"mk-button mk-danger\" name=\"verdict\" value=\"reject\" data-mk-confirm=\"Reject this suggestion? It cannot be published after.\">Reject</button> ")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 					}
 					if d.CanPromote() {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "<button type=\"submit\" class=\"mk-button mk-primary\" name=\"verdict\" value=\"promote\">Send to the reviewers</button> <button type=\"submit\" class=\"mk-button\" name=\"verdict\" value=\"reject\">Discard</button> ")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "<button type=\"submit\" class=\"mk-button mk-primary\" name=\"verdict\" value=\"promote\" title=\"Send the suggestion to the reviewers\">Send for review</button> <button type=\"submit\" class=\"mk-button mk-danger\" name=\"verdict\" value=\"reject\" data-mk-confirm=\"Discard this suggestion? It cannot come back.\">Discard</button> ")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 					}
 					if d.CanWithdraw() && !d.CanPromote() {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 77, "<button type=\"submit\" class=\"mk-button\" name=\"verdict\" value=\"withdraw\">Withdraw</button> ")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 77, "<button type=\"submit\" class=\"mk-button mk-danger\" name=\"verdict\" value=\"withdraw\" data-mk-confirm=\"Withdraw this suggestion? It cannot come back.\">Withdraw</button> ")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -1485,7 +1485,7 @@ func aaSaveButton(a AASave) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		if a.Allowed {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 120, "<button type=\"button\" class=\"mk-button\" data-mk-open=\"aa-save\">Save to Archon Arcana</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 120, "<button type=\"button\" class=\"mk-button\" data-mk-open=\"aa-save\" title=\"Save this page to Archon Arcana\">Save to AA</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -59,8 +59,8 @@ templ agenticItem(it AgenticItem, promoter bool) {
 					<button type="submit" class="mk-button mk-primary">Approve</button>
 				</form>
 			}
-			<form method="post" action={ templ.SafeURL(AgenticPath + "/" + it.ID + "/discard") }>
-				<button type="submit" class="mk-button">Reject</button>
+			<form method="post" action={ templ.SafeURL(AgenticPath + "/" + it.ID + "/discard") } data-mk-confirm="Reject this proposal? It cannot come back.">
+				<button type="submit" class="mk-button mk-danger">Reject</button>
 			</form>
 		</div>
 	</article>

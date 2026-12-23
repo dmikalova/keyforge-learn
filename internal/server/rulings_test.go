@@ -1845,7 +1845,7 @@ func TestExportImportAndClose(t *testing.T) {
 	editor := token(t, priv, client.RoleCodexEditor)
 
 	body := getAs(h, "/manage/export/aa-faq", editor).Body.String()
-	for _, want := range []string{"Proposals like this record", "Import and close this proposal", `name="close" value="` + rulingID + `"`} {
+	for _, want := range []string{"Proposals like this record", ">Import and close<", `name="close" value="` + rulingID + `"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the export has no %q", want)
 		}

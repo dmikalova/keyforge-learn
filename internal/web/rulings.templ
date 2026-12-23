@@ -570,7 +570,7 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 								<input type="hidden" name={ "sum:" + c.Title } value={ c.LiveSum }/>
 							}
 						}
-						<button type="submit" class="mk-button mk-primary">Save { countText(len(e.Changes), "page") } to Archon Arcana</button>
+						<button type="submit" class="mk-button mk-primary" title="Save every changed page to Archon Arcana">Save { countText(len(e.Changes), "page") }</button>
 					</form>
 				}
 				@exportChanges(glossaryEmpty(e)) {
@@ -592,7 +592,7 @@ templ GlossaryExportPage(v PageView, e GlossaryExportView) {
 							<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + rulings.PageGlossary + "/save") } data-mk-busy="Saving…">
 								<input type="hidden" name="title" value={ c.Title }/>
 								<input type="hidden" name={ "sum:" + c.Title } value={ c.LiveSum }/>
-								<button type="submit" class="mk-button">Save this page to Archon Arcana</button>
+								<button type="submit" class="mk-button" title="Save this page to Archon Arcana">Save this page</button>
 							</form>
 						}
 						<details class="export-full mk-fold">
@@ -703,7 +703,7 @@ templ exportBlocks(e ExportView) {
 									<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + e.Page.Key + "/take") }>
 										<input type="hidden" name="index" value={ itoa(b.Index) }/>
 										<input type="hidden" name="link" value={ x.ID }/>
-										<button type="submit" class="mk-button">Link this block to the record</button>
+										<button type="submit" class="mk-button" title="Link this Archon Arcana block to the record">Link the block</button>
 									</form>
 								</li>
 							}
@@ -721,7 +721,7 @@ templ exportBlocks(e ExportView) {
 									<form class="queue-actions" method="post" action={ templ.SafeURL(ExportPath + "/" + e.Page.Key + "/take") }>
 										<input type="hidden" name="index" value={ itoa(b.Index) }/>
 										<input type="hidden" name="close" value={ x.ID }/>
-										<button type="submit" class="mk-button">Import and close this proposal</button>
+										<button type="submit" class="mk-button" title="Import the record and close this proposal">Import and close</button>
 									</form>
 								</li>
 							}

@@ -142,14 +142,14 @@ templ DocRevisionPage(v PageView, d DocRevisionView) {
 								<button type="submit" class="mk-button mk-primary" name="verdict" value="publish">Publish</button>
 							}
 							if d.CanPublish() {
-								<button type="submit" class="mk-button" name="verdict" value="reject">Reject</button>
+								<button type="submit" class="mk-button mk-danger" name="verdict" value="reject" data-mk-confirm="Reject this suggestion? It cannot be published after.">Reject</button>
 							}
 							if d.CanPromote() {
-								<button type="submit" class="mk-button mk-primary" name="verdict" value="promote">Send to the reviewers</button>
-								<button type="submit" class="mk-button" name="verdict" value="reject">Discard</button>
+								<button type="submit" class="mk-button mk-primary" name="verdict" value="promote" title="Send the suggestion to the reviewers">Send for review</button>
+								<button type="submit" class="mk-button mk-danger" name="verdict" value="reject" data-mk-confirm="Discard this suggestion? It cannot come back.">Discard</button>
 							}
 							if d.CanWithdraw() && !d.CanPromote() {
-								<button type="submit" class="mk-button" name="verdict" value="withdraw">Withdraw</button>
+								<button type="submit" class="mk-button mk-danger" name="verdict" value="withdraw" data-mk-confirm="Withdraw this suggestion? It cannot come back.">Withdraw</button>
 							}
 							if d.CanContinue() {
 								<a class="mk-button" href={ templ.SafeURL(DocReviewPath(d.Info.ID) + "/edit?from=" + itoa(d.Item.Number)) }>Continue the edit</a>
@@ -284,7 +284,7 @@ templ docExportBody(d DocExportView) {
 // aaSaveButton opens the confirmation of a direct save to Archon Arcana.
 templ aaSaveButton(a AASave) {
 	if a.Allowed {
-		<button type="button" class="mk-button" data-mk-open="aa-save">Save to Archon Arcana</button>
+		<button type="button" class="mk-button" data-mk-open="aa-save" title="Save this page to Archon Arcana">Save to AA</button>
 	}
 }
 
