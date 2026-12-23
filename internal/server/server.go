@@ -88,16 +88,18 @@ type Server struct {
 	pages    atomic.Pointer[pages]
 	// built is the glossary from the published rulings, or nil for the
 	// embedded rulebook.
-	built     atomic.Pointer[builtGlossary]
-	og        *chapterPreviews
-	rulings   Rulings
-	auth      *client.Client
-	botSecret string
-	loginKey  string
-	discord   DiscordUsers
-	aa        AASource
-	aaWiki    AAWiki
-	agentics  Agentics
+	built atomic.Pointer[builtGlossary]
+	// recordCards keeps the HTML of the cards of the records list.
+	recordCards cardCache
+	og          *chapterPreviews
+	rulings     Rulings
+	auth        *client.Client
+	botSecret   string
+	loginKey    string
+	discord     DiscordUsers
+	aa          AASource
+	aaWiki      AAWiki
+	agentics    Agentics
 	// aaForget drops the kept live source of a page after a save.
 	aaForget func(key string)
 	users    liveUsers

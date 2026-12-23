@@ -900,9 +900,8 @@ type ReviewList struct {
 	NotOnAA bool
 	// MissingCards are the titles of Card that name no card of the dataset.
 	MissingCards []string
-	// Items are the first Show matches. Matches counts them all.
-	Items   []RulingItem
-	Matches int
+	// Cards are the HTML of the record cards (RecordCard).
+	Cards [][]byte
 	// KindCounts count the records of each kind that pass the other
 	// filters. StatusCounts count them by status, and StatusOpen counts
 	// the drafts and proposals.
@@ -917,7 +916,12 @@ type ReviewList struct {
 // FilterURL returns the list URL with the filter key set to value, or
 // without the filter when value is "" or already set.
 func (l ReviewList) FilterURL(key, value string) string {
-	q := l.baseQuery()
+	q := url.Values{}
+	for k, vs := range l.Query {
+		if k != "done" {
+			q[k] = vs
+		}
+	}
 
 	if value == "" || q.Get(key) == value {
 		q.Del(key)
@@ -930,54 +934,6 @@ func (l ReviewList) FilterURL(key, value string) string {
 	}
 
 	return ListPath + "?" + q.Encode()
-}
-
-// ListPage is the number of records that the list shows at first, and the
-// number that each "Show more" adds. A record card holds its whole text, so
-// all the records at once make a slow page.
-const ListPage = 100
-
-// ListShow is the number of records to show for the show value of a list
-// URL: ListPage, or more, up to maxShow.
-func ListShow(show string) int {
-	n, err := strconv.Atoi(show)
-	if err != nil || n < ListPage {
-		return ListPage
-	}
-
-	return min(n, maxShow)
-}
-
-// maxShow keeps a hand-written show value from a page of any size.
-const maxShow = 10000
-
-// More returns the number of matches that the list does not show.
-func (l ReviewList) More() int { return l.Matches - len(l.Items) }
-
-// MoreURL returns the list URL that shows n more records, with a link to
-// the first new one.
-func (l ReviewList) MoreURL(n int) string {
-	q := l.baseQuery()
-	q.Set("show", strconv.Itoa(len(l.Items)+n))
-
-	return ListPath + "?" + q.Encode() + "#" + listItemID(len(l.Items))
-}
-
-// listItemID is the HTML ID of the record at place i of the list.
-func listItemID(i int) string { return "record-" + strconv.Itoa(i+1) }
-
-// baseQuery is the query of the page without the done message and the
-// show count: a new filter starts at the first page.
-func (l ReviewList) baseQuery() url.Values {
-	q := url.Values{}
-
-	for k, vs := range l.Query {
-		if k != "done" && k != "show" {
-			q[k] = vs
-		}
-	}
-
-	return q
 }
 
 // StatusTotal returns the number of records of every status that the
