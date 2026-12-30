@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 
 	"github.com/a-h/templ"
+	kfui "github.com/dmikalova/keyforge-ui"
 	kfpreview "github.com/dmikalova/keyforge-ui/preview"
 	"github.com/dmikalova/mklv-ui/feedback"
 	"github.com/dmikalova/mklv-ui/httpx"
@@ -91,6 +92,11 @@ func Feedback(webhook string, log *slog.Logger) *feedback.Handler {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	site := web.WithFeedback(s.feedback.Enabled())
+
+	// The landing page owns the installed app. This opts the site into its scope.
+	if err := kfui.MountPWA(mux, kfui.Learn); err != nil {
+		panic(err)
+	}
 
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /learn", func(w http.ResponseWriter, r *http.Request) {
