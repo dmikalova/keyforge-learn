@@ -2,10 +2,12 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"image"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -239,5 +241,41 @@ func TestToCodex(t *testing.T) {
 		if rec.Code != c.code || rec.Header().Get("Location") != c.to {
 			t.Errorf("%s %s = %d %q", c.method, c.path, rec.Code, rec.Header().Get("Location"))
 		}
+	}
+}
+
+func TestWebAppOriginAssociation(t *testing.T) {
+	h := newHandler(t, nil)
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodGet, "/.well-known/web-app-origin-association", http.NoBody))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+		t.Errorf("content type = %q, want JSON", ct)
+	}
+
+	if c := rec.Header().Get("Set-Cookie"); c != "" {
+		t.Errorf("Set-Cookie = %q, want none", c)
+	}
+
+	var got map[string]map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+
+	want := map[string]map[string]string{"https://keyforge.cards/": {"scope": "/"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("body = %v, want %v", got, want)
+	}
+}
+
+func TestNoManifest(t *testing.T) {
+	if code, _ := get(t, newHandler(t, nil), "/manifest.webmanifest"); code != http.StatusNotFound {
+		t.Errorf("status = %d, want 404", code)
 	}
 }
