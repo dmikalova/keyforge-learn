@@ -1,5 +1,7 @@
 # keyforge-learn
 
+Part of [keyforge.cards](https://github.com/dmikalova/keyforge.cards).
+
 The KeyForge learn-to-play guide at
 [learn.keyforge.cards](https://learn.keyforge.cards).
 

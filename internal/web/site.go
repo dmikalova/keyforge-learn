@@ -37,22 +37,10 @@ var Site = func() *layout.Site {
 		Title:       "Learn KeyForge",
 		Description: HomeDescription,
 		Intro:       aboutText(),
-		Credits: []layout.Credit{
-			{
-				Text: "Rules text: the KeyForge Master Rulebook, by Ghost Galaxy",
-				URL:  "https://keyforging.com",
-			},
-			kfui.CreditMasterVault,
-			{
-				Text: "The card data is built with keyforge-data",
-				URL:  "https://github.com/dmikalova/keyforge-data",
-			},
-			kfui.CreditEmoji,
-		},
-		Search:   true,
-		Feedback: true,
-		Styles:   []string{assets.PeekCSS, kfui.CardViewCSS, "css/app.css"},
-		Scripts:  []string{assets.Peek, "js/learn.js"},
+		Search:      true,
+		Feedback:    true,
+		Styles:      []string{assets.PeekCSS, kfui.CardViewCSS, "css/app.css"},
+		Scripts:     []string{assets.Peek, "js/learn.js"},
 	})
 	if err != nil {
 		panic(err)
