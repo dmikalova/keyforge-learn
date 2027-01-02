@@ -32,6 +32,19 @@ func (c *checker) localPage() {
 		c.expect("local renders ("+mode+")", got == "1 true true true true", got)
 		c.noSideScroll("local " + mode)
 
+		got = c.eval(`(() => {
+			const s = document.querySelector('.group-form select');
+			if (!s) return 'none'; // the form is off without a webhook, as in local work
+			const cs = getComputedStyle(s);
+			const start = parseFloat(cs.paddingInlineStart), end = parseFloat(cs.paddingInlineEnd);
+			return [s.classList.contains('mk-select'), cs.appearance, end >= 32, end > start].join(' ');
+		})()`)
+		c.expect(
+			"the kind select has the mk-select look ("+mode+")",
+			got == "none" || got == "true none true true",
+			got,
+		)
+
 		c.jsClick("#locate")
 		c.waitFor(
 			"the nearest groups show",

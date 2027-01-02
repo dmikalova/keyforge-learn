@@ -1442,14 +1442,20 @@ ol.steps li::before {
   font-size: 0.92rem;
 }
 
-.group-form input,
-.group-form select {
+.group-form input {
   font-weight: 400;
   min-height: 44px;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--outline);
   border-radius: 8px;
   background: var(--surface-container-lowest, var(--card));
+}
+
+/* The select takes its look from the mklv-ui class mk-select. Only the weight
+   and the height match the inputs. */
+.group-form select.mk-select {
+  font-weight: 400;
+  min-height: 44px;
 }
 
 .group-form .row {

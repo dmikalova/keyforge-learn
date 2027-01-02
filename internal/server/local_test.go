@@ -122,6 +122,10 @@ func TestGroupSubmissions(t *testing.T) {
 		t.Error("GET /local has no form with a webhook")
 	}
 
+	if !strings.Contains(body, `<select class="mk-select mk-block" name="kind">`) {
+		t.Error("the kind select of the form has no mk-select class")
+	}
+
 	req := httptest.NewRequest(http.MethodPost, "/api/groups", strings.NewReader(
 		`{"name":"Seattle Club","kind":"club","city":"Seattle","schedule":"Thursdays",`+
 			`"page":"https://learn.keyforge.cards/local"}`))
